@@ -1,6 +1,7 @@
-// Perfis e contas (modelo da Netflix): um perfil é uma pessoa neste navegador; cada
-// perfil guarda suas contas (arkflix-server, ou Jellyfin, Navidrome e RomM avulsos).
-// Este arquivo é só a lógica, sem navegador: o armazenamento fica em profileStore.
+// Perfis (modelo da Netflix): cada login, ou seja, cada conta num servidor
+// (arkflix-server, Jellyfin, Navidrome ou RomM), é um perfil neste navegador.
+// Nome e cor nascem do usuário e dá pra editar. Só lógica, sem navegador: o
+// armazenamento fica em profileStore.
 import type { AppId, ServerKind } from './accounts'
 
 export const APPS: AppId[] = ['music', 'games', 'cinema']
@@ -8,38 +9,32 @@ export const APPS: AppId[] = ['music', 'games', 'cinema']
 /** Sessão de um app como cada API a guarda (token, nunca senha). */
 export type RawSession = { server: string; username: string } & Record<string, unknown>
 
-export interface Account {
-  id: string
-  kind: ServerKind
-  server: string
-  username: string
-  sessions: Partial<Record<AppId, RawSession>>
-  /** apps cuja sessão venceu: a conta continua listada, pedindo novo login */
-  expired: AppId[]
-}
-
 export interface Profile {
   id: string
   name: string
   color: string
-  accounts: Account[]
-  /** qual conta responde por cada app quando há mais de uma */
-  use: Partial<Record<AppId, string>>
+  kind: ServerKind
+  server: string
+  username: string
+  sessions: Partial<Record<AppId, RawSession>>
+  /** apps cuja sessão venceu: o perfil continua, pedindo novo login */
+  expired: AppId[]
 }
 
 export interface State {
-  v: 1
+  v: 2
   current: string | null
   profiles: Profile[]
 }
 
 export const COLORS = ['#E8C9A0', '#B9D4B0', '#A9C7E0', '#D9B3D6', '#F0B7A4', '#E6D88F', '#B5B0E0', '#9FD3CF']
 
-export const emptyState = (): State => ({ v: 1, current: null, profiles: [] })
+export const emptyState = (): State => ({ v: 2, current: null, profiles: [] })
 
 let counter = 0
 export const newId = (): string => `${Date.now().toString(36)}${(counter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
+/** "ana.silva@exemplo.com" → "Ana". */
 export function firstName(username = ''): string {
   const first = username.split('@')[0].split(/[\s._-]+/)[0] ?? ''
   return first.charAt(0).toUpperCase() + first.slice(1)
@@ -53,31 +48,37 @@ export function currentProfile(s: State): Profile | null {
   return s.profiles.find((p) => p.id === s.current) ?? null
 }
 
-/** A conta que responde pelo app: a escolhida, ou a primeira que tem sessão dele. */
-export function activeAccount(p: Profile, app: AppId): Account | undefined {
-  const chosen = p.accounts.find((a) => a.id === p.use[app] && a.sessions[app])
-  return chosen ?? p.accounts.find((a) => a.sessions[app])
-}
-
 /** O que cada app deve ter guardado agora, para esse perfil. */
 export function sessionsOf(p: Profile | null): Record<AppId, RawSession | null> {
-  return {
-    music: (p && activeAccount(p, 'music')?.sessions.music) || null,
-    games: (p && activeAccount(p, 'games')?.sessions.games) || null,
-    cinema: (p && activeAccount(p, 'cinema')?.sessions.cinema) || null,
-  }
+  return { music: p?.sessions.music ?? null, games: p?.sessions.games ?? null, cinema: p?.sessions.cinema ?? null }
 }
 
+/** As seções que a conta abre (com sessão, ou que venceram). */
 export function appsOf(p: Profile | null): AppId[] {
-  const s = sessionsOf(p)
-  return APPS.filter((a) => s[a])
+  return p ? APPS.filter((a) => p.sessions[a] || p.expired.includes(a)) : []
 }
 
 const mapProfile = (s: State, id: string, fn: (p: Profile) => Profile): State => ({ ...s, profiles: s.profiles.map((p) => (p.id === id ? fn(p) : p)) })
 
-export function createProfile(s: State, name: string, color?: string): { state: State; profile: Profile } {
-  const profile: Profile = { id: newId(), name: name.trim() || 'Perfil', color: color ?? COLORS[s.profiles.length % COLORS.length], accounts: [], use: {} }
-  return { state: { ...s, current: s.current ?? profile.id, profiles: [...s.profiles, profile] }, profile }
+export type NewAccount = Pick<Profile, 'kind' | 'server' | 'username' | 'sessions'>
+
+/**
+ * Entrou numa conta: vira perfil novo e ativo. Se a conta (mesmo servidor e
+ * usuário) já era um perfil, só troca as sessões e mantém nome e cor.
+ */
+export function signInProfile(s: State, acc: NewAccount): State {
+  const old = s.profiles.find((p) => p.kind === acc.kind && sameServer(p.server, acc.server) && p.username.toLowerCase() === acc.username.toLowerCase())
+  if (old) {
+    return { ...mapProfile(s, old.id, (p) => ({ ...p, sessions: acc.sessions, expired: [] })), current: old.id }
+  }
+  const profile: Profile = {
+    id: newId(),
+    name: firstName(acc.username) || 'Perfil',
+    color: COLORS[s.profiles.length % COLORS.length],
+    ...acc,
+    expired: [],
+  }
+  return { ...s, current: profile.id, profiles: [...s.profiles, profile] }
 }
 
 export function renameProfile(s: State, id: string, name: string): State {
@@ -87,97 +88,108 @@ export function renameProfile(s: State, id: string, name: string): State {
 
 export const setColor = (s: State, id: string, color: string): State => mapProfile(s, id, (p) => ({ ...p, color }))
 
-export function deleteProfile(s: State, id: string): State {
-  const profiles = s.profiles.filter((p) => p.id !== id)
-  return { ...s, profiles, current: s.current === id ? null : s.current }
+export function removeProfile(s: State, id: string): State {
+  return { ...s, profiles: s.profiles.filter((p) => p.id !== id), current: s.current === id ? null : s.current }
 }
 
 export const selectProfile = (s: State, id: string): State => (s.profiles.some((p) => p.id === id) ? { ...s, current: id } : s)
 
-/** Entrou numa conta: troca a que tinha o mesmo servidor e usuário e passa a usá-la nos apps que abriu. */
-export function upsertAccount(s: State, profileId: string, acc: Omit<Account, 'id' | 'expired'>): State {
-  return mapProfile(s, profileId, (p) => {
-    const old = p.accounts.find((a) => a.kind === acc.kind && sameServer(a.server, acc.server) && a.username.toLowerCase() === acc.username.toLowerCase())
-    const next: Account = { ...acc, id: old?.id ?? newId(), expired: [] }
-    const apps = Object.keys(acc.sessions) as AppId[]
-    const use = { ...p.use }
-    for (const a of apps) use[a] = next.id
-    return { ...p, accounts: old ? p.accounts.map((a) => (a.id === old.id ? next : a)) : [...p.accounts, next], use }
-  })
-}
-
-export function removeAccount(s: State, profileId: string, accountId: string): State {
-  return mapProfile(s, profileId, (p) => {
-    const use = { ...p.use }
-    for (const a of APPS) if (use[a] === accountId) delete use[a]
-    return { ...p, accounts: p.accounts.filter((a) => a.id !== accountId), use }
-  })
-}
-
-export function useAccountFor(s: State, profileId: string, accountId: string, app: AppId): State {
-  return mapProfile(s, profileId, (p) => ({ ...p, use: { ...p.use, [app]: accountId } }))
-}
-
 /**
- * Um app mudou a própria sessão (renovou o token, ou venceu). Atualiza a conta que
- * responde por ele; sessão que some vira "expirou", sem perder a conta.
+ * Um app mudou a própria sessão (renovou o token, ou venceu). Atualiza o
+ * perfil ativo; sessão que some vira "expirou", sem perder o perfil.
  */
 export function captureSession(s: State, app: AppId, raw: RawSession | null): State {
   const p = currentProfile(s)
   if (!p) return s
-  const acc = activeAccount(p, app)
-  if (!acc) return s
-  const sessions = { ...acc.sessions }
-  let expired = acc.expired
+  const sessions = { ...p.sessions }
+  let expired = p.expired
   if (raw) {
     sessions[app] = raw
     expired = expired.filter((a) => a !== app)
-  } else {
+  } else if (sessions[app]) {
     delete sessions[app]
     expired = expired.includes(app) ? expired : [...expired, app]
+  } else {
+    return s
   }
-  return mapProfile(s, p.id, (q) => ({ ...q, accounts: q.accounts.map((a) => (a.id === acc.id ? { ...a, sessions, expired } : a)) }))
+  return mapProfile(s, p.id, (q) => ({ ...q, sessions, expired }))
 }
 
 const PREFIX: Record<AppId, string> = { music: '/music', games: '/games', cinema: '/cinema' }
+const KIND_OF: Record<AppId, ServerKind> = { music: 'navidrome', games: 'romm', cinema: 'jellyfin' }
 
-/** Sessões soltas de antes dos perfis viram contas: as que dividem a origem (com o prefixo do arkflix-server) são uma só. */
-export function accountsFromSessions(raw: Partial<Record<AppId, RawSession>>): Account[] {
-  const ark: Account[] = []
-  const alone: Account[] = []
-  const KIND: Record<AppId, ServerKind> = { music: 'navidrome', games: 'romm', cinema: 'jellyfin' }
+/** Sessões soltas (de antes dos perfis) viram contas: as que dividem a origem, com o prefixo do arkflix-server, são uma só. */
+export function accountsFromSessions(raw: Partial<Record<AppId, RawSession>>): NewAccount[] {
+  const ark: NewAccount[] = []
+  const alone: NewAccount[] = []
   for (const app of APPS) {
     const sess = raw[app]
     if (!sess) continue
     const server = sess.server.replace(/\/+$/, '')
     const root = server.endsWith(PREFIX[app]) ? server.slice(0, -PREFIX[app].length) : null
     const existing = root ? ark.find((a) => sameServer(a.server, root) && a.username === sess.username) : undefined
-    if (existing) {
-      existing.sessions[app] = sess
-    } else if (root) {
-      ark.push({ id: newId(), kind: 'arkflix', server: root, username: sess.username, sessions: { [app]: sess }, expired: [] })
-    } else {
-      alone.push({ id: newId(), kind: KIND[app], server, username: sess.username, sessions: { [app]: sess }, expired: [] })
-    }
+    if (existing) existing.sessions[app] = sess
+    else if (root) ark.push({ kind: 'arkflix', server: root, username: sess.username, sessions: { [app]: sess } })
+    else alone.push({ kind: KIND_OF[app], server, username: sess.username, sessions: { [app]: sess } })
   }
   return [...ark, ...alone]
 }
 
-/** Quem já estava logado vira o 1º perfil, com as mesmas sessões. */
-export function migrate(raw: Partial<Record<AppId, RawSession>>): State | null {
-  const accounts = accountsFromSessions(raw)
-  if (!accounts.length) return null
-  const use: Profile['use'] = {}
-  for (const a of accounts) for (const app of Object.keys(a.sessions) as AppId[]) use[app] ??= a.id
-  const name = firstName(accounts[0].username) || 'Perfil'
-  const profile: Profile = { id: newId(), name, color: COLORS[0], accounts, use }
-  return { v: 1, current: profile.id, profiles: [profile] }
+/** Quem já estava logado antes dos perfis: cada conta vira um perfil, a primeira fica ativa. */
+export function migrateSessions(raw: Partial<Record<AppId, RawSession>>): State | null {
+  const accs = accountsFromSessions(raw)
+  if (!accs.length) return null
+  let s = emptyState()
+  for (const a of accs) s = signInProfile(s, a)
+  return selectProfile(s, s.profiles[0].id)
+}
+
+interface V1Account {
+  kind: ServerKind
+  server: string
+  username: string
+  sessions: Partial<Record<AppId, RawSession>>
+  expired?: AppId[]
+  id: string
+}
+interface V1State {
+  v: 1
+  current: string | null
+  profiles: Array<{ id: string; name: string; color: string; accounts: V1Account[]; use: Partial<Record<AppId, string>> }>
+}
+
+/** Modelo anterior (perfil com várias contas): cada conta vira um perfil; o ativo é o da conta em uso. */
+export function fromV1(old: V1State): State {
+  const out: Profile[] = []
+  let current: string | null = null
+  for (const p of old.profiles) {
+    p.accounts.forEach((a, i) => {
+      const id = newId()
+      const only = p.accounts.length === 1
+      out.push({
+        id,
+        name: only ? p.name : firstName(a.username) || p.name,
+        color: only || i === 0 ? p.color : COLORS[(out.length) % COLORS.length],
+        kind: a.kind,
+        server: a.server,
+        username: a.username,
+        sessions: a.sessions,
+        expired: a.expired ?? [],
+      })
+      if (p.id === old.current) {
+        const using = APPS.map((app) => p.use[app]).find(Boolean) ?? p.accounts[0].id
+        if (a.id === using || (!current && i === 0)) current = id
+      }
+    })
+  }
+  return { v: 2, current, profiles: out }
 }
 
 export function parseState(json: string | null): State {
   try {
-    const v = JSON.parse(json || 'null') as State | null
-    if (v?.v === 1 && Array.isArray(v.profiles)) return v
+    const v = JSON.parse(json || 'null') as State | V1State | null
+    if (v?.v === 2 && Array.isArray(v.profiles)) return v
+    if (v?.v === 1 && Array.isArray(v.profiles)) return fromV1(v)
   } catch {
     /* corrompido: recomeça */
   }

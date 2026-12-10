@@ -1,111 +1,122 @@
 import { describe, expect, it } from 'vitest'
 import {
-  accountsFromSessions, activeAccount, captureSession, createProfile, deleteProfile, emptyState, firstName, migrate,
-  parseState, removeAccount, renameProfile, sessionsOf, upsertAccount, useAccountFor, type RawSession,
+  accountsFromSessions, appsOf, captureSession, currentProfile, emptyState, firstName, migrateSessions, parseState,
+  removeProfile, renameProfile, selectProfile, sessionsOf, setColor, signInProfile, type RawSession,
 } from './profiles'
 
-const m = (server: string, username = 'ana'): RawSession => ({ server, username, token: 't' })
+const m = (server: string, username = 'ana', token = 't'): RawSession => ({ server, username, token })
+const acc = (username: string, server = 'https://a.com') => ({ kind: 'navidrome' as const, server, username, sessions: { music: m(server, username) } })
 
-function base() {
-  const { state, profile } = createProfile(emptyState(), 'Ana')
-  return { state, id: profile.id }
-}
-
-describe('perfis', () => {
-  it('o 1º perfil vira o atual, o 2º não', () => {
-    const { state } = base()
-    const two = createProfile(state, 'Bia')
-    expect(two.state.current).toBe(state.current)
-    expect(two.state.profiles).toHaveLength(2)
-    expect(two.profile.color).not.toBe(state.profiles[0].color)
+describe('perfil = conta', () => {
+  it('entrar cria o perfil, ativo, com nome e cor do usuário', () => {
+    const s = signInProfile(emptyState(), acc('ana.silva@exemplo.com'))
+    expect(s.profiles).toHaveLength(1)
+    expect(s.profiles[0].name).toBe('Ana')
+    expect(s.current).toBe(s.profiles[0].id)
   })
 
-  it('primeiro nome do usuário', () => {
+  it('outra conta vira outro perfil e fica ativa, com cor diferente', () => {
+    let s = signInProfile(emptyState(), acc('ana'))
+    s = signInProfile(s, acc('bia'))
+    expect(s.profiles.map((p) => p.name)).toEqual(['Ana', 'Bia'])
+    expect(s.profiles[0].color).not.toBe(s.profiles[1].color)
+    expect(currentProfile(s)?.name).toBe('Bia')
+  })
+
+  it('entrar de novo na mesma conta não duplica: troca a sessão e mantém nome e cor', () => {
+    let s = signInProfile(emptyState(), acc('ana'))
+    s = renameProfile(s, s.profiles[0].id, 'Aninha')
+    s = signInProfile(s, { ...acc('Ana', 'https://A.com/'), sessions: { music: m('https://a.com', 'ana', 'novo') } })
+    expect(s.profiles).toHaveLength(1)
+    expect(s.profiles[0].name).toBe('Aninha')
+    expect(sessionsOf(s.profiles[0]).music?.token).toBe('novo')
+  })
+
+  it('renomear ignora vazio; cor muda; selecionar id que não existe é ignorado', () => {
+    let s = signInProfile(emptyState(), acc('ana'))
+    const id = s.profiles[0].id
+    expect(renameProfile(s, id, '  ').profiles[0].name).toBe('Ana')
+    expect(setColor(s, id, '#000000').profiles[0].color).toBe('#000000')
+    expect(selectProfile(s, 'x')).toBe(s)
+  })
+
+  it('remover o ativo solta o ativo', () => {
+    let s = signInProfile(emptyState(), acc('ana'))
+    s = removeProfile(s, s.profiles[0].id)
+    expect(s.profiles).toHaveLength(0)
+    expect(s.current).toBeNull()
+  })
+
+  it('as seções vêm das sessões da conta', () => {
+    const s = signInProfile(emptyState(), { kind: 'arkflix', server: 'https://x.com', username: 'ana', sessions: { music: m('https://x.com/music'), cinema: m('https://x.com/cinema') } })
+    expect(appsOf(s.profiles[0])).toEqual(['music', 'cinema'])
+    expect(appsOf(null)).toEqual([])
+  })
+
+  it('token renovado atualiza o ativo; sessão que some vira "expirou" sem perder o perfil', () => {
+    let s = signInProfile(emptyState(), acc('ana'))
+    s = captureSession(s, 'music', m('https://a.com', 'ana', 'renovado'))
+    expect(sessionsOf(currentProfile(s)).music?.token).toBe('renovado')
+    s = captureSession(s, 'music', null)
+    const p = currentProfile(s)!
+    expect(p.expired).toEqual(['music'])
+    expect(appsOf(p)).toEqual(['music'])
+    expect(sessionsOf(p).music).toBeNull()
+    expect(captureSession(s, 'games', null)).toBe(s)
+  })
+
+  it('sem perfil ativo, nada é capturado', () => {
+    expect(captureSession(emptyState(), 'music', m('https://a.com'))).toEqual(emptyState())
+  })
+
+  it('primeiro nome', () => {
     expect(firstName('ana.silva@exemplo.com')).toBe('Ana')
     expect(firstName('')).toBe('')
-  })
-
-  it('renomear ignora nome vazio; apagar o atual solta o atual', () => {
-    const { state, id } = base()
-    expect(renameProfile(state, id, '  ').profiles[0].name).toBe('Ana')
-    expect(renameProfile(state, id, 'Ani').profiles[0].name).toBe('Ani')
-    const gone = deleteProfile(state, id)
-    expect(gone.profiles).toHaveLength(0)
-    expect(gone.current).toBeNull()
-  })
-})
-
-describe('contas', () => {
-  it('entrar de novo na mesma conta troca a sessão em vez de duplicar', () => {
-    const { state, id } = base()
-    const a = upsertAccount(state, id, { kind: 'arkflix', server: 'https://x.com', username: 'ana', sessions: { music: m('https://x.com/music') } })
-    const b = upsertAccount(a, id, { kind: 'arkflix', server: 'https://X.com/', username: 'Ana', sessions: { music: { ...m('https://x.com/music'), token: 'novo' } } })
-    expect(b.profiles[0].accounts).toHaveLength(1)
-    expect(sessionsOf(b.profiles[0]).music?.token).toBe('novo')
-  })
-
-  it('a conta nova passa a responder pelos apps que abriu; dá pra voltar pra outra', () => {
-    const { state, id } = base()
-    const a = upsertAccount(state, id, { kind: 'navidrome', server: 'https://a.com', username: 'ana', sessions: { music: m('https://a.com') } })
-    const b = upsertAccount(a, id, { kind: 'navidrome', server: 'https://b.com', username: 'ana', sessions: { music: m('https://b.com') } })
-    const p = b.profiles[0]
-    expect(sessionsOf(p).music?.server).toBe('https://b.com')
-    const back = useAccountFor(b, id, p.accounts[0].id, 'music')
-    expect(sessionsOf(back.profiles[0]).music?.server).toBe('https://a.com')
-  })
-
-  it('remover a conta em uso passa o app pra outra, ou deixa sem', () => {
-    const { state, id } = base()
-    const a = upsertAccount(state, id, { kind: 'navidrome', server: 'https://a.com', username: 'ana', sessions: { music: m('https://a.com') } })
-    const b = upsertAccount(a, id, { kind: 'navidrome', server: 'https://b.com', username: 'ana', sessions: { music: m('https://b.com') } })
-    const r = removeAccount(b, id, b.profiles[0].accounts[1].id)
-    expect(sessionsOf(r.profiles[0]).music?.server).toBe('https://a.com')
-    const none = removeAccount(r, id, r.profiles[0].accounts[0].id)
-    expect(sessionsOf(none.profiles[0]).music).toBeNull()
-  })
-
-  it('token renovado atualiza a conta; sessão que some vira "expirou" sem sumir com a conta', () => {
-    const { state, id } = base()
-    const a = upsertAccount(state, id, { kind: 'navidrome', server: 'https://a.com', username: 'ana', sessions: { music: m('https://a.com') } })
-    const renewed = captureSession(a, 'music', { ...m('https://a.com'), token: 'renovado' })
-    expect(sessionsOf(renewed.profiles[0]).music?.token).toBe('renovado')
-    const gone = captureSession(renewed, 'music', null)
-    const acc = gone.profiles[0].accounts[0]
-    expect(acc.expired).toEqual(['music'])
-    expect(acc.sessions.music).toBeUndefined()
-    expect(activeAccount(gone.profiles[0], 'music')).toBeUndefined()
-  })
-
-  it('sem perfil atual, nada é capturado', () => {
-    expect(captureSession(emptyState(), 'music', m('https://a.com'))).toEqual(emptyState())
   })
 })
 
 describe('migração', () => {
-  it('sem sessão antiga, não cria perfil', () => expect(migrate({})).toBeNull())
-
-  it('as 3 sessões do mesmo arkflix-server viram uma conta', () => {
+  it('sessões soltas de antes dos perfis: o mesmo arkflix-server vira uma conta', () => {
     const accs = accountsFromSessions({ music: m('https://x.com/music'), games: m('https://x.com/games'), cinema: m('https://x.com/cinema') })
     expect(accs).toHaveLength(1)
     expect(accs[0].kind).toBe('arkflix')
     expect(accs[0].server).toBe('https://x.com')
-    expect(Object.keys(accs[0].sessions)).toHaveLength(3)
   })
 
-  it('sessões de servidores avulsos viram contas separadas com o tipo de cada app', () => {
+  it('servidores avulsos viram contas separadas, com o tipo de cada app', () => {
     const accs = accountsFromSessions({ music: m('https://nd.com'), cinema: m('https://jf.com') })
     expect(accs.map((a) => a.kind).sort()).toEqual(['jellyfin', 'navidrome'])
   })
 
-  it('o 1º perfil mantém as sessões e leva o nome do usuário', () => {
-    const s = migrate({ music: m('https://x.com/music', 'carla.souza') })!
+  it('sem sessão antiga, não cria nada; com sessão, o 1º perfil fica ativo', () => {
+    expect(migrateSessions({})).toBeNull()
+    const s = migrateSessions({ music: m('https://x.com/music', 'carla.souza') })!
     expect(s.profiles[0].name).toBe('Carla')
     expect(s.current).toBe(s.profiles[0].id)
-    expect(sessionsOf(s.profiles[0]).music?.username).toBe('carla.souza')
   })
-})
 
-describe('armazenamento', () => {
+  it('modelo anterior (perfil com várias contas): cada conta vira um perfil, o ativo é o da conta em uso', () => {
+    const v1 = {
+      v: 1, current: 'p1',
+      profiles: [
+        {
+          id: 'p1', name: 'Casa', color: '#E8C9A0', use: { music: 'a2', cinema: 'a1' },
+          accounts: [
+            { id: 'a1', kind: 'jellyfin', server: 'https://jf.com', username: 'joao', sessions: { cinema: m('https://jf.com', 'joao') }, expired: [] },
+            { id: 'a2', kind: 'navidrome', server: 'https://nd.com', username: 'maria', sessions: { music: m('https://nd.com', 'maria') }, expired: [] },
+          ],
+        },
+        { id: 'p2', name: 'Vazio', color: '#B9D4B0', use: {}, accounts: [] },
+        { id: 'p3', name: 'Bia', color: '#A9C7E0', use: {}, accounts: [{ id: 'a3', kind: 'romm', server: 'https://r.com', username: 'bia', sessions: { games: m('https://r.com', 'bia') } }] },
+      ],
+    }
+    const s = parseState(JSON.stringify(v1))
+    expect(s.v).toBe(2)
+    expect(s.profiles.map((p) => p.name)).toEqual(['Joao', 'Maria', 'Bia'])
+    expect(s.profiles[2].color).toBe('#A9C7E0')
+    expect(currentProfile(s)?.username).toBe('maria')
+  })
+
   it('JSON ruim recomeça vazio', () => {
     expect(parseState('{{')).toEqual(emptyState())
     expect(parseState(null)).toEqual(emptyState())

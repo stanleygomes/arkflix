@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Clapperboard, Disc3, Download, Gamepad2, Pencil, Plus } from 'lucide-react'
+import { Clapperboard, Disc3, Download, Gamepad2, Pencil, Plus, Users } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { LoginScreen } from '../components/LoginScreen'
@@ -9,8 +9,8 @@ import { getResume } from '../cinema/api'
 import { getRoms } from '../games/api'
 import { getAlbumList } from '../music/api'
 import { Avatar } from '../components/Avatar'
-import { addProfile, chooseAccount, recolor, removeCurrentAccount, removeProfile, renameCurrent, signOutProfile, switchTo, useProfiles } from '../lib/profileStore'
-import { APPS, COLORS, activeAccount, appsOf } from '../lib/profiles'
+import { askWho, recolor, renameCurrent, signOutProfile, switchTo, useProfiles, whoAnswered } from '../lib/profileStore'
+import { COLORS, appsOf, type Profile } from '../lib/profiles'
 import { useArk } from '../lib/useArk'
 import {
   PLATFORM_LABEL,
@@ -28,13 +28,14 @@ const APP_ICON: Record<AppId, ReactNode> = {
   cinema: <Clapperboard className="h-5 w-5" aria-hidden="true" />,
 }
 
-/** "/" decide pelo estado: sem perfil, login; com perfis, "Quem está usando?" (2+) ou o hub. */
+/** "/" decide pelo estado: sem perfil, login; com 2+ e nenhum escolhido nesta aba, "Quem está usando?"; senão a home. */
 export function HomePage() {
-  const { state } = useProfiles()
+  const { state, profile } = useProfiles()
   useEffect(() => {
     document.title = 'Arkflix'
   }, [])
   if (state.profiles.length === 0) return <LoginPage />
+  if (!profile || (state.profiles.length > 1 && !whoAnswered())) return <WhoPage />
   return <Hub />
 }
 
@@ -69,10 +70,9 @@ const SECTION: Record<AppId, { blurb: string; kind: string }> = {
 }
 
 /** Uma linha do que o perfil estava fazendo naquele app (some se a API não responde). */
-function useHook(app: AppId, on: boolean): string | null {
+function useHook(app: AppId, profileId: string): string | null {
   const q = useQuery({
-    queryKey: ['hub-hook', app],
-    enabled: on,
+    queryKey: ['hub-hook', app, profileId],
     staleTime: 2 * 60_000,
     retry: 0,
     queryFn: async (): Promise<string | null> => {
@@ -91,163 +91,142 @@ function useHook(app: AppId, on: boolean): string | null {
       return `Continuar assistindo: ${title}`
     },
   })
-  return on ? (q.data ?? null) : null
+  return q.data ?? null
 }
 
-function SectionCard({ app, connected }: { app: AppId; connected: boolean }) {
-  const hook = useHook(app, connected)
-  const base = 'flex h-full min-h-[132px] flex-col items-start gap-2 rounded-[14px] px-4 py-5 text-left text-text no-underline transition-colors'
-  const tipo = app
-  return connected ? (
-    <Link to={APP_PATH[app]} className={`${base} border border-outline bg-card hover:border-control`}>
+function SectionCard({ app, profileId }: { app: AppId; profileId: string }) {
+  const hook = useHook(app, profileId)
+  return (
+    <Link
+      to={APP_PATH[app]}
+      className="flex h-full min-h-[132px] flex-col items-start gap-2 rounded-[14px] border border-outline bg-card px-4 py-5 text-left text-text no-underline transition-colors hover:border-control"
+    >
       {APP_ICON[app]}
       <span className="font-display text-[18px] font-semibold">{APP_LABEL[app]}</span>
       <span className="text-sm text-soft">{hook ?? SECTION[app].blurb}</span>
     </Link>
-  ) : (
-    <Link to={`/contas/nova?tipo=${tipo}`} className={`${base} border-2 border-dashed border-outline text-soft hover:border-control hover:text-text`}>
-      {APP_ICON[app]}
-      <span className="font-display text-[18px] font-semibold">{APP_LABEL[app]}</span>
-      <span className="text-sm">Conectar · {SECTION[app].kind}</span>
-    </Link>
   )
 }
 
-/** A home com perfil: perfis, seções, contas do perfil e sair, numa tela só. */
-function Hub() {
-  const { state, profile } = useProfiles()
-  const apps = appsOf(profile)
-  const arkAdmin = useArk().isAdmin
-  const [mode, setMode] = useState<'none' | 'edit' | 'new'>('none')
-  const data = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
-
+/** "Quem está usando?": grade de avatares e "Entrar com outra conta". */
+function WhoPage() {
+  const { state } = useProfiles()
   return (
-    <Shell>
-      <div className="pt-8 sm:pt-10 space-y-8">
-        <ProfileRow mode={mode} onMode={setMode} />
-        {mode !== 'none' && <ProfileEditor key={mode + (profile?.id ?? '')} mode={mode} onClose={() => setMode('none')} />}
-
-        {profile ? (
-          <>
-            <header>
-              <p className="m-0 text-sm text-soft first-letter:uppercase">{data}</p>
-              <h1 className="m-0 font-display text-[34px] sm:text-[42px] font-medium leading-[1.1] tracking-tight">
-                {saudacao()}, {profile.name}
-              </h1>
-            </header>
-            <section aria-label="Seus apps">
-              <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
-                {(['games', 'cinema', 'music'] as AppId[]).map((app) => (
-                  <li key={app}>
-                    <SectionCard app={app} connected={apps.includes(app)} />
-                  </li>
-                ))}
-              </ul>
-              {arkAdmin && (
-                <p className="mt-3 mb-0">
-                  <Link to="/servidor" className="inline-flex min-h-[44px] items-center text-sm font-medium text-soft hover:text-text">
-                    Administrar o servidor
-                  </Link>
-                </p>
-              )}
-            </section>
-            <AccountsList />
-            <p className="m-0 border-t border-outline pt-4">
-              <button
-                type="button"
-                onClick={() => void signOutProfile()}
-                className="inline-flex min-h-[44px] items-center text-sm font-medium text-soft hover:text-text cursor-pointer bg-transparent border-0"
-              >
-                Sair deste perfil
+    <Shell wide bare>
+      <div className="pt-14 sm:pt-20 text-center">
+        <h1 className="m-0 font-display text-[40px] sm:text-[52px] font-medium tracking-tight">Quem está usando?</h1>
+        <ul className="m-0 mt-10 flex list-none flex-wrap justify-center gap-4 p-0 sm:gap-6">
+          {state.profiles.map((p) => (
+            <li key={p.id}>
+              <button type="button" onClick={() => switchTo(p.id)} className={WHO_TILE}>
+                <span className={WHO_SQUARE}>
+                  <Avatar name={p.name} color={p.color} size={120} square />
+                </span>
+                <span className="max-w-full truncate text-[16px] font-medium text-soft group-hover:text-text">{p.name}</span>
               </button>
-            </p>
-          </>
-        ) : (
-          <p className="m-0 text-soft" role="status">{state.profiles.length ? 'Escolha um perfil.' : ''}</p>
-        )}
+            </li>
+          ))}
+          <li>
+            <Link to="/entrar" className={WHO_TILE}>
+              <span className={`${WHO_SQUARE} border-2 border-dashed border-outline text-soft group-hover:text-text`}>
+                <Plus className="h-10 w-10" aria-hidden="true" />
+              </span>
+              <span className="text-[16px] font-medium text-soft group-hover:text-text">Entrar com outra conta</span>
+            </Link>
+          </li>
+        </ul>
       </div>
     </Shell>
   )
 }
 
-/** Fileira de perfis: clicar troca, "+" cria, ✎ edita o ativo. */
-function ProfileRow({ mode, onMode }: { mode: 'none' | 'edit' | 'new'; onMode: (m: 'none' | 'edit' | 'new') => void }) {
-  const { state, profile } = useProfiles()
+const WHO_TILE = 'group flex w-[132px] flex-col items-center gap-3 rounded-[14px] border-0 bg-transparent p-2 text-text no-underline cursor-pointer'
+const WHO_SQUARE = 'relative grid h-[120px] w-[120px] place-items-center overflow-hidden rounded-[14px] ring-2 ring-transparent transition group-hover:ring-ink group-focus-visible:ring-ink'
+
+/** A home do perfil: saudação, Trocar e Editar, e as seções que a conta abre. */
+function Hub() {
+  const { profile } = useProfiles()
+  const arkAdmin = useArk().isAdmin
+  const [editing, setEditing] = useState(false)
+  if (!profile) return null
+  const apps = appsOf(profile)
+  const expired = profile.expired
+  const data = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+
   return (
-    <nav aria-label="Perfis" className="flex flex-wrap items-center gap-3">
-      <ul className="m-0 flex list-none flex-wrap items-center gap-3 p-0">
-        {state.profiles.map((p) => {
-          const on = p.id === profile?.id
-          return (
-            <li key={p.id}>
-              <button
-                type="button"
-                onClick={() => (on ? undefined : switchTo(p.id))}
-                aria-current={on ? 'true' : undefined}
-                aria-label={on ? `${p.name} (perfil atual)` : `Trocar para ${p.name}`}
-                title={p.name}
-                className={`inline-flex h-[52px] w-[52px] items-center justify-center rounded-full border-0 bg-transparent p-0 ${on ? 'ring-2 ring-ink ring-offset-2 ring-offset-bg' : 'cursor-pointer opacity-80 hover:opacity-100'}`}
-              >
-                <Avatar name={p.name} color={p.color} size={44} />
-              </button>
-            </li>
-          )
-        })}
-        <li>
-          <button
-            type="button"
-            onClick={() => onMode(mode === 'new' ? 'none' : 'new')}
-            aria-label="Novo perfil"
-            title="Novo perfil"
-            className="inline-flex h-[52px] w-[52px] cursor-pointer items-center justify-center rounded-full border-2 border-dashed border-outline bg-transparent p-0 text-soft hover:text-text"
-          >
-            <Plus className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </li>
-      </ul>
-      {profile && (
-        <button
-          type="button"
-          onClick={() => onMode(mode === 'edit' ? 'none' : 'edit')}
-          aria-label="Editar perfil"
-          aria-expanded={mode === 'edit'}
-          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[8px] border-0 bg-transparent px-2 text-sm font-medium text-soft hover:text-text"
-        >
-          <Pencil className="h-4 w-4" aria-hidden="true" />
-          Editar
-        </button>
-      )}
-    </nav>
+    <Shell>
+      <div className="pt-8 sm:pt-10 space-y-8">
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="m-0 text-sm text-soft first-letter:uppercase">{data}</p>
+            <h1 className="m-0 font-display text-[34px] sm:text-[42px] font-medium leading-[1.1] tracking-tight">
+              {saudacao()}, {profile.name}
+            </h1>
+          </div>
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={askWho} className={LINK_BTN}>
+              <Users className="h-4 w-4" aria-hidden="true" />
+              Trocar
+            </button>
+            <button type="button" onClick={() => setEditing((v) => !v)} aria-expanded={editing} className={LINK_BTN}>
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+              Editar
+            </button>
+          </div>
+        </header>
+
+        {editing && <ProfileEditor key={profile.id} profile={profile} onClose={() => setEditing(false)} />}
+
+        {expired.length > 0 && (
+          <p role="status" className="m-0 rounded-[10px] border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3.5 py-2.5 text-[14px] text-[var(--warn-text)]">
+            A sessão de {expired.map((a) => APP_LABEL[a]).join(', ')} expirou.{' '}
+            <Link to={`/entrar?tipo=${profile.kind}`} className="font-semibold text-inherit underline">
+              Entrar de novo
+            </Link>
+          </p>
+        )}
+
+        <section aria-label="Seus apps">
+          <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
+            {apps
+              .filter((app) => profile.sessions[app])
+              .map((app) => (
+                <li key={app}>
+                  <SectionCard app={app} profileId={profile.id} />
+                </li>
+              ))}
+          </ul>
+          {arkAdmin && (
+            <p className="mt-3 mb-0">
+              <Link to="/servidor" className="inline-flex min-h-[44px] items-center text-sm font-medium text-soft hover:text-text">
+                Administrar o servidor
+              </Link>
+            </p>
+          )}
+        </section>
+      </div>
+    </Shell>
   )
 }
 
-/** Edição inline do perfil ativo (nome, cor, apagar) ou criação de um novo. */
-function ProfileEditor({ mode, onClose }: { mode: 'edit' | 'new'; onClose: () => void }) {
-  const { profile } = useProfiles()
-  const editing = mode === 'edit' ? profile : null
-  const [name, setName] = useState(editing?.name ?? '')
-  const [color, setColor] = useState(editing?.color ?? COLORS[Math.floor(Math.random() * COLORS.length)])
+const LINK_BTN = 'inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[8px] border-0 bg-transparent px-3 text-sm font-medium text-soft hover:text-text'
+
+/** Edição inline: nome, cor e Sair (tira o perfil deste navegador). */
+function ProfileEditor({ profile, onClose }: { profile: Profile; onClose: () => void }) {
+  const [name, setName] = useState(profile.name)
+  const [color, setColor] = useState(profile.color)
   const [busy, setBusy] = useState(false)
   const valid = name.trim().length > 0
 
-  function save() {
-    if (!valid) return
-    if (editing) {
-      renameCurrent(editing.id, name)
-      recolor(editing.id, color)
-      onClose()
-    } else {
-      const p = addProfile(name, color)
-      switchTo(p.id)
-    }
-  }
-
   return (
     <form
-      aria-label={editing ? 'Editar perfil' : 'Novo perfil'}
+      aria-label="Editar perfil"
       onSubmit={(e) => {
         e.preventDefault()
-        save()
+        if (!valid) return
+        renameCurrent(profile.id, name)
+        recolor(profile.id, color)
+        onClose()
       }}
       className="space-y-4 rounded-[12px] border border-outline bg-card p-4"
     >
@@ -278,27 +257,28 @@ function ProfileEditor({ mode, onClose }: { mode: 'edit' | 'new'; onClose: () =>
           />
         ))}
       </div>
+      <p className="m-0 text-sm text-soft">
+        {KINDS[profile.kind].label} · {hostOf(profile.server)} · {profile.username}
+      </p>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={!valid} className="min-h-[44px] cursor-pointer rounded-[10px] border-0 bg-ink px-5 text-[15px] font-semibold text-on-ink hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-60">
-          {editing ? 'Salvar' : 'Criar perfil'}
+          Salvar
         </button>
         <button type="button" onClick={onClose} className="min-h-[44px] cursor-pointer rounded-[10px] border border-outline bg-transparent px-5 text-[15px] font-medium text-text hover:border-control">
           Cancelar
         </button>
-        {editing && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={async () => {
-              if (!window.confirm(`Apagar o perfil ${editing.name}? As contas dele saem junto deste navegador.`)) return
-              setBusy(true)
-              await removeProfile(editing.id)
-            }}
-            className="ml-auto min-h-[44px] cursor-pointer rounded-[10px] border border-[var(--danger)] bg-transparent px-4 text-[15px] font-semibold text-[var(--danger)] hover:bg-[var(--danger)] hover:text-[var(--bg)]"
-          >
-            Apagar perfil
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            if (!window.confirm(`Sair e remover o perfil ${profile.name} deste navegador?`)) return
+            setBusy(true)
+            await signOutProfile(profile.id)
+          }}
+          className="ml-auto min-h-[44px] cursor-pointer rounded-[10px] border border-[var(--danger)] bg-transparent px-4 text-[15px] font-semibold text-[var(--danger)] hover:bg-[var(--danger)] hover:text-[var(--bg)]"
+        >
+          Sair
+        </button>
       </div>
     </form>
   )
@@ -310,73 +290,6 @@ function hostOf(server: string) {
   } catch {
     return server
   }
-}
-
-/** "Contas deste perfil": lista compacta, Remover e "+ Adicionar conta". */
-function AccountsList() {
-  const { profile } = useProfiles()
-  const [busy, setBusy] = useState<string | null>(null)
-  if (!profile) return null
-  return (
-    <section aria-labelledby="contas-titulo" className="space-y-3">
-      <h2 id="contas-titulo" className="m-0 font-display text-[22px] font-semibold">Contas deste perfil</h2>
-      {profile.accounts.length === 0 ? (
-        <p className="m-0 text-soft" role="status">Nenhuma conta ainda.</p>
-      ) : (
-        <ul className="m-0 grid list-none gap-2 p-0">
-          {profile.accounts.map((a) => {
-            const apps = APPS.filter((x) => a.sessions[x] || a.expired.includes(x))
-            const expired = a.expired.length > 0
-            return (
-              <li key={a.id} className="space-y-2 rounded-[12px] border border-outline bg-card px-4 py-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="m-0 truncate font-semibold">{a.username}</p>
-                    <p className="m-0 truncate text-sm text-soft">
-                      {KINDS[a.kind].label} · {hostOf(a.server)} · {apps.map((x) => APP_LABEL[x]).join(', ')}
-                      {expired && <strong className="text-[var(--warn-text)]"> · Expirou</strong>}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={busy === a.id}
-                    aria-label={`Remover ${a.username} em ${hostOf(a.server)}`}
-                    onClick={async () => {
-                      if (!window.confirm(`Remover a conta ${a.username} em ${hostOf(a.server)}?`)) return
-                      setBusy(a.id)
-                      await removeCurrentAccount(a.id)
-                      setBusy(null)
-                    }}
-                    className="min-h-[44px] cursor-pointer rounded-[8px] border-0 bg-transparent px-3 text-sm font-medium text-soft hover:text-text"
-                  >
-                    Remover
-                  </button>
-                </div>
-                {apps
-                  .filter((x) => profile.accounts.filter((o) => o.sessions[x]).length > 1 && a.sessions[x])
-                  .map((x) => (
-                    <p key={x} className="m-0 text-sm text-soft">
-                      {APP_LABEL[x]}:{' '}
-                      {activeAccount(profile, x)?.id === a.id ? (
-                        <strong>em uso</strong>
-                      ) : (
-                        <button type="button" onClick={() => chooseAccount(a.id, x)} className="cursor-pointer border-0 bg-transparent p-0 text-sm font-medium text-text underline">
-                          usar esta conta
-                        </button>
-                      )}
-                    </p>
-                  ))}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      <Link to="/contas/nova" className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-text no-underline hover:underline">
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        Adicionar conta
-      </Link>
-    </section>
-  )
 }
 
 /** Instalador do desktop pro sistema de quem visita, lido do último release. */
