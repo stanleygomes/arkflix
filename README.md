@@ -36,15 +36,15 @@ arkflix-server ── APIs: /        Jellyfin
 
 | Peça | Pasta | Estado |
 | --- | --- | --- |
-| Servidor (núcleo + 3 APIs) | [`server/`](server/README.md) | em construção; ainda não substitui os três |
-| Web: login único (Arkflix, Jellyfin, Navidrome, RomM), Música, Jogos, Cinema | [`web/`](web/) | funciona; administração no web em migração |
-| App desktop (Linux, Windows, macOS) | [`desktop/`](desktop/README.md) | funciona com Jellyfin, Navidrome e RomM; jogos locais com emuladores |
+| Servidor (núcleo + 3 APIs) | [`server/`](server/README.md) | funciona ao lado dos três (lê as mesmas pastas); migração de dados em `import` |
+| Web: login único (Arkflix, Jellyfin, Navidrome, RomM), Música, Jogos, Cinema | [`web/`](web/) | funciona; é onde fica a administração (usuários, envio, metadados) |
+| App desktop (Linux, Windows, macOS) | [`desktop/`](desktop/README.md) | funciona com o servidor ou os três; só consome (sem administração); jogos locais com emuladores |
 
 ## Roteiro
 
-1. Servidor cobrindo as três APIs o bastante pros clientes do dia a dia.
+1. Servidor cobrindo as três APIs: feito, rodando ao lado dos três.
 2. Migrar os dados dos três (`server/README.md`, seção Migração) e desligá-los.
-3. Web e desktop falando só com o servidor do arkflix.
+3. Web e desktop falando só com o servidor do arkflix: o login único já aceita.
 
 ## Desenvolver
 
