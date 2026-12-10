@@ -1,16 +1,18 @@
-# Push no master -> tag semver + release com changelog, pelos Conventional Commits.
-# Só docs/chore/test/ci desde a última tag? Não cria nada. Lógica em bin/release.sh.
-# Com release nova, gera os instaladores de Linux, Windows e macOS e anexa nela.
+# Só manual (Actions > release > Run workflow): tag semver + release com changelog
+# dos commits que tocam desktop/ ou web/, e depois os instaladores de Linux,
+# Windows e macOS anexados nela. Versão vazia = automática pelos commits.
 name: release
 
 on:
-  push:
-    branches: [master]
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Só gerar os instaladores de uma tag que já existe (ex.: v1.2.0)"
+      version:
+        description: "Versão vX.Y.Z (vazio = automática pelos Conventional Commits)"
         required: false
+      prerelease:
+        description: "Marcar como pré-release"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -24,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      tag: ${{ steps.publish.outputs.tag || inputs.tag }}
+      tag: ${{ steps.publish.outputs.tag }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -32,13 +34,17 @@ jobs:
           submodules: false
       - name: Tag e release
         id: publish
-        if: ${{ !inputs.tag }}
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          PRE: ${{ inputs.prerelease }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bin/release.sh --publish
+          args=(--publish)
+          [ -n "$VERSION" ] && args+=(--version "$VERSION")
+          [ "$PRE" = true ] && args+=(--prerelease)
+          bin/release.sh "${args[@]}"
 
   installers:
     needs: release

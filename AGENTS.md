@@ -111,14 +111,15 @@ Segue o noemi-ui (spec na galeria do noemi-ui). Decisões já tomadas:
 Toda iteração que mudar arquivo termina com commit e push **direto no
 `master`**. Sem perguntar, sem branch, sem PR (decisão do dono, 10/12/2026).
 Trabalho em etapas também vai pro `master`. Só a etapa que deixa a mudança
-pronta leva `feat`/`fix`/`perf`, que gera release. As etapas antes dela usam
-`refactor`, `test` ou `chore`, que não geram release.
+pronta leva `feat`/`fix`/`perf`, que define a versão da próxima release. As
+etapas antes dela usam `refactor`, `test` ou `chore`.
 
 - Antes de responder: `git status`, `git add` só do que você mudou, commit,
   `git push` no `master`. Nada de `git add -A` às cegas.
 - Conventional Commits em português, imperativo, 72 colunas por linha, sem emoji,
   sem Co-Authored-By. Um commit por mudança lógica.
 - Push falhou? Diga ao dono. Nunca `--force`.
-- Versão e release são automáticos (CI, pelo tipo do commit): escolha o tipo
-  certo, ele decide a versão. `feat`/`fix` geram release; `docs`/`chore` não.
+- Release é **manual** (Actions > release > Run workflow; versão vazia =
+  automática pelo tipo do commit). Só commits que tocam `desktop/` ou `web/`
+  entram. Escolha o tipo certo: `feat` = minor, `fix`/`perf` = patch.
 - `make release-binaries` publica binários no GitHub: só quando o dono pedir.

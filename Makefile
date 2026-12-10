@@ -186,7 +186,7 @@ package: desktop-ui ## Empacota o app pra um sistema em build/dist (OS=linux|win
 	bin/package.sh $(or $(OS),linux) $(VERSION)
 
 
-release-notes: ## Mostra a próxima versão e o changelog (o CI publica no push)
+release-notes: ## Mostra a próxima versão e o changelog (a release é manual no GitHub Actions)
 	@bin/release.sh
 
 release-binaries: ## Gera Linux e Windows daqui e anexa na tag do HEAD (plano B)

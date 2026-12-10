@@ -3,10 +3,32 @@
 #   feat -> minor | fix, perf -> patch | tipo! ou footer "BREAKING CHANGE:" -> major
 #   docs, chore, test, ci, refactor, style, build sozinhos: sem release
 #
-# Uso: bin/release.sh            # mostra a versão e o changelog, não cria nada
-#      bin/release.sh --publish  # cria a tag vX.Y.Z e a release no GitHub (CI)
+# Só entram no changelog (e decidem a versão) os commits que tocam desktop/ ou
+# web/: o servidor tem ciclo próprio.
+#
+# Uso: bin/release.sh                      # mostra a versão e o changelog
+#      bin/release.sh --publish            # cria a tag vX.Y.Z e a release (CI)
+#      bin/release.sh --version v1.2.3     # força a versão (em vez da automática)
+#      bin/release.sh --prerelease         # marca a release como pré-release
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+publish=0 forced="" pre=0
+while (($#)); do
+  case $1 in
+    --publish) publish=1 ;;
+    --version) forced=${2:?--version pede vX.Y.Z}; shift ;;
+    --prerelease) pre=1 ;;
+    *) echo "uso: $0 [--publish] [--version vX.Y.Z] [--prerelease]" >&2; exit 2 ;;
+  esac
+  shift
+done
+if [[ -n $forced && ! $forced =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+  echo "versão inválida: $forced (esperado vX.Y.Z)" >&2; exit 2
+fi
+
+# endereço dos commits no GitHub, tirado do remote (sem nada fixo aqui)
+repo_url=$(git remote get-url origin 2>/dev/null | sed -E 's#^git@([^:]+):#https://\1/#; s#\.git$##' || true)
 
 last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
 range=${last:+$last..}HEAD
@@ -20,7 +42,11 @@ re='^([a-z]+)(\([^)]*\))?(!)?: (.+)$'
 while IFS=$'\x1f' read -r -d $'\x1e' hash subject body; do
   hash=${hash//$'\n'/}
   [[ -z $hash ]] && continue
-  line="- ${subject} (${hash:0:7})"
+  if [[ -n $repo_url ]]; then
+    line="- ${subject} ([${hash:0:7}](${repo_url}/commit/${hash}))"
+  else
+    line="- ${subject} (${hash:0:7})"
+  fi
   if [[ $subject =~ $re ]]; then
     type=${BASH_REMATCH[1]}
     # footer da spec: linha começando com "BREAKING CHANGE:", não a frase no meio
@@ -36,19 +62,18 @@ while IFS=$'\x1f' read -r -d $'\x1e' hash subject body; do
   else
     section[other]+="$line"$'\n'
   fi
-# commits que só mexeram em legacy/ (o app web antigo, trazido com o
-# histórico na fusão dos repositórios) não entram na versão nem no changelog
-done < <(git log --no-merges --format='%H%x1f%s%x1f%b%x1e' "$range" -- . ':(exclude)legacy' ':(exclude)server')
+done < <(git log --no-merges --format='%H%x1f%s%x1f%b%x1e' "$range" -- desktop web)
 
-if ((bump == 0)); then
-  echo "nada a lançar desde ${last:-o começo} (só docs/chore/test/ci...)"
+if ((bump == 0)) && [[ -z $forced ]]; then
+  echo "nada a lançar desde ${last:-o começo} (só docs/chore/test/ci, ou só server/)"
   exit 0
 fi
 case $bump in
   3) version="v$((major + 1)).0.0" ;;
   2) version="v${major}.$((minor + 1)).0" ;;
-  1) version="v${major}.${minor}.$((patch + 1))" ;;
+  *) version="v${major}.${minor}.$((patch + 1))" ;;
 esac
+version=${forced:-$version}
 
 notes=$(mktemp)
 trap 'rm -f "$notes"' EXIT
@@ -56,7 +81,7 @@ trap 'rm -f "$notes"' EXIT
   for key in breaking feat fix perf other; do
     [[ -z ${section[$key]} ]] && continue
     case $key in
-      breaking) echo "### ⚠️ Breaking changes" ;;
+      breaking) echo "### Breaking changes" ;;
       feat) echo "### Novidades" ;;
       fix) echo "### Correções" ;;
       perf) echo "### Performance" ;;
@@ -81,10 +106,12 @@ echo "versão: ${last:-nenhuma} -> $version"
 echo
 cat "$notes"
 
-[[ ${1:-} == --publish ]] || exit 0
+((publish)) || exit 0
 git tag -a "$version" -m "release $version"
 git push origin "$version"
-gh release create "$version" --title "$version" --notes-file "$notes" --verify-tag
+flags=()
+((pre)) && flags+=(--prerelease)
+gh release create "$version" --title "$version" --notes-file "$notes" --verify-tag "${flags[@]}"
 echo "✅ release $version publicado"
 # o CI usa a versão pra anexar os instaladores
 if [[ -n ${GITHUB_OUTPUT:-} ]]; then echo "tag=$version" >>"$GITHUB_OUTPUT"; fi
