@@ -54,10 +54,6 @@ export function CastSheet() {
   const m = s.media
   const itemId = m?.itemId
   // ao começar a transmitir (carregando uma mídia nova), abre a folha
-  const loading = s.phase === 'loading'
-  useEffect(() => {
-    if (loading) setSheet('open') // recarregar a página não reabre a folha
-  }, [loading])
   useEffect(() => {
     if (!itemId) setSheet('min')
   }, [itemId])

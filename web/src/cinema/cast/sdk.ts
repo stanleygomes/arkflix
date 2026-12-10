@@ -2,6 +2,7 @@
 // todo mora em machine.ts; aqui só se liga o SDK nele e se mandam os comandos.
 import { ark } from '../../lib/ark'
 import { getEpisodes, getItem, getSeasons, getSession, reportProgress, reportStart, reportStopped, TICKS, type Item, type PlaybackReport } from '../api'
+import { openSheetIfMobile } from './sheet'
 import { castReducer, initialCast, type CastEvent, type CastMedia, type CastState } from './machine'
 
 const SDK_URL = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'
@@ -64,7 +65,7 @@ export function dispatch(e: CastEvent) {
 
 // ---------- SDK ----------
 
-const supported = () => /Chrome\/|Edg\//.test(navigator.userAgent) && !/OPR\/|Android/.test(navigator.userAgent)
+const supported = () => /Chrome\/|Edg\//.test(navigator.userAgent) && !/OPR\/|SamsungBrowser/.test(navigator.userAgent)
 
 let loading: Promise<void> | null = null
 let player: cast.framework.RemotePlayer | null = null
@@ -224,6 +225,7 @@ export async function castItem(item: Item, startSeconds = 0, compatible = false)
     tracks: (info.tracks ?? []).map((t) => ({ id: t.trackId, title: t.name ?? '', language: t.language ?? '' })),
   }
   dispatch({ type: 'load', media, time: startSeconds })
+  openSheetIfMobile()
   const req = new chrome.cast.media.LoadRequest(info)
   req.autoplay = true
   req.currentTime = startSeconds

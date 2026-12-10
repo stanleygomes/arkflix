@@ -41,3 +41,8 @@ export function follow(from: SheetState, dy: number, height: number): number {
   if (from === 'open') return dy < 0 ? dy / 6 : Math.min(dy, height)
   return dy > 0 ? dy / 6 : Math.max(dy, -height)
 }
+
+/** Transmitir de verdade (não recarregar a página): no celular abre a folha. */
+export function openSheetIfMobile() {
+  if (typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches) setSheet('open')
+}
