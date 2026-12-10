@@ -39,7 +39,8 @@ var version = "dev"
 var dist embed.FS
 
 type flags struct {
-	windowed bool
+	windowed   bool // alias antigo: a janela já é o padrão, sem efeito
+	fullscreen bool
 	web      string
 	smoke    bool
 	data     string
@@ -54,7 +55,8 @@ type flags struct {
 func parseFlags() flags {
 	var f flags
 	flag.StringVar(&f.web, "web", "", "serve a interface no navegador neste endereço (ex.: 127.0.0.1:8484)")
-	flag.BoolVar(&f.windowed, "windowed", false, "abre em janela em vez de tela cheia (F11 alterna)")
+	flag.BoolVar(&f.fullscreen, "fullscreen", false, "abre em tela cheia em vez de janela (F11 alterna)")
+	flag.BoolVar(&f.windowed, "windowed", false, "aceito por compatibilidade: abrir em janela já é o padrão")
 	flag.BoolVar(&f.smoke, "smoke", false, "abre a janela escondida, espera a interface ficar pronta e sai (0 = ok)")
 	flag.StringVar(&f.data, "data", "", "pasta de configurações e estado (padrão: ~/.config/arkflix)")
 	flag.StringVar(&f.bin, "bin", "", "pasta com retroarch, ppsspp e pcsx2 próprios (padrão: Flatpaks)")
@@ -198,7 +200,7 @@ func main() {
 		log.Fatal(http.Serve(ln, handler))
 	}
 	desktopCache = cacheDir(f)
-	os.Exit(runDesktop(store, pads, ui, f.smoke, f.windowed, emu, bluetooth(f)))
+	os.Exit(runDesktop(store, pads, ui, f.smoke, f.fullscreen, emu, bluetooth(f)))
 }
 
 // bluetooth: no ambiente falso, rádio de mentira (testes nunca pareiam nada

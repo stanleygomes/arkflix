@@ -137,11 +137,12 @@ func (w *window) PickAnyFiles(title string) ([]string, error) {
 	return runtime.OpenMultipleFilesDialog(ctx, runtime.OpenDialogOptions{Title: title})
 }
 
-func runDesktop(store *settings.Store, pads *gamepad.Manager, ui fs.FS, smoke, windowed bool, emu launcher.Spec, blue bt.Backend) int {
-	// tela cheia por padrão (é um app de TV); F11 alterna, --windowed abre em janela
-	start := options.Fullscreen
-	if windowed {
-		start = options.Maximised
+func runDesktop(store *settings.Store, pads *gamepad.Manager, ui fs.FS, smoke, fullscreen bool, emu launcher.Spec, blue bt.Backend) int {
+	// janela maximizada por padrão; F11 e o menu de energia alternam a tela
+	// cheia, e --fullscreen já abre assim
+	start := options.Maximised
+	if fullscreen {
+		start = options.Fullscreen
 	}
 	win := &window{}
 	svc, err := core.New(core.Options{Version: version, Mode: "desktop", Store: store, Pads: pads, Emitter: win, Window: win, MinPlay: minPlayDesktop, Cache: cacheDirDesktop(), Emulators: emu, Bluetooth: blue,

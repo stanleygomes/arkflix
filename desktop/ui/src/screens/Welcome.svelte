@@ -5,6 +5,7 @@
   // só vai pro login (o app guarda um token); o resto liga depois.
   import { tick } from 'svelte'
   import Icon from '../components/Icon.svelte'
+  import WindowControls from '../components/WindowControls.svelte'
   import { api } from '../lib/api'
   import { pushHandler } from '../lib/input'
   import { focusDefault } from '../lib/nav'
@@ -12,8 +13,8 @@
   import { app, prompt, resetTo } from '../lib/state.svelte'
 
   type Kind = 'games' | 'cinema' | 'music'
-  const KINDS: Record<Kind, { label: string; server: string; hint: string; host: string; icon: 'cloud' | 'film' | 'music' }> = {
-    games: { label: 'Games', server: 'RomM', hint: 'Jogos e saves na nuvem, com o login do seu servidor.', host: 'https://servidor.exemplo.com/games', icon: 'cloud' },
+  const KINDS: Record<Kind, { label: string; server: string; hint: string; host: string; icon: 'pad' | 'film' | 'music' }> = {
+    games: { label: 'Games', server: 'RomM', hint: 'Jogos e saves na nuvem, com o login do seu servidor.', host: 'https://servidor.exemplo.com/games', icon: 'pad' },
     cinema: { label: 'Cinema', server: 'Jellyfin', hint: 'Filmes e séries, com o login do seu servidor.', host: 'https://servidor.exemplo.com/cinema', icon: 'film' },
     music: { label: 'Music', server: 'Subsonic', hint: 'Músicas, com o login do seu servidor.', host: 'https://servidor.exemplo.com/music', icon: 'music' },
   }
@@ -85,6 +86,8 @@
 </script>
 
 <div class="welcome">
+  <!-- sem a moldura do sistema: a barra de arrastar e os botões da janela são nossos -->
+  <div class="winbar"><WindowControls /></div>
   <main class="card" aria-labelledby="welcome-title">
     <p class="logo">Arkflix</p>
     <h1 id="welcome-title">Entre na sua conta</h1>
@@ -138,6 +141,14 @@
 </div>
 
 <style>
+  .winbar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.6rem 0.8rem;
+    --wails-draggable: drag;
+  }
   .welcome {
     position: fixed;
     inset: 0;
@@ -163,7 +174,18 @@
     color: var(--muted);
   }
   h1 {
+    font-family: var(--font-body);
+    font-weight: 700;
+    letter-spacing: -0.01em;
     font-size: clamp(1.9rem, 5vw, 2.4rem);
+  }
+  /* o anel de foco fica só no campo (o botão inteiro não ganha contorno) */
+  .field[data-nav]:focus-visible {
+    outline: none;
+  }
+  .field:focus-visible .value {
+    border-color: var(--focus);
+    box-shadow: 0 0 0 3px var(--focus);
   }
   .lead {
     color: var(--muted);
@@ -260,8 +282,7 @@
       border-color var(--t) var(--ease),
       box-shadow var(--t) var(--ease);
   }
-  .field:hover .value,
-  .field:focus-visible .value {
+  .field:hover .value {
     border-color: var(--focus);
     box-shadow: 4px 4px 0 var(--focus);
   }

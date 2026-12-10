@@ -168,11 +168,13 @@ arkflix             # após a instalação
 make run            # dentro do repositório
 ```
 
-O app abre em tela cheia; F11 alterna. Em janela, a barra do topo é a de título:
+O app abre numa janela maximizada; F11 (ou o botão de energia) alterna a tela
+cheia. Na janela, a barra do topo é a de título:
 arrasta a janela, o duplo clique maximiza e os botões à direita minimizam,
 maximizam e fecham. O botão de energia, no topo, minimiza,
 sai da tela cheia ou fecha o app (com confirmação), também pelo controle.
-`--windowed` (ou `make run ARGS=--windowed`) abre em janela.
+`--fullscreen` (ou `make run ARGS=--fullscreen`) abre em tela cheia, bom pra TV.
+`--windowed` segue aceito, sem efeito.
 
 O app procura jogos em `~/Games/roms/<console>/` (`snes/`, `psx/`, `ps2/`...) e
 traz ROMs de qualquer outra pasta pela tela de importação. As BIOS ficam nas
