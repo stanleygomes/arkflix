@@ -24,6 +24,22 @@ const SCOPES = [
   'devices.write',
 ].join(' ')
 
+// Conta que não é admin: o RomM recusa (403) quem pede escopo de escrita de
+// catálogo, de usuários ou de tarefas. Fica só com o que o perfil comum usa.
+const USER_SCOPES = [
+  'me.read',
+  'me.write',
+  'roms.read',
+  'roms.user.read',
+  'roms.user.write',
+  'platforms.read',
+  'collections.read',
+  'collections.write',
+  'assets.read',
+  'devices.read',
+  'devices.write',
+].join(' ')
+
 export interface GamesSession {
   server: string
   username: string
@@ -232,7 +248,12 @@ async function tokenRequest(server: string, body: Record<string, string>): Promi
 
 export async function login(serverInput: string, username: string, password: string): Promise<GamesSession> {
   const server = normalizeServer(serverInput)
-  const t = await tokenRequest(server, { grant_type: 'password', username, password, scope: SCOPES })
+  const ask = (scope: string) => tokenRequest(server, { grant_type: 'password', username, password, scope })
+  // admin pede tudo; conta comum recebe 403 e tenta de novo só com o dela
+  const t = await ask(SCOPES).catch((e: unknown) => {
+    if (e instanceof GamesError && e.status === 403) return ask(USER_SCOPES)
+    throw e
+  })
   const me = await fetch(`${server}/api/users/me`, { headers: { Authorization: `Bearer ${t.access_token}` } })
     .then((r) => (r.ok ? (r.json() as Promise<{ username: string; role: string }>) : null))
     .catch(() => null)

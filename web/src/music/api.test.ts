@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { albumTitle, formatLong, formatTime, normalizeServer, plainText } from './api'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { albumTitle, formatLong, formatTime, login, normalizeServer, plainText } from './api'
 
 describe('arkflix music api', () => {
   it('normaliza o servidor digitado no login', () => {
@@ -26,5 +26,30 @@ describe('arkflix music api', () => {
 
   it('tira o HTML da biografia sem executar nada', () => {
     expect(plainText('Oi <b>mundo</b> &amp; cia. <a href="https://x">Read more</a>')).toBe('Oi mundo & cia.')
+  })
+
+  describe('login', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('sem /auth/login (404) cai no login pela API Subsonic', async () => {
+      const urls: string[] = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => {
+          urls.push(String(url))
+          if (String(url).includes('/auth/login')) return new Response('', { status: 404 })
+          return new Response(JSON.stringify({ 'subsonic-response': { status: 'ok' } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }),
+      )
+      const s = await login('https://musica.exemplo.com', 'bia', 'segredo')
+      expect(urls[0]).toContain('/auth/login')
+      expect(urls[1]).toContain('/rest/ping')
+      expect(urls[1]).not.toContain('segredo')
+      expect(s.username).toBe('bia')
+      expect(s.jwt).toBeUndefined()
+    })
   })
 })

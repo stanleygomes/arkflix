@@ -163,7 +163,9 @@ export async function login(serverInput: string, username: string, password: str
     throw new MusicError('Não deu pra falar com esse servidor. Confira o endereço.', 0)
   }
   if (res.status === 401 || res.status === 403) throw new MusicError('Usuário ou senha incorretos.', 40)
-  if (res.status === 404 || res.status >= 500) throw new MusicError('Servidor de música indisponível.', res.status)
+  // sem /auth/login (arkflix-server, outro servidor Subsonic): login pela API Subsonic
+  if (res.status === 404) return loginSubsonic(server, username, password)
+  if (res.status >= 500) throw new MusicError('Servidor de música indisponível.', res.status)
   if (!res.ok) throw new MusicError(`Falha no login (HTTP ${res.status}).`, res.status)
   const data = (await res.json()) as {
     username?: string
