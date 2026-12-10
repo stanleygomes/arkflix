@@ -137,7 +137,7 @@ function Hub() {
         <header className="mx-auto flex max-w-[640px] flex-wrap items-center gap-5">
           <Avatar name={profile.name} color={profile.color} size={72} square />
           <div className="min-w-0 flex-1">
-            <p className="m-0 text-sm capitalize text-soft">{data}</p>
+            <p className="m-0 text-sm text-soft first-letter:uppercase">{data}</p>
             <h1 className="m-0 font-display text-[34px] sm:text-[42px] font-medium leading-[1.1] tracking-tight">
               {saudacao()}, {profile.name}
             </h1>

@@ -22,7 +22,7 @@ export function ProfileGrid() {
             <button
               type="button"
               onClick={() => (manage ? navigate(`/perfis/${p.id}`) : switchTo(p.id))}
-              aria-label={manage ? `Editar o perfil ${p.name}` : p.name}
+              aria-label={manage ? `${p.name}, editar perfil` : undefined}
               className={tile}
             >
               <span className={square} style={{ background: p.color }}>
