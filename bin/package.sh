@@ -14,7 +14,7 @@ target=${1:?linux|windows|macos} version=${2:?versão}
 root=$(cd "$(dirname "$0")/.." && pwd)
 app=$root/desktop dist=$root/build/dist work=$root/build/package/$target
 rm -rf "$work" && mkdir -p "$work" "$dist"
-[[ -f $desktop/ui/dist/index.html ]] || { echo "❌ interface não compilada: make desktop-ui" >&2; exit 1; }
+[[ -f $app/ui/dist/index.html ]] || { echo "❌ interface não compilada: make desktop-ui" >&2; exit 1; }
 ldflags="-s -w -X main.version=$version"
 name=arkflix-$version
 
