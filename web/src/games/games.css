@@ -595,6 +595,10 @@
     overflow-x: auto;
     padding-bottom: 6px;
     scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .ag-shots::-webkit-scrollbar {
+    display: none;
   }
   .ag-shot {
     padding: 0;

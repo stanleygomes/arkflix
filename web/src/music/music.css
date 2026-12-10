@@ -227,7 +227,10 @@
   overflow-x: auto;
   padding-bottom: 6px;
   scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.am-shelf__track::-webkit-scrollbar {
+  display: none;
 }
 .am-shelf__track > * {
   scroll-snap-align: start;
@@ -710,9 +713,12 @@
 }
 .am-now__panel {
   max-height: min(52vh, 520px);
+  overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+  scrollbar-width: none;
+}
+.am-now__panel::-webkit-scrollbar {
+  display: none;
 }
 .am-now .am-row {
   color: #fff;
