@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Clapperboard, Disc3, Download, Gamepad2, Plus } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { AddAccountDialog } from '../components/AddAccountDialog'
+import { Brand, LoginScreen } from '../components/LoginScreen'
 import { Avatar } from '../components/Avatar'
-import { LoginForm } from '../components/LoginForm'
 import { Shell } from '../components/Shell'
 import { APP_LABEL, APP_PATH, landingPath, safeNext, type AppId, type SignInResult } from '../lib/accounts'
 import { chooseProfile, useProfiles, whoAnswered } from '../lib/profileStore'
@@ -26,15 +25,6 @@ const APP_ICON: Record<AppId, ReactNode> = {
   cinema: <Clapperboard className="h-5 w-5" aria-hidden="true" />,
 }
 
-function Brand() {
-  return (
-    <header className="text-center">
-      <h1 className="m-0 font-display text-[44px] sm:text-[56px] font-medium leading-[1.05] tracking-tight">Arkflix</h1>
-      <p className="mx-auto mt-3 mb-0 max-w-[40ch] text-[17px] text-soft">Sua mídia preservada. A bordo, a salvo.</p>
-    </header>
-  )
-}
-
 /** "/" decide pelo estado: sem perfil, login; com perfis, "Quem está usando?" (2+) ou o hub. */
 export function HomePage() {
   const { state, profile } = useProfiles()
@@ -49,30 +39,18 @@ export function HomePage() {
 function LoginPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const [warning, setWarning] = useState<string | null>(null)
 
   function done(r: SignInResult) {
     const next = safeNext(params.get('next'))
     const nextApp = (['music', 'games', 'cinema'] as AppId[]).find((a) => next?.startsWith(APP_PATH[a].slice(0, -1)))
     if (next && nextApp && r.apps.includes(nextApp)) navigate(next, { replace: true })
-    else if (r.failed.length === 0) navigate(landingPath(r.apps))
-    else setWarning(r.failed.map((f) => `${APP_LABEL[f.app]}: ${f.message}`).join(' · '))
+    else navigate(landingPath(r.apps))
   }
 
   return (
     <Shell wide bare>
-      <div className="pt-10 sm:pt-14">
-        <Brand />
-        <section aria-label="Entrar" className="mx-auto mt-8 max-w-[380px]">
-          <LoginForm onDone={done} />
-          {warning && (
-            <p role="status" className="mt-2 mb-0 rounded-[10px] border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3.5 py-2.5 text-center text-[13px] text-[var(--warn-text)]">
-              Alguns apps não abriram. {warning}
-            </p>
-          )}
-        </section>
-        <DownloadBlock />
-      </div>
+      <LoginScreen onDone={done} />
+      <DownloadBlock />
     </Shell>
   )
 }
@@ -115,7 +93,6 @@ function Hub() {
   const { profile } = useProfiles()
   const apps = appsOf(profile)
   const arkAdmin = useArk().isAdmin
-  const [adding, setAdding] = useState(false)
 
   return (
     <Shell wide bare>
@@ -140,10 +117,10 @@ function Hub() {
             <p className="m-0 text-center text-soft" role="status">Este perfil ainda não tem contas.</p>
           )}
           <p className="mt-4 mb-0 flex flex-wrap items-center justify-center gap-x-5">
-            <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-soft hover:text-text cursor-pointer bg-transparent border-0">
+            <Link to="/contas/nova" className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-soft hover:text-text">
               <Plus className="h-4 w-4" aria-hidden="true" />
               Adicionar conta
-            </button>
+            </Link>
             {arkAdmin && (
               <Link to="/servidor" className="inline-flex min-h-[44px] items-center text-sm font-medium text-soft hover:text-text">
                 Administrar o servidor
@@ -153,8 +130,7 @@ function Hub() {
         </section>
         <DownloadBlock />
       </div>
-      {adding && <AddAccountDialog onClose={() => setAdding(false)} onDone={() => setAdding(false)} />}
-    </Shell>
+          </Shell>
   )
 }
 

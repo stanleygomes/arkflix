@@ -24,7 +24,7 @@ function lastLogin(): Last {
 }
 
 /** Login com os 4 tipos de servidor; entrar guarda a conta no perfil atual. */
-export function LoginForm({ heading = 'Entre na sua conta', onDone }: { heading?: string; onDone: (r: SignInResult) => void }) {
+export function LoginForm({ heading = 'Entre na sua conta', note, onDone }: { heading?: string; note?: string; onDone: (r: SignInResult) => void }) {
   const initial = lastLogin()
   const [kind, setKind] = useState<ServerKind>(initial.kind)
   const [server, setServer] = useState(initial.server)
@@ -84,7 +84,7 @@ export function LoginForm({ heading = 'Entre na sua conta', onDone }: { heading?
         appName=""
         appIcon={null}
         heading={heading}
-        subtitle={info.hint}
+        subtitle={note ? `${note} ${info.hint}` : info.hint}
         serverLabel={info.server}
         serverPlaceholder={info.placeholder}
         server={server}

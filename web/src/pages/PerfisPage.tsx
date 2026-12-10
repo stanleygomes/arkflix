@@ -68,7 +68,7 @@ export function PerfisPage() {
   const [name, setName] = useState('')
 
   return (
-    <Shell wide>
+    <Shell>
       <div className="pt-8 space-y-6">
         <header>
           <h1 className="m-0 font-display text-[34px] font-medium tracking-tight">Gerenciar perfis</h1>
