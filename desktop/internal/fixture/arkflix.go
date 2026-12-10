@@ -253,8 +253,12 @@ func (f *FakeArk) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.serveUsers(w, r, parts, body.Name, body.Password, body.Admin)
 	case len(parts) == 3 && parts[0] == "items" && parts[2] == "cast" && r.Method == http.MethodPost:
 		id := parts[1]
+		mode, ctype := "direct", "video/mp4"
+		if r.URL.Query().Get("mode") == "hls" {
+			mode, ctype = "hls", "application/x-mpegURL"
+		}
 		writeJSON(w, map[string]any{
-			"token": "cast_fake", "mode": "direct", "contentType": "video/mp4", "expiresAt": "2030-01-01T00:00:00Z",
+			"token": "cast_fake", "mode": mode, "contentType": ctype, "expiresAt": "2030-01-01T00:00:00Z",
 			"mediaPath":  "/Videos/" + id + "/stream?static=true&api_key=cast_fake",
 			"posterPath": "/Items/" + id + "/Images/Primary?api_key=cast_fake",
 			"subtitles":  []map[string]any{{"index": 2, "language": "por", "title": "Português", "path": "/Videos/" + id + "/" + id + "/Subtitles/2/Stream.vtt?api_key=cast_fake"}},

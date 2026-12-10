@@ -63,6 +63,20 @@ describe('máquina do Cast', () => {
     expect(showMini(s)).toBe(true)
   })
 
+  it('a TV recusar o vídeo (IDLE + ERROR): a barra fica em "error", não some', () => {
+    let s = run([{ type: 'player', p: snap({ playerState: 'IDLE', idleReason: 'ERROR', mediaLoaded: false }) }], playing())
+    expect(s.phase).toBe('error')
+    expect(s.media?.itemId).toBe('m1')
+    expect(showMini(s)).toBe(true)
+    s = run([{ type: 'load', media, time: 0 }], s)
+    expect(s.phase).toBe('loading')
+  })
+
+  it('erro logo ao carregar também vira "error"', () => {
+    const s = run([{ type: 'load', media, time: 0 }, { type: 'player', p: snap({ playerState: 'IDLE', idleReason: 'ERROR', mediaLoaded: false }) }], initialCast())
+    expect(s.phase).toBe('error')
+  })
+
   it('próximo: carrega a nova mídia sem passar por "off"', () => {
     const next = { ...media, itemId: 'm2', title: 'Próximo' }
     let s = run([{ type: 'player', p: snap({ playerState: 'IDLE', idleReason: 'FINISHED' }) }], playing())

@@ -256,7 +256,7 @@ export const api = {
   musicStatus: () => call<MusicInfo>('MusicStatus'),
   castDevices: () => call<CastDevice[] | null>('CastDevices'),
   castConnect: (dev: CastDevice) => call<void>('CastConnect', dev),
-  castLoad: (id: string, start: number) => call<void>('CastLoad', id, start),
+  castLoad: (id: string, start: number, compatible = false) => call<void>('CastLoad', id, start, compatible),
   castCommand: (cmd: string, arg = 0) => call<void>('CastCommand', cmd, arg),
   castStatus: () => call<CastState>('CastStatus'),
   castResume: () => call<void>('CastResume'),

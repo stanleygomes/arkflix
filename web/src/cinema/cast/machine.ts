@@ -3,7 +3,7 @@
 // botões mexem na tela na hora (otimista) e o evento seguinte confirma.
 // Perder o sinal vira "reconnecting", nunca some; só o fim da sessão zera.
 
-export type CastPhase = 'off' | 'connecting' | 'idle' | 'loading' | 'playing' | 'paused' | 'buffering' | 'ended' | 'reconnecting'
+export type CastPhase = 'off' | 'connecting' | 'idle' | 'loading' | 'playing' | 'paused' | 'buffering' | 'ended' | 'error' | 'reconnecting'
 
 export interface CastTrack {
   id: number
@@ -91,6 +91,10 @@ export function castReducer(s: CastState, e: CastEvent): CastState {
       if (s.phase === 'off') return s
       const p = e.p
       const base = { ...s, volume: p.volume, muted: p.muted }
+      // a TV recusou o vídeo: a barra fica, avisa e oferece tentar de novo
+      if (p.playerState === 'IDLE' && p.idleReason === 'ERROR' && (p.media ?? s.media)) {
+        return { ...base, phase: 'error', media: p.media ?? s.media, time: p.time || s.time, before: null }
+      }
       // carregando: ignora o "IDLE" que sobra da mídia anterior até a nova entrar
       if (s.phase === 'loading' && !p.mediaLoaded) return base
       if (p.playerState === 'IDLE') {

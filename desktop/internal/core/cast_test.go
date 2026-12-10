@@ -27,7 +27,7 @@ func TestCastToChromecast(t *testing.T) {
 	}
 	defer rx.Close()
 
-	if err := h.svc.CastLoad("m1", 0); err == nil {
+	if err := h.svc.CastLoad("m1", 0, false); err == nil {
 		t.Fatal("sem Chromecast conectado, avisa")
 	}
 	if err := h.svc.CastConnect(rx.Device()); err != nil {
@@ -36,7 +36,7 @@ func TestCastToChromecast(t *testing.T) {
 	if st := h.svc.CastStatus(); !st.Active || st.Device != "Sala" || st.Media != nil {
 		t.Fatalf("conectado: %+v", st)
 	}
-	if err := h.svc.CastLoad("m1", 30); err != nil {
+	if err := h.svc.CastLoad("m1", 30, false); err != nil {
 		t.Fatal(err)
 	}
 	ld := rx.Loads()[0]
@@ -48,7 +48,10 @@ func TestCastToChromecast(t *testing.T) {
 	if ld["currentTime"].(float64) != 30 || media["contentType"] != "video/mp4" || len(media["tracks"].([]any)) != 1 {
 		t.Fatalf("LOAD: %+v", ld)
 	}
-	waitCast(t, "tocando", func() bool { st := h.svc.CastStatus(); return st.Media != nil && st.Media.State == "PLAYING" && st.Item != nil && st.Item.ID == "m1" })
+	waitCast(t, "tocando", func() bool {
+		st := h.svc.CastStatus()
+		return st.Media != nil && st.Media.State == "PLAYING" && st.Item != nil && st.Item.ID == "m1"
+	})
 
 	if err := h.svc.CastCommand("pause", 0); err != nil {
 		t.Fatal(err)
@@ -79,10 +82,34 @@ func TestCastResumeAfterRestart(t *testing.T) {
 	rx, _ := castv2.NewFakeReceiver()
 	defer rx.Close()
 	h.svc.CastConnect(rx.Device())
-	h.svc.CastLoad("m1", 0)
+	h.svc.CastLoad("m1", 0, false)
 	waitCast(t, "tocando", func() bool { return h.svc.CastStatus().Media != nil })
 	// outro app aberto (sem a conexão): o vídeo segue no receptor e a barra volta
 	h2, _ := arkSetup(t)
 	h2.svc.CastConnect(rx.Device())
 	waitCast(t, "achou o que já tocava", func() bool { st := h2.svc.CastStatus(); return st.Media != nil && st.Item != nil && st.Item.ID == "m1" })
+}
+
+func TestCastReceiverErrorAndCompatibleRetry(t *testing.T) {
+	h, _ := arkSetup(t)
+	rx, _ := castv2.NewFakeReceiver()
+	defer rx.Close()
+	h.svc.CastConnect(rx.Device())
+	rx.ErrorLoad()
+	if err := h.svc.CastLoad("m1", 0, false); err != nil {
+		t.Fatal(err)
+	}
+	// a TV recusou: a sessão e a mídia ficam (a barra mostra o erro), não somem
+	waitCast(t, "erro visível", func() bool {
+		st := h.svc.CastStatus()
+		return st.Active && st.Media != nil && st.Media.State == "IDLE" && st.Media.IdleReason == "ERROR" && st.Item != nil
+	})
+	if err := h.svc.CastLoad("m1", 0, true); err != nil {
+		t.Fatal(err)
+	}
+	loads := rx.Loads()
+	if len(loads) != 2 || loads[1]["media"].(map[string]any)["contentType"] != "application/x-mpegURL" {
+		t.Fatalf("o segundo pedido é o modo compatível: %+v", loads)
+	}
+	waitCast(t, "tocando", func() bool { st := h.svc.CastStatus(); return st.Media != nil && st.Media.State == "PLAYING" })
 }

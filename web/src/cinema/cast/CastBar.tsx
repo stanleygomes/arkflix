@@ -4,7 +4,7 @@ import { useArk } from '../../lib/useArk'
 import { clock } from '../api'
 import { useCastState } from './CastButton'
 import { showMini } from './machine'
-import { castMute, castPlayPause, castSeek, castSkip, castStop, castTrack, castVolume, initCast } from './sdk'
+import { castMute, castPlayPause, castRetry, castSeek, castSkip, castStop, castTrack, castVolume, initCast } from './sdk'
 
 /** Carrega o SDK quando há arkflix-server (uma vez) e mostra a barra enquanto transmite. */
 export function CastBar() {
@@ -23,6 +23,7 @@ export function CastBar() {
   if (!showMini(s) || !s.media) return null
   const m = s.media
   const reconnecting = s.phase === 'reconnecting'
+  const failed = s.phase === 'error'
   const busy = s.phase === 'loading' || s.phase === 'buffering'
   const time = drag ?? s.time
   const pct = s.duration ? Math.min(100, (time / s.duration) * 100) : 0
@@ -84,6 +85,14 @@ export function CastBar() {
           />
           <span className="tabular-nums">{clock(s.duration)}</span>
         </div>
+        {failed && (
+          <p role="alert" className="m-0 text-center text-xs">
+            A TV não conseguiu tocar este vídeo.{' '}
+            <button type="button" className="underline" onClick={() => void castRetry().catch(() => {})}>
+              Tentar de novo
+            </button>
+          </p>
+        )}
         {reconnecting && (
           <p role="status" className="m-0 text-center text-xs text-[var(--warn-text,inherit)]">
             Reconectando…

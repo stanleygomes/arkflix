@@ -33,6 +33,7 @@ type FakeReceiver struct {
 	muted    bool
 	loads    []map[string]any
 	failLoad bool
+	errLoad  bool
 	silent   bool
 	session  int
 }
@@ -79,6 +80,9 @@ func (f *FakeReceiver) Silence(on bool) { f.mu.Lock(); f.silent = on; f.mu.Unloc
 
 // FailLoad faz o próximo LOAD falhar.
 func (f *FakeReceiver) FailLoad() { f.mu.Lock(); f.failLoad = true; f.mu.Unlock() }
+
+// ErrorLoad faz o próximo LOAD terminar em IDLE/ERROR (a TV não decodifica).
+func (f *FakeReceiver) ErrorLoad() { f.mu.Lock(); f.errLoad = true; f.mu.Unlock() }
 
 // Loads são os LOAD recebidos.
 func (f *FakeReceiver) Loads() []map[string]any {
@@ -244,6 +248,10 @@ func (f *FakeReceiver) media_(c net.Conn, m message, p map[string]any, typ strin
 		f.media, _ = p["media"].(map[string]any)
 		f.cur, _ = p["currentTime"].(float64)
 		f.state, f.idle, f.active = "PLAYING", "", nil
+		if f.errLoad {
+			f.errLoad = false
+			f.state, f.idle = "IDLE", "ERROR"
+		}
 		f.session++
 		st := f.mediaStatus(reqID, true)
 		f.mu.Unlock()

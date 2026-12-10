@@ -54,13 +54,15 @@ func (a *api) cast(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		internal(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, a.castLink(r, it, tok))
+	l := a.castLink(r, it, tok, r.URL.Query().Get("mode") == "hls")
+	writeJSON(w, http.StatusOK, l)
 }
 
-func (a *api) castLink(r *http.Request, it *store.Item, tok auth.Token) castLink {
+// forceHLS: "tentar de novo" depois que a TV recusou o arquivo direto.
+func (a *api) castLink(r *http.Request, it *store.Item, tok auth.Token, forceHLS bool) castLink {
 	q := url.Values{"api_key": {tok.Token}, "MediaSourceId": {it.ID}}
 	l := castLink{Token: tok.Token, ExpiresAt: tok.Expires, Title: it.Name, Duration: it.Duration}
-	if castDirect(it) {
+	if !forceHLS && castDirect(it) {
 		l.Mode, l.ContentType = "direct", "video/mp4"
 		q.Set("static", "true")
 		l.MediaPath = "/Videos/" + it.ID + "/stream?" + q.Encode()
@@ -96,7 +98,7 @@ func (a *api) castLink(r *http.Request, it *store.Item, tok auth.Token) castLink
 }
 
 // castDirect: o Chromecast toca o arquivo como está (mp4 com H.264 8 bits até
-// 1080p/nível 4.2 e áudio AAC ou MP3); o resto passa pelo HLS do servidor.
+// 1080p/nível 4.1 e áudio AAC ou MP3 de até 2 canais); o resto passa pelo HLS do servidor.
 func castDirect(it *store.Item) bool {
 	c := strings.ToLower(it.Container)
 	if !strings.Contains(c, "mp4") && !strings.Contains(c, "mov") && !strings.Contains(c, "m4v") {
@@ -115,7 +117,12 @@ func castDirect(it *store.Item) bool {
 	if v == nil || au == nil || !strings.EqualFold(v.Codec, "h264") {
 		return false
 	}
-	if v.PixFmt != "" && v.PixFmt != "yuv420p" || v.Level > 42 || v.Width > 1920 || v.Height > 1088 {
+	if v.PixFmt != "" && v.PixFmt != "yuv420p" || v.Level > 41 || v.Width > 1920 || v.Height > 1088 {
+		return false
+	}
+	// o Default Media Receiver do Chromecast 3ª geração falha (IDLE/ERROR) com
+	// AAC multicanal: só estéreo (ou mono) vai direto; 5.1 passa pelo HLS
+	if au.Channels > 2 {
 		return false
 	}
 	switch strings.ToLower(au.Codec) {

@@ -13,6 +13,8 @@
   const time = $derived(drag ?? castTime())
   const pct = $derived(duration ? Math.min(100, (time / duration) * 100) : 0)
   const tracks = $derived(m?.tracks ?? [])
+  const failed = $derived(m?.state === 'IDLE' && m.idleReason === 'ERROR')
+  const retry = () => cast.s.item && api.castLoad(cast.s.item.id, Math.floor(castTime()), true).catch(() => {})
 
   const skip = (d: number) => api.castCommand('seek', Math.max(0, castTime() + d)).catch(() => {})
   function cycleTrack() {
@@ -34,16 +36,19 @@
         <span class="who"><Icon name="cast" /> {cast.s.device}{m.subtitle ? ` · ${m.subtitle}` : ''}</span>
       </span>
     </span>
-    {#if cast.s.reconnecting}
+    {#if failed}
+      <span class="status" role="alert">A TV não conseguiu tocar este vídeo.</span>
+      <button class="btn primary" data-nav onclick={retry}>Tentar de novo</button>
+    {:else if cast.s.reconnecting}
       <span class="status" role="status">Reconectando…</span>
     {:else}
       <span class="time mono" aria-hidden="true">{clock(time)} / {clock(duration)}</span>
     {/if}
-    <button class="btn cbtn" data-nav aria-label="Voltar 10 segundos" disabled={cast.s.reconnecting} onclick={() => skip(-10)}><Icon name="rewind" /></button>
-    <button class="btn primary cbtn" data-nav aria-label={castPlaying() ? 'Pausar' : 'Tocar'} disabled={cast.s.reconnecting} onclick={castToggle}>
+    <button class="btn cbtn" data-nav aria-label="Voltar 10 segundos" disabled={cast.s.reconnecting || failed} onclick={() => skip(-10)}><Icon name="rewind" /></button>
+    <button class="btn primary cbtn" data-nav aria-label={castPlaying() ? 'Pausar' : 'Tocar'} disabled={cast.s.reconnecting || failed} onclick={castToggle}>
       <Icon name={castPlaying() ? 'pause' : 'play'} />
     </button>
-    <button class="btn cbtn" data-nav aria-label="Avançar 10 segundos" disabled={cast.s.reconnecting} onclick={() => skip(10)}><Icon name="forward" /></button>
+    <button class="btn cbtn" data-nav aria-label="Avançar 10 segundos" disabled={cast.s.reconnecting || failed} onclick={() => skip(10)}><Icon name="forward" /></button>
     <input
       class="seek"
       type="range"

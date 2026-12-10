@@ -159,7 +159,8 @@ func (s *Service) CastStatus() CastState {
 }
 
 // CastLoad manda o filme ou episódio pro Chromecast conectado.
-func (s *Service) CastLoad(id string, start float64) error {
+// compatible = modo HLS ("tentar de novo" depois que a TV recusou o arquivo).
+func (s *Service) CastLoad(id string, start float64, compatible bool) error {
 	s.cast.mu.Lock()
 	cl := s.cast.cl
 	s.cast.mu.Unlock()
@@ -176,7 +177,7 @@ func (s *Service) CastLoad(id string, start float64) error {
 	}
 	ctx, cancel := watchCtx()
 	defer cancel()
-	link, err := ac.client.CastLink(ctx, id)
+	link, err := ac.client.CastLink(ctx, id, compatible)
 	if err != nil {
 		return err
 	}
@@ -300,7 +301,7 @@ func (s *Service) castNext(id string) {
 	}
 	for i, e := range eps {
 		if e.ID == id && i+1 < len(eps) {
-			s.CastLoad(eps[i+1].ID, 0)
+			s.CastLoad(eps[i+1].ID, 0, false)
 			return
 		}
 	}

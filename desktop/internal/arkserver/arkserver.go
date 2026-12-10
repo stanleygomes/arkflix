@@ -274,8 +274,13 @@ type CastLink struct {
 }
 
 // CastLink pede o link de stream do item pro Chromecast.
-func (c *Client) CastLink(ctx context.Context, id string) (CastLink, error) {
+// compatible pede o modo HLS (a TV recusou o arquivo direto).
+func (c *Client) CastLink(ctx context.Context, id string, compatible bool) (CastLink, error) {
 	var l CastLink
-	err := c.call(ctx, http.MethodPost, "/items/"+esc(id)+"/cast", nil, &l)
+	p := "/items/" + esc(id) + "/cast"
+	if compatible {
+		p += "?mode=hls"
+	}
+	err := c.call(ctx, http.MethodPost, p, nil, &l)
 	return l, err
 }

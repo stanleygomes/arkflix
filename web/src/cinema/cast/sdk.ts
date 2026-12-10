@@ -186,7 +186,7 @@ const castBase = () => {
 }
 
 /** Manda o item pro Chromecast (abre o seletor se ainda não há sessão). */
-export async function castItem(item: Item, startSeconds = 0): Promise<void> {
+export async function castItem(item: Item, startSeconds = 0, compatible = false): Promise<void> {
   await initCast()
   const ctx = cast.framework.CastContext.getInstance()
   if (!ctx.getCurrentSession()) await ctx.requestSession()
@@ -195,7 +195,7 @@ export async function castItem(item: Item, startSeconds = 0): Promise<void> {
   const base = castBase()
   if (!base.startsWith('https://')) throw new Error('O Chromecast só alcança servidor com https público.')
 
-  const link = await ark<CastLink>(`/items/${item.Id}/cast`, { method: 'POST' })
+  const link = await ark<CastLink>(`/items/${item.Id}/cast${compatible ? '?mode=hls' : ''}`, { method: 'POST' })
   const custom: CustomData = { itemId: item.Id, mediaSourceId: item.MediaSources?.[0]?.Id ?? item.Id, playSessionId: crypto.randomUUID(), mode: link.mode }
   const info = new chrome.cast.media.MediaInfo(base + link.mediaPath, link.contentType)
   info.streamType = chrome.cast.media.StreamType.BUFFERED
@@ -233,6 +233,13 @@ export async function castItem(item: Item, startSeconds = 0): Promise<void> {
     dispatch({ type: 'load-failed' })
     throw new Error(`O Chromecast não abriu o vídeo (${typeof e === 'string' ? e : 'erro'}).`)
   }
+}
+
+/** A TV recusou o arquivo direto: pede de novo no modo compatível (HLS). */
+export async function castRetry() {
+  const m = state.media
+  if (!m) return
+  await castItem(await getItem(m.itemId), Math.floor(state.time), true)
 }
 
 export function castPlayPause() {

@@ -129,7 +129,10 @@ func TestReconnectsAfterNetworkDrop(t *testing.T) {
 	if err := c.Pause(); err == nil {
 		t.Fatal("comando sem conexão devia avisar")
 	}
-	waitFor(t, "voltou", func() bool { s := r.last(); return s.Connected && !s.Reconnecting && s.Media != nil && s.Media.State == "PLAYING" })
+	waitFor(t, "voltou", func() bool {
+		s := r.last()
+		return s.Connected && !s.Reconnecting && s.Media != nil && s.Media.State == "PLAYING"
+	})
 	if err := c.Pause(); err != nil {
 		t.Fatal(err)
 	}
