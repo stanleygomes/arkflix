@@ -189,3 +189,13 @@
   border-color: var(--accent);
   box-shadow: 0 0 0 4px light-dark(rgb(169 75 36 / 0.25), rgb(224 138 100 / 0.35));
 }
+
+/* Autofill do navegador: sem o azul/amarelo próprio, usa o fundo e o texto do tema */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  box-shadow: 0 0 0 1000px var(--bg) inset;
+  transition: background-color 9999s ease-out 0s;
+}

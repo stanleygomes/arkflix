@@ -19,8 +19,6 @@ export interface ArkflixLoginProps {
   error: string | null
   submitLabel?: string
   busyLabel?: string
-  securityLine1: string
-  securityLine2: string
   onSubmit: (e: FormEvent) => void
 }
 
@@ -45,8 +43,6 @@ export function ArkflixLogin({
   error,
   submitLabel = 'Entrar',
   busyLabel = 'Entrando…',
-  securityLine1,
-  securityLine2,
   onSubmit,
 }: ArkflixLoginProps) {
   const [showPass, setShowPass] = useState(false)
@@ -158,9 +154,7 @@ export function ArkflixLogin({
           </form>
 
           <p className="mt-5 mb-0 text-center text-[13px] leading-relaxed text-soft">
-            {securityLine1}
-            <br />
-            {securityLine2}
+            Direto do seu servidor pra sua tela, sem escalas.
           </p>
         </div>
       </div>

@@ -38,10 +38,13 @@ const navCls = (active?: boolean) =>
 export function Shell({
   children,
   wide = false,
+  bare = false,
   app,
 }: {
   children: ReactNode
   wide?: boolean
+  /** sem cabeçalho (a home: o nome já está no corpo da página) */
+  bare?: boolean
   app?: ShellAppConfig
 }) {
   const [theme, setTheme] = useState<'light' | 'dark'>(currentTheme)
@@ -76,72 +79,74 @@ export function Shell({
         Pular para o conteúdo
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-outline/70 bg-bg/80 backdrop-blur-xl text-text">
-        <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-4 py-1.5`}>
-          {app ? (
-            <div className="flex items-center gap-2 min-w-0">
-              <Link
-                to={app.backTo || '/'}
-                title={app.backLabel || 'Voltar ao início'}
-                aria-label={app.backLabel || 'Voltar ao início'}
-                className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] text-soft hover:bg-muted-bg hover:text-text no-underline transition-colors"
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      {!bare && (
+        <header className="sticky top-0 z-40 border-b border-outline/70 bg-bg/80 backdrop-blur-xl text-text">
+          <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-4 py-1.5`}>
+            {app ? (
+              <div className="flex items-center gap-2 min-w-0">
+                <Link
+                  to={app.backTo || '/'}
+                  title={app.backLabel || 'Voltar ao início'}
+                  aria-label={app.backLabel || 'Voltar ao início'}
+                  className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] text-soft hover:bg-muted-bg hover:text-text no-underline transition-colors"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <Link to={app.homeTo} className="inline-flex items-center gap-2.5 no-underline text-inherit min-h-[44px] min-w-0">
+                  {app.icon}
+                  <span className="font-display text-[20px] sm:text-[22px] font-semibold leading-none tracking-tight truncate">
+                    {app.title}
+                  </span>
+                </Link>
+              </div>
+            ) : (
+              <Link to="/" className="inline-flex items-center gap-3 no-underline text-inherit min-h-[44px]" aria-label="Arkflix, início">
+                <span className="font-display text-[24px] sm:text-[28px] font-semibold leading-none tracking-tight">Arkflix</span>
               </Link>
-              <Link to={app.homeTo} className="inline-flex items-center gap-2.5 no-underline text-inherit min-h-[44px] min-w-0">
-                {app.icon}
-                <span className="font-display text-[20px] sm:text-[22px] font-semibold leading-none tracking-tight truncate">
-                  {app.title}
-                </span>
-              </Link>
+            )}
+
+            <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+              {app?.actions}
             </div>
-          ) : (
-            <Link to="/" className="inline-flex items-center gap-3 no-underline text-inherit min-h-[44px]" aria-label="Arkflix, início">
-              <span className="font-display text-[24px] sm:text-[28px] font-semibold leading-none tracking-tight">Arkflix</span>
-            </Link>
-          )}
-
-          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-pressed={theme === 'dark'}
-              aria-label={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
-              className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[8px] text-soft hover:bg-muted-bg hover:text-text transition-colors cursor-pointer"
-            >
-              {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
-            </button>
-            {app?.actions}
           </div>
-        </div>
 
-        {app && (
-          <nav aria-label={app.title} className={`mx-auto ${col}`}>
-            <ul className="flex gap-4 sm:gap-5 overflow-x-auto list-none m-0 p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {app.nav.map((item) => (
-                <li key={item.to}>
-                  <Link to={item.to} aria-current={item.active ? 'page' : undefined} className={navCls(item.active)}>
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-      </header>
+          {app && (
+            <nav aria-label={app.title} className={`mx-auto ${col}`}>
+              <ul className="flex gap-4 sm:gap-5 overflow-x-auto list-none m-0 p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {app.nav.map((item) => (
+                  <li key={item.to}>
+                    <Link to={item.to} aria-current={item.active ? 'page' : undefined} className={navCls(item.active)}>
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+        </header>
+      )}
 
       <main id="conteudo" className={`flex-1 mx-auto ${wide ? 'w-[min(980px,calc(100%-32px))]' : 'w-[min(var(--col),calc(100%-32px))]'} pb-16`}>
         {children}
       </main>
 
       <footer className="mt-16 border-t border-outline py-6 text-text">
-        <div className="mx-auto w-[min(var(--col),calc(100%-32px))] text-sm text-soft">
+        <div className="mx-auto flex w-[min(var(--col),calc(100%-32px))] items-center justify-between gap-4 text-sm text-soft">
           <p className="m-0">
             Arkflix · Sua mídia preservada. A bordo, a salvo. ·{' '}
             <a href={REPO} target="_blank" rel="noopener noreferrer" className="text-inherit hover:text-text">
               GitHub
             </a>
           </p>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-pressed={theme === 'dark'}
+            aria-label={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
+            className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[8px] text-soft hover:bg-muted-bg hover:text-text transition-colors cursor-pointer"
+          >
+            {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+          </button>
         </div>
       </footer>
     </div>

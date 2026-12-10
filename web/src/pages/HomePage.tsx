@@ -117,7 +117,7 @@ export function HomePage() {
   }
 
   return (
-    <Shell wide>
+    <Shell wide bare>
       <div className="pt-10 sm:pt-14">
         <header className="text-center">
           <h1 className="m-0 font-display text-[44px] sm:text-[56px] font-medium leading-[1.05] tracking-tight">Arkflix</h1>
@@ -182,7 +182,7 @@ export function HomePage() {
           <ArkflixLogin
             appName={apps.length ? 'Adicionar servidor' : ''}
             appIcon={null}
-            heading={kind === 'arkflix' ? 'Entre no seu Arkflix' : `Entre no seu ${info.label}`}
+            heading="Entre na sua conta"
             subtitle={info.hint}
             serverLabel={info.server}
             serverPlaceholder={info.placeholder}
@@ -195,8 +195,6 @@ export function HomePage() {
             ready={ready}
             busy={busy}
             error={error}
-            securityLine1={`A senha vai direto pro seu ${kind === 'arkflix' ? 'servidor' : info.label}.`}
-            securityLine2="Aqui só ficam os tokens de acesso, e o Sair apaga."
             onSubmit={submit}
           />
           {warning && (
