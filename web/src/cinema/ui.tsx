@@ -35,7 +35,15 @@ export function Marquee({ children }: { children: ReactNode }) {
   )
 }
 
-export function ProgressLine({ pct }: { pct: number }) {
+/** Barra na base da capa (estilo Netflix): parcial = parou no meio; cheia = assistido. */
+export function ProgressLine({ pct, done = false }: { pct: number; done?: boolean }) {
+  if (done) {
+    return (
+      <span className="cx-progress cx-progress--done" aria-hidden="true">
+        <span style={{ width: '100%' }} />
+      </span>
+    )
+  }
   if (!pct || pct >= 99) return null
   return (
     <span className="cx-progress" aria-label={`${Math.round(pct)}% assistido`}>
@@ -53,7 +61,7 @@ export function PosterCard({ item }: { item: Item }) {
   const unplayed = item.UserData?.UnplayedItemCount
   const href = item.Type === 'Episode' ? `/cinema/titulo/${item.SeriesId}` : `/cinema/titulo/${item.Id}`
   return (
-    <div className={`cx-card ${checked ? 'is-checked' : ''} ${sel?.selecting ? 'is-selecting' : ''}`}>
+    <div className={`cx-card ${played ? 'cx-card--seen' : ''} ${checked ? 'is-checked' : ''} ${sel?.selecting ? 'is-selecting' : ''}`}>
       <Link
         to={href}
         className="cx-card__link"
@@ -68,14 +76,15 @@ export function PosterCard({ item }: { item: Item }) {
           <Img src={posterUrl(item, 360)} alt="" className="cx-poster" />
           {played ? (
             <span className="cx-flag cx-flag--seen" title="Assistido">
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
+              <span className="sr-only">Assistido</span>
             </span>
           ) : unplayed ? (
             <span className="cx-flag" title={`${unplayed} não assistidos`}>
               {unplayed}
             </span>
           ) : null}
-          <ProgressLine pct={progressOf(item)} />
+          <ProgressLine pct={progressOf(item)} done={!!played} />
         </span>
         <span className="cx-card__title">{item.Name}</span>
         <span className="cx-card__sub">{item.ProductionYear ?? ''}</span>

@@ -208,7 +208,23 @@
     box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
   }
   .cx-flag--seen {
+    min-width: 28px;
+    height: 28px;
+    padding: 0;
     background: var(--moss);
+    box-shadow:
+      0 0 0 2px rgb(255 255 255 / 0.85),
+      0 2px 8px rgb(0 0 0 / 0.45);
+  }
+  /* assistido: capa apagada (volta no hover/foco), ✓ e barra cheia na base */
+  .cx-card--seen .cx-poster,
+  .cx-card--seen .cx-wide__img {
+    filter: brightness(0.62) saturate(0.75);
+    transition: filter 0.2s ease;
+  }
+  .cx-card--seen:hover .cx-poster,
+  .cx-card--seen :focus-visible .cx-poster {
+    filter: none;
   }
   .cx-progress {
     position: absolute;
@@ -225,6 +241,18 @@
     display: block;
     height: 100%;
     background: var(--cx-gold);
+  }
+  /* na capa: colada na base, de ponta a ponta, em vermelho (Netflix) */
+  .relative > .cx-progress:not(.\!static) {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 5px;
+    border-radius: 0 0 8px 8px;
+    background: rgb(0 0 0 / 0.55);
+  }
+  .relative > .cx-progress:not(.\!static) > span {
+    background: var(--cx-velvet);
   }
   .cx-progress.\!static {
     background: color-mix(in srgb, var(--text-soft) 20%, transparent);

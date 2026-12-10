@@ -268,7 +268,7 @@ function Seasons({ series }: { series: Item }) {
               <span className="cx-wide__play" aria-hidden="true">
                 <Play className="h-5 w-5 fill-current" />
               </span>
-              <ProgressLine pct={progressOf(e)} />
+              <ProgressLine pct={progressOf(e)} done={!!e.UserData?.Played} />
             </Link>
             <div className="min-w-0 flex-1 space-y-1">
               <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.12em] text-accent-dark">
