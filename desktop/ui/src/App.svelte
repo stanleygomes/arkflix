@@ -43,12 +43,15 @@
   import MusicPlaylist from './screens/MusicPlaylist.svelte'
   import NowPlaying from './screens/NowPlaying.svelte'
   import MiniPlayer from './components/MiniPlayer.svelte'
+  import CastBar from './components/CastBar.svelte'
+  import { castShown, startCast } from './lib/cast.svelte'
   import { active as musicActive, refreshMusicServer, startMusic } from './lib/music.svelte'
 
   const current = $derived(screen())
   // a barrinha da música: em toda tela, menos no Tocando agora, no vídeo e
   // antes de escolher o perfil (a camada das telas encolhe pra ela caber)
-  const mini = $derived(app.ready && musicActive() && !['nowplaying', 'player', 'welcome', 'profiles'].includes(current.name))
+  const casting = $derived(app.ready && castShown() && !['player', 'welcome', 'profiles'].includes(current.name))
+  const mini = $derived(casting || app.ready && musicActive() && !['nowplaying', 'player', 'welcome', 'profiles'].includes(current.name))
 
   // troca de tela: chega de lado, na direção da navegação; no recomeço
   // (trocar de perfil, entrar no app) quem cobre é a íris
@@ -67,6 +70,7 @@
       if (boot.profile?.setup) resetTo({ name: 'welcome' })
       else if (boot.profile?.choose) resetTo({ name: 'profiles' })
       app.ready = true
+      startCast()
       if (boot.pads?.length) app.family = boot.pads[0].family
       if (boot.running) app.playing = { state: 'running', id: boot.running, name: '' }
     } catch (err) {
@@ -212,7 +216,7 @@
   {/key}
 {/if}
 
-{#if mini}<MiniPlayer />{/if}
+{#if casting}<CastBar />{:else if mini}<MiniPlayer />{/if}
 <Playing />
 <Tasks />
 <Toasts />

@@ -133,8 +133,7 @@ func (s *Service) LinkRomM(profile string) (Accounts, error) {
 	}
 	next := *conn
 	next.Owner = profile
-	file, _ := s.remote.paths()
-	if err := writePrivate(file, &next); err != nil {
+	if err := writePrivate(s.remote.file, &next); err != nil {
 		s.remote.mu.Unlock()
 		return Accounts{}, err
 	}

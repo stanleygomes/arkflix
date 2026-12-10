@@ -9,6 +9,7 @@
   // mostra os controles; parado, eles somem em 3,5 s.
   import Hls from 'hls.js'
   import { onDestroy, onMount, tick } from 'svelte'
+  import CastPicker from '../components/CastPicker.svelte'
   import HelpBar from '../components/HelpBar.svelte'
   import Icon from '../components/Icon.svelte'
   import { api } from '../lib/api'
@@ -30,6 +31,7 @@
   let length = $state(0)
   let shown = $state(true)
   let panel = $state(false)
+  let casting = $state(false)
   let subtitle = $state(-1) // posição em stream.subtitles; -1 = desligada
   let countdown = $state(0)
 
@@ -368,11 +370,16 @@
       <button class="btn cbtn wide" data-nav aria-label="Áudio e legendas" aria-expanded={panel} onclick={() => openPanel(!panel)}>
         <Icon name="cc" /> <span>Áudio e legendas</span>
       </button>
+      <button class="btn cbtn wide" data-nav aria-label="Transmitir pro Chromecast" onclick={() => (casting = true)}><Icon name="cast" /> <span>Transmitir</span></button>
       {#if stream?.next}
         <button class="btn cbtn wide" data-nav onclick={playNext}><Icon name="next" /> <span>Próximo episódio</span></button>
       {/if}
     </div>
   </footer>
+
+  {#if casting}
+    <CastPicker {id} at={video?.currentTime ?? 0} onclose={() => (casting = false)} ondone={() => { video?.pause(); back() }} />
+  {/if}
 
   {#if panel && stream}
     <div class="tracks panel" data-nav-scope role="dialog" aria-modal="true" aria-label="Áudio e legendas">

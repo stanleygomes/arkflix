@@ -251,6 +251,15 @@ func (f *FakeArk) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, []map[string]any{{"slug": "snes", "name": "Super Nintendo", "count": 2}, {"slug": "psx", "name": "PlayStation", "count": 1}, {"slug": "gba", "name": "Game Boy Advance", "count": 0}})
 	case parts[0] == "users" && admin():
 		f.serveUsers(w, r, parts, body.Name, body.Password, body.Admin)
+	case len(parts) == 3 && parts[0] == "items" && parts[2] == "cast" && r.Method == http.MethodPost:
+		id := parts[1]
+		writeJSON(w, map[string]any{
+			"token": "cast_fake", "mode": "direct", "contentType": "video/mp4", "expiresAt": "2030-01-01T00:00:00Z",
+			"mediaPath":  "/Videos/" + id + "/stream?static=true&api_key=cast_fake",
+			"posterPath": "/Items/" + id + "/Images/Primary?api_key=cast_fake",
+			"subtitles":  []map[string]any{{"index": 2, "language": "por", "title": "Português", "path": "/Videos/" + id + "/" + id + "/Subtitles/2/Stream.vtt?api_key=cast_fake"}},
+			"title":      "Filme de Teste", "subtitle": "2020", "duration": 600,
+		})
 	case len(parts) == 3 && parts[0] == "items" && parts[2] == "hide" && r.Method == http.MethodPost && admin():
 		if !f.writable {
 			arkError(w, http.StatusForbidden, "servidor em modo só leitura")

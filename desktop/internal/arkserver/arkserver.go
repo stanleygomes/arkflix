@@ -253,3 +253,29 @@ func (c *Client) AddToList(ctx context.Context, id string, items ...string) (Lis
 func (c *Client) RemoveFromList(ctx context.Context, id, item string) error {
 	return c.call(ctx, http.MethodDelete, "/lists/"+esc(id)+"/items/"+esc(item), nil, nil)
 }
+
+// CastLink é o que o servidor devolve pra mandar um item pro Chromecast: token
+// curto, só leitura e só daquele item, com caminhos relativos ao /cinema.
+type CastLink struct {
+	Token       string `json:"token"`
+	Mode        string `json:"mode"` // direct ou hls
+	ContentType string `json:"contentType"`
+	MediaPath   string `json:"mediaPath"`
+	PosterPath  string `json:"posterPath"`
+	Subtitles   []struct {
+		Index    int    `json:"index"`
+		Language string `json:"language"`
+		Title    string `json:"title"`
+		Path     string `json:"path"`
+	} `json:"subtitles"`
+	Title    string  `json:"title"`
+	Subtitle string  `json:"subtitle"`
+	Duration float64 `json:"duration"`
+}
+
+// CastLink pede o link de stream do item pro Chromecast.
+func (c *Client) CastLink(ctx context.Context, id string) (CastLink, error) {
+	var l CastLink
+	err := c.call(ctx, http.MethodPost, "/items/"+esc(id)+"/cast", nil, &l)
+	return l, err
+}

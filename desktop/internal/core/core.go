@@ -201,6 +201,7 @@ type Service struct {
 	watch    *watchState // filmes e séries (Jellyfin) por perfil
 	ark      *arkState   // arkflix-server: /info em cache por endereço
 	music    *musicState // músicas (Subsonic/Navidrome) por perfil
+	cast     castState   // Chromecast: conexão e estado do receptor
 
 	umu    sync.RWMutex
 	u      *user // perfil em uso
@@ -275,6 +276,7 @@ func New(opt Options) (*Service, error) {
 	s.watch = newWatchState(s)
 	s.ark = newArkState()
 	s.music = newMusicState(s)
+	go s.castLoop()
 	if opt.Pads != nil {
 		opt.Pads.Subscribe(func(e gamepad.Event) { s.opt.Emitter.Emit("pad", e) })
 		opt.Pads.OnPadsChanged(func(p []gamepad.Pad) { s.opt.Emitter.Emit("pads", p) })

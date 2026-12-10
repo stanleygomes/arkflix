@@ -798,3 +798,39 @@ export interface MusicUser {
   playlistRole: boolean
 }
 
+
+export interface CastDevice {
+  id: string
+  name: string
+  host: string
+  port: number
+}
+
+export interface CastTrack {
+  id: number
+  name: string
+  language: string
+}
+
+export interface CastMedia {
+  state: 'IDLE' | 'PLAYING' | 'PAUSED' | 'BUFFERING'
+  idleReason: string
+  time: number
+  at: number // ms (unix) em que `time` foi medido
+  duration: number
+  activeTrack: number
+  title: string
+  subtitle: string
+  poster: string
+  tracks: CastTrack[] | null
+}
+
+export interface CastState {
+  active: boolean
+  reconnecting: boolean
+  device: string
+  volume: number
+  muted: boolean
+  media: CastMedia | null
+  item: { id: string } | null
+}
