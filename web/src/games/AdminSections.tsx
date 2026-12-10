@@ -255,7 +255,7 @@ export function DevicesSection() {
       </section>
       <section className="space-y-4">
         <Head title="Tokens de acesso" kicker="PASSWORDS" />
-        <p className="m-0 -mt-2 text-sm text-soft">Chaves que apps e scripts usam (ex.: o sync do Noah). Revogar corta o acesso na hora.</p>
+        <p className="m-0 -mt-2 text-sm text-soft">Chaves que apps e scripts usam. Revogar corta o acesso na hora.</p>
         {tokens.isError && <AdminError error={tokens.error} />}
         <ul className="am-panel list-none !p-2">
           {(tokens.data ?? []).map((t) => (
