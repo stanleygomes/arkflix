@@ -18,7 +18,7 @@ Ele lê as **mesmas pastas, só leitura**, e escreve só na pasta de dados dele
 (`--data`). `--writable` (ou `ARKFLIX_SERVER_WRITABLE=1`) libera o envio de
 arquivo e o "esconder" (move pra `--hidden`, padrão `<pai dos filmes>/escondidos`):
 ligue só depois do phase-out. Dá pra rodar do lado do Jellyfin/Navidrome/RomM até o phase-out,
-na porta 8097 (veja `compose.example.yml`). No dia da troca, o proxy reverso
+na porta 8097 (veja `compose.example.yml`, na raiz do repo). No dia da troca, o proxy reverso
 apontando pros três serviços passa a apontar só pra cá.
 
 | Rota | API |
@@ -26,8 +26,17 @@ apontando pros três serviços passa a apontar só pra cá.
 | `/rest/*` | Subsonic / OpenSubsonic (Navidrome) |
 | `/api/*`, `/assets/romm/*` | RomM |
 | `/arkflix/api/*` | API própria: status, usuários, envio, listas ([contrato](internal/api/admin/API.md)) |
+| `/app/*` | o web do arkflix (só com `--web-dir`; qualquer rota cai no `index.html`) |
 | `/health` | saúde, sem login |
 | o resto | Jellyfin |
+
+`--web-dir` (`ARKFLIX_SERVER_WEB_DIR`) aponta pro build do `web/` feito com
+`ARKFLIX_WEB_BASE=/app/`; a imagem Docker da raiz já vem com ele. O web também
+pode morar em outro endereço: libere a origem dele nas três APIs com
+`--cors-origin https://app.exemplo.com` (repetível, ou
+`ARKFLIX_SERVER_CORS_ORIGINS=a,b`; `*` libera todas). Sem `--cors-origin`,
+cada API mantém o que já fazia (Jellyfin e `/arkflix/api` liberam tudo, Subsonic
+e RomM nada); com ele, só as origens listadas recebem CORS, nas três.
 
 ## Pastas (as mesmas de hoje)
 

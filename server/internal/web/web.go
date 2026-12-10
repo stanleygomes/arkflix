@@ -4,6 +4,7 @@
 //	/api/..., /assets/romm/... RomM
 //	/arkflix/api/...          API própria (admin, listas: api/admin/API.md)
 //	/health                   saúde (sem login)
+//	/app/...                  o web (só com --web-dir)
 //	todo o resto              Jellyfin
 //
 // Os três domínios de hoje (filmes, música, jogos) podem apontar pra cá.
@@ -26,12 +27,18 @@ import (
 // New devolve o handler raiz.
 func New(d *deps.Deps) http.Handler {
 	sub, rm, jf, adm := subsonic.New(d), romm.New(d), jellyfin.New(d), admin.New(d)
+	var app http.Handler
+	if d.Config.WebDir != "" {
+		app = spa(d.Config.WebDir, "/app/")
+	}
 	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.ToLower(r.URL.Path)
 		switch {
 		case p == "/health":
 			w.Header().Set("Content-Type", "text/plain")
 			w.Write([]byte("ok"))
+		case app != nil && (p == "/app" || strings.HasPrefix(p, "/app/")):
+			app.ServeHTTP(w, r)
 		case strings.HasPrefix(p, "/arkflix/"):
 			adm.ServeHTTP(w, r)
 		case strings.HasPrefix(p, "/rest/") || p == "/rest":
@@ -42,7 +49,7 @@ func New(d *deps.Deps) http.Handler {
 			jf.ServeHTTP(w, r)
 		}
 	})
-	return logRequests(recoverPanics(mux))
+	return logRequests(recoverPanics(cors(d.Config.CORSOrigins, mux)))
 }
 
 type recorder struct {

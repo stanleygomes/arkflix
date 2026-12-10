@@ -7,6 +7,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Config é lida das flags, com o ambiente (ARKFLIX_SERVER_*) como padrão.
@@ -38,6 +39,32 @@ type Config struct {
 	TMDBKey  string
 	Metadata bool   // false desliga toda busca na internet
 	Language string // idioma dos metadados (pt-BR)
+
+	// WebDir é o build do web (index.html + assets): servido em /app/, com
+	// fallback pro index.html. Vazio = não serve o web.
+	WebDir string
+	// CORSOrigins são as origens (https://app.exemplo.com) que podem chamar as
+	// três APIs do navegador. Vazio = só o que cada API já liberava; "*" libera todas.
+	CORSOrigins []string
+}
+
+// stringList é uma flag repetível (--cors-origin a --cors-origin b ou "a,b").
+type stringList struct{ p *[]string }
+
+func (l stringList) String() string {
+	if l.p == nil {
+		return ""
+	}
+	return strings.Join(*l.p, ",")
+}
+
+func (l stringList) Set(v string) error {
+	for _, o := range strings.Split(v, ",") {
+		if o = strings.TrimRight(strings.TrimSpace(o), "/"); o != "" {
+			*l.p = append(*l.p, o)
+		}
+	}
+	return nil
 }
 
 func env(k, def string) string {
@@ -72,6 +99,11 @@ func Flags(fs *flag.FlagSet) *Config {
 	fs.StringVar(&c.TMDBKey, "tmdb-key", env("TMDB_KEY", ""), "chave da API do TMDB (filmes e séries)")
 	fs.BoolVar(&c.Metadata, "metadata", env("METADATA", "1") != "0", "busca capas e descrições na internet")
 	fs.StringVar(&c.Language, "language", env("LANGUAGE", "pt-BR"), "idioma dos metadados")
+	fs.StringVar(&c.WebDir, "web-dir", env("WEB_DIR", ""), "pasta do build do web (servido em /app/)")
+	if v := env("CORS_ORIGINS", ""); v != "" {
+		stringList{&c.CORSOrigins}.Set(v)
+	}
+	fs.Var(stringList{&c.CORSOrigins}, "cors-origin", "origem liberada pra chamar as APIs do navegador (repetível; * libera todas)")
 	return c
 }
 
@@ -92,6 +124,16 @@ func (c *Config) Check() error {
 			return err
 		}
 		*p = abs
+	}
+	if c.WebDir != "" {
+		abs, err := filepath.Abs(c.WebDir)
+		if err != nil {
+			return err
+		}
+		if _, err := os.Stat(filepath.Join(abs, "index.html")); err != nil {
+			return errors.New("--web-dir sem index.html: " + abs)
+		}
+		c.WebDir = abs
 	}
 	return os.MkdirAll(c.Data, 0o700)
 }
