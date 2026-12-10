@@ -1,5 +1,7 @@
 # arkflix
 
+**Sua mídia preservada. A bordo, a salvo.**
+
 [![release](https://img.shields.io/github/v/release/stanleygomes/arkflix?sort=semver)](https://github.com/stanleygomes/arkflix/releases)
 
 Um servidor de mídia só, no lugar de três: **Jellyfin** (filmes e séries),
