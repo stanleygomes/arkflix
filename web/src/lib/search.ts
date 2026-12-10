@@ -17,9 +17,9 @@ export interface Hit {
 
 export const GROUP_LABEL: Record<GroupId, string> = {
   telas: 'Telas',
-  music: 'Músicas',
-  games: 'Jogos',
-  cinema: 'Filmes e séries',
+  music: 'Music',
+  games: 'Games',
+  cinema: 'Cinema',
 }
 
 export const GROUP_ORDER: GroupId[] = ['telas', 'music', 'games', 'cinema']
@@ -39,13 +39,13 @@ interface Page {
 
 const PAGES: Page[] = [
   { title: 'Início', sub: 'Entrar e escolher o app', href: '/' },
-  { title: 'Ouvir agora', sub: 'Músicas', href: '/music/', app: 'music' },
-  { title: 'Álbuns', sub: 'Músicas', href: '/music/albuns', app: 'music' },
-  { title: 'Artistas', sub: 'Músicas', href: '/music/artistas', app: 'music' },
-  { title: 'Playlists', sub: 'Músicas', href: '/music/playlists', app: 'music' },
-  { title: 'Favoritas', sub: 'Músicas', href: '/music/favoritas', app: 'music' },
-  { title: 'Gerenciar músicas', sub: 'Músicas', href: '/music/gerenciar', app: 'music' },
-  { title: 'Jogos', sub: 'Games', href: '/games/', app: 'games' },
+  { title: 'Ouvir agora', sub: 'Music', href: '/music/', app: 'music' },
+  { title: 'Álbuns', sub: 'Music', href: '/music/albuns', app: 'music' },
+  { title: 'Artistas', sub: 'Music', href: '/music/artistas', app: 'music' },
+  { title: 'Playlists', sub: 'Music', href: '/music/playlists', app: 'music' },
+  { title: 'Favoritas', sub: 'Music', href: '/music/favoritas', app: 'music' },
+  { title: 'Gerenciar Music', sub: 'Music', href: '/music/gerenciar', app: 'music' },
+  { title: 'Games', sub: 'Games', href: '/games/', app: 'games' },
   { title: 'Consoles', sub: 'Games', href: '/games/consoles', app: 'games' },
   { title: 'Coleções de jogos', sub: 'Games', href: '/games/colecoes', app: 'games' },
   { title: 'Jogos favoritos', sub: 'Games', href: '/games/favoritos', app: 'games' },

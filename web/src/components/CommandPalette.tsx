@@ -99,7 +99,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               setQuery(e.target.value)
               setActive(0)
             }}
-            placeholder="Buscar músicas, jogos, filmes e telas…"
+            placeholder="Buscar em Music, Games, Cinema e telas…"
             aria-label="Pesquisar"
             autoComplete="off"
             spellCheck={false}

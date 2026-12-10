@@ -131,8 +131,8 @@
         <GameGrid games={results} label="Resultados da busca" />
       {/if}
       {#if videos.length}
-        <h2 class="sub-title">Filmes e séries</h2>
-        <ul class="videos" aria-label="Filmes e séries encontrados">
+        <h2 class="sub-title">Cinema</h2>
+        <ul class="videos" aria-label="Cinema encontrado">
           {#each videos as v (v.id)}
             <li>
               <button class="video" data-nav data-item={v.id} aria-label={cardLabel(v)} onclick={() => go({ name: 'title', id: v.id })}>
@@ -143,7 +143,7 @@
         </ul>
       {/if}
       {#if music && musicCount}
-        <h2 class="sub-title">Músicas</h2>
+        <h2 class="sub-title">Music</h2>
         {#if music.artists.length || music.albums.length}
           <ul class="videos music-found" aria-label="Artistas e álbuns encontrados">
             {#each music.artists as a (a.id)}

@@ -164,7 +164,7 @@
     </div>
 
     <div class="account" data-account="music">
-      <h3><Icon name="music" /> Músicas <span class="meta muted">Navidrome/Subsonic</span></h3>
+      <h3><Icon name="music" /> Music <span class="meta muted">Navidrome/Subsonic</span></h3>
       {#if acc.music.connected}
         <p class="status">
           Conectado a <strong>{acc.music.base}</strong> como <strong>{acc.music.user}</strong>{acc.music.server ? ` (${acc.music.server})` : ''}.

@@ -102,7 +102,7 @@ function UsersSection() {
     if (name.trim() && password) create.mutate()
   }
   return (
-    <Section title="Usuários" hint="Uma conta abre música, jogos e filmes.">
+    <Section title="Usuários" hint="Uma conta abre Music, Games e Cinema.">
       <Problem error={q.error ?? create.error ?? toggle.error ?? remove.error ?? reset.error} />
       <ul className="m-0 list-none p-0">
         {q.data?.map((u) => (

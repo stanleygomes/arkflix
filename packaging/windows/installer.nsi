@@ -22,6 +22,8 @@ VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "FileDescription" "arkflix: jogos retrô, filmes e séries"
 VIAddVersionKey "LegalCopyright" "arkflix"
 
+!define MUI_ICON "${__FILEDIR__}\arkflix.ico"
+!define MUI_UNICON "${__FILEDIR__}\arkflix.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\arkflix.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Abrir o arkflix"
 !insertmacro MUI_PAGE_DIRECTORY
@@ -46,6 +48,7 @@ Section "arkflix"
   DeleteRegKey HKCU "Software\arkflix-games"
   SetOutPath "$INSTDIR"
   File "${SRC}\arkflix.exe"
+  File "${__FILEDIR__}\arkflix.ico"
   WriteUninstaller "$INSTDIR\desinstalar.exe"
   CreateDirectory "$SMPROGRAMS\arkflix"
   CreateShortcut "$SMPROGRAMS\arkflix\arkflix.lnk" "$INSTDIR\arkflix.exe"
@@ -54,7 +57,7 @@ Section "arkflix"
   !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\arkflix"
   WriteRegStr HKCU "${UNINST}" "DisplayName" "arkflix"
   WriteRegStr HKCU "${UNINST}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${UNINST}" "DisplayIcon" "$INSTDIR\arkflix.exe"
+  WriteRegStr HKCU "${UNINST}" "DisplayIcon" "$INSTDIR\arkflix.ico"
   WriteRegStr HKCU "${UNINST}" "UninstallString" "$\"$INSTDIR\desinstalar.exe$\""
   WriteRegDWORD HKCU "${UNINST}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINST}" "NoRepair" 1
@@ -64,6 +67,7 @@ SectionEnd
 ; (%AppData%\arkflix) ficam.
 Section "Uninstall"
   Delete "$INSTDIR\arkflix.exe"
+  Delete "$INSTDIR\arkflix.ico"
   Delete "$INSTDIR\desinstalar.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\arkflix\arkflix.lnk"

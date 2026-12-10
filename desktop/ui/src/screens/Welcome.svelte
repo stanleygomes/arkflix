@@ -14,9 +14,9 @@
 
   type Kind = 'games' | 'cinema' | 'music'
   const KINDS: Record<Kind, { label: string; server: string; hint: string; host: string; icon: 'pad' | 'film' | 'music' }> = {
-    games: { label: 'Games', server: 'RomM', hint: 'Jogos e saves na nuvem, com o login do seu servidor.', host: 'https://servidor.exemplo.com/games', icon: 'pad' },
-    cinema: { label: 'Cinema', server: 'Jellyfin', hint: 'Filmes e séries, com o login do seu servidor.', host: 'https://servidor.exemplo.com/cinema', icon: 'film' },
-    music: { label: 'Music', server: 'Subsonic', hint: 'Músicas, com o login do seu servidor.', host: 'https://servidor.exemplo.com/music', icon: 'music' },
+    games: { label: 'Games', server: 'RomM', hint: 'Games e saves na nuvem, com o login do seu servidor.', host: 'https://servidor.exemplo.com/games', icon: 'pad' },
+    cinema: { label: 'Cinema', server: 'Jellyfin', hint: 'Cinema, com o login do seu servidor.', host: 'https://servidor.exemplo.com/cinema', icon: 'film' },
+    music: { label: 'Music', server: 'Subsonic', hint: 'Music, com o login do seu servidor.', host: 'https://servidor.exemplo.com/music', icon: 'music' },
   }
   let kind = $state<Kind>('games')
   const k = $derived(KINDS[kind])

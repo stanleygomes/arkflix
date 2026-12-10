@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test'
 /** Vincula o Jellyfin falso ao perfil em uso, a partir da aba Filmes e séries. */
 async function link(page: Page, app: App) {
   await page.locator('[data-section="watch"]').click()
-  await expect(page.getByRole('heading', { name: 'Filmes e séries' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Cinema' })).toBeVisible()
   await page.getByRole('button', { name: 'Vincular conta do Jellyfin' }).click()
   const accounts = page.locator('fieldset.accounts')
   await expect(accounts).toBeVisible()

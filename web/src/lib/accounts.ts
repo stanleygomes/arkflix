@@ -21,34 +21,34 @@ export const KINDS: Record<ServerKind, KindInfo> = {
   arkflix: {
     label: 'Arkflix',
     server: 'Servidor do Arkflix',
-    hint: 'Uma conta só abre música, jogos, filmes e séries.',
+    hint: 'Uma conta só abre Music, Games e Cinema.',
     placeholder: 'arkflix.exemplo.com',
     apps: ['music', 'games', 'cinema'],
   },
   jellyfin: {
     label: 'Jellyfin',
     server: 'Servidor do Jellyfin',
-    hint: 'Filmes e séries, com o login do seu Jellyfin.',
+    hint: 'Cinema, com o login do seu Jellyfin.',
     placeholder: 'filmes.exemplo.com',
     apps: ['cinema'],
   },
   navidrome: {
     label: 'Navidrome',
     server: 'Servidor do Navidrome',
-    hint: 'Músicas, com o login do seu Navidrome ou Subsonic.',
+    hint: 'Music, com o login do seu Navidrome ou Subsonic.',
     placeholder: 'musica.exemplo.com',
     apps: ['music'],
   },
   romm: {
     label: 'RomM',
     server: 'Servidor do RomM',
-    hint: 'Jogos, com o login do seu RomM.',
+    hint: 'Games, com o login do seu RomM.',
     placeholder: 'jogos.exemplo.com',
     apps: ['games'],
   },
 }
 
-export const APP_LABEL: Record<AppId, string> = { music: 'Músicas', games: 'Jogos', cinema: 'Filmes e séries' }
+export const APP_LABEL: Record<AppId, string> = { music: 'Music', games: 'Games', cinema: 'Cinema' }
 export const APP_PATH: Record<AppId, string> = { music: '/music/', games: '/games/', cinema: '/cinema/' }
 
 type LoginFn = (server: string, username: string, password: string) => Promise<unknown>

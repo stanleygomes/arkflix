@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Jogos, Filmes e séries ou Músicas: as partes do arkflix, no topo do
+  // Games, Cinema ou Music: as partes do arkflix, no topo do
   // Início de cada uma. Trocar é "mudar de canal" (recomeça a navegação).
   import { play } from '../lib/sound'
   import { resetTo } from '../lib/state.svelte'
@@ -18,13 +18,13 @@
 
 <nav class="sections" aria-label="Seção">
   <button class="section" data-nav data-section="games" aria-current={current === 'games' ? 'page' : undefined} onclick={() => goTo('games')}>
-    <Icon name="pad" /> Jogos
+    <Icon name="pad" /> Games
   </button>
   <button class="section" data-nav data-section="watch" aria-current={current === 'watch' ? 'page' : undefined} onclick={() => goTo('watch')}>
-    <Icon name="film" /> Filmes e séries
+    <Icon name="film" /> Cinema
   </button>
   <button class="section" data-nav data-section="music" aria-current={current === 'music' ? 'page' : undefined} onclick={() => goTo('music')}>
-    <Icon name="music" /> Músicas
+    <Icon name="music" /> Music
   </button>
 </nav>
 

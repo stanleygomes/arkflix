@@ -208,7 +208,7 @@
     <div class="top-nav">
       <Sections current="watch" />
       {#if connected}
-        <nav class="tabs" aria-label="Filmes e séries">
+        <nav class="tabs" aria-label="Cinema">
           {#each TABS as t (t.id)}
             <button class="tab" data-nav data-watch-tab={t.id} aria-current={app.watchTab === t.id ? 'page' : undefined} onclick={() => selectTab(t.id)}>{t.label}</button>
           {/each}
@@ -221,7 +221,7 @@
     {#if !connected}
       <section class="empty">
         <Icon name="film" size="3rem" />
-        <h1 id="watch-title">Filmes e séries</h1>
+        <h1 id="watch-title">Cinema</h1>
         {#if isKids()}
           <p class="muted">Este perfil ainda não tem conta do Jellyfin. Peça pra um adulto vincular uma em Perfis da casa.</p>
           <div class="actions">

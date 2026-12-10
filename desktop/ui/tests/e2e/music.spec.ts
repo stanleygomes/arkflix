@@ -29,7 +29,7 @@ const mini = (page: Page) => page.getByRole('complementary', { name: 'Música' }
 test('músicas: vincula a conta, navega, toca e a barrinha segue entre as telas', async ({ page, app }) => {
   await open(page, app)
   await page.locator('[data-section="music"]').click()
-  await expect(page.getByRole('heading', { name: 'Músicas' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Music' })).toBeVisible()
   await axe(page, 'músicas sem conta')
   await page.locator('[data-section="games"]').click()
 

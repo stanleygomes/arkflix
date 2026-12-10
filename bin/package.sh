@@ -81,6 +81,7 @@ macos)
       -ldflags "$ldflags" -o "$work/arkflix-$arch" .)
   done
   lipo -create -output "$bundle/Contents/MacOS/arkflix" "$work/arkflix-arm64" "$work/arkflix-amd64"
+  cp "$root/packaging/macos/arkflix.icns" "$bundle/Contents/Resources/arkflix.icns"
   sed "s/@VERSION@/${version#v}/g" "$root/packaging/macos/Info.plist" >"$bundle/Contents/Info.plist"
   ln -s /Applications "$work/Applications"
   rm -f "$work"/arkflix-arm64 "$work"/arkflix-amd64

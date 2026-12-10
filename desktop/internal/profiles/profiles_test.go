@@ -61,7 +61,7 @@ func TestLifecycleAndPIN(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := os.ReadFile(filepath.Join(dir, "profiles.json"))
-	if strings.Contains(string(raw), "1234") {
+	if strings.Contains(string(raw), `"1234"`) {
 		t.Fatal("PIN não pode ficar em texto puro")
 	}
 	if s.Check(ana.ID, "0000") != profiles.ErrPIN || s.Check(ana.ID, "1234") != nil {

@@ -258,7 +258,7 @@
     <div class="top-nav">
       <Sections current="music" />
       {#if connected}
-        <nav class="tabs" aria-label="Músicas">
+        <nav class="tabs" aria-label="Music">
           {#each TABS as t (t.id)}
             <button class="tab" data-nav data-music-tab={t.id} aria-current={app.musicTab === t.id ? 'page' : undefined} onclick={() => selectTab(t.id)}>{t.label}</button>
           {/each}
@@ -271,7 +271,7 @@
     {#if !connected}
       <section class="empty">
         <Icon name="music" size="3rem" />
-        <h1 id="music-title">Músicas</h1>
+        <h1 id="music-title">Music</h1>
         {#if isKids()}
           <p class="muted">Este perfil ainda não tem conta de músicas. Peça pra um adulto vincular uma em Perfis da casa.</p>
           <div class="actions">
@@ -319,7 +319,7 @@
         <p class="meta" id="music-title">Pondo o disco na vitrola…</p>
       </div>
     {:else}
-      <h1 class="sr-only" id="music-title">Músicas · {TABS.find((t) => t.id === app.musicTab)?.label}</h1>
+      <h1 class="sr-only" id="music-title">Music · {TABS.find((t) => t.id === app.musicTab)?.label}</h1>
       {#if app.musicTab === 'home'}
         {#if resumable && nowTrack()}
           <section class="resume panel" aria-label="Continuar de onde parou">

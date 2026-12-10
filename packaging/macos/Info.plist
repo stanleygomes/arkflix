@@ -5,6 +5,7 @@
   <key>CFBundleName</key><string>arkflix</string>
   <key>CFBundleDisplayName</key><string>arkflix</string>
   <key>CFBundleIdentifier</key><string>io.github.stanleygomes.arkflix</string>
+  <key>CFBundleIconFile</key><string>arkflix</string>
   <key>CFBundleExecutable</key><string>arkflix</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>@VERSION@</string>

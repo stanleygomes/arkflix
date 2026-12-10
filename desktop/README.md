@@ -479,7 +479,7 @@ manualmente no GitHub (Actions › release › Run workflow) informando a tag.
 ├── server/             arkflix-server (Go)
 ├── docs/img/           capturas de tela
 ├── bin/                scripts: versão, empacotamento e download de release
-├── packaging/          instalador do Windows (NSIS) e Info.plist do macOS
+├── packaging/          instalador do Windows (NSIS), Info.plist do macOS e os ícones (`arkflix.ico`, `arkflix.icns`; o `.syso` do exe em `desktop/` sai de `winres.json`)
 ├── install.sh          instalador em um comando
 └── Makefile            ponto de entrada de todas as tarefas
 ```
