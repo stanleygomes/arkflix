@@ -1,0 +1,191 @@
+@import "tailwindcss";
+/* noemi-ui entra na camada base (abaixo das utilities do Tailwind): dá os tokens e o .giz sem brigar com elas */
+@import "./noemi-ui/noemi-ui.css" layer(base);
+
+:root {
+  color-scheme: light dark;
+  --font-display: "Fraunces Variable", "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --bg: light-dark(#FFFFFF, #1C1B18);
+  --card: light-dark(#F7F6F2, #262520);
+  --balloon: light-dark(#FBFAF7, #2B2A25);
+  --text: light-dark(#1F1E1B, #EDEBE4);
+  --body: light-dark(#45423B, #C9C5BA);
+  --text-soft: light-dark(#5C5850, #A8A397);
+  --outline: light-dark(#DCD9D0, #3A3832);
+  --control: light-dark(#8C877C, #7A766B);
+  --muted-bg: light-dark(#E8E6DF, #33312C);
+
+  --ink: light-dark(#1F1E1B, #EDEBE4);
+  --ink-hover: light-dark(#2E2C28, #DCD9D0);
+  --on-ink: light-dark(#F8F7F3, #1C1B18);
+
+  --accent: light-dark(#A94B24, #E08A64);
+  --accent-dark: light-dark(#8F3E1D, #EA9F7E);
+  --moss: light-dark(#4D6638, #A3BB86);
+  --danger: light-dark(#A8281E, #F2877A);
+
+  --ok-bg: light-dark(#E9EEE1, #283121);
+  --ok-border: light-dark(#C5D3B3, #46573A);
+  --ok-text: light-dark(#3F5530, #B9CF9C);
+  --info-bg: light-dark(#EFE6DE, #3A2A21);
+  --info-border: light-dark(#DFC7B6, #5E4334);
+  --info-text: light-dark(#7F3B1D, #EDAF8F);
+  --warn-bg: light-dark(#F6ECD9, #3A2E1B);
+  --warn-border: light-dark(#E6CFA3, #66512E);
+  --warn-text: light-dark(#7A4A12, #E9C185);
+  --error-bg: light-dark(#F8E6E1, #3D2420);
+  --error-border: light-dark(#EBC3B9, #6B3A33);
+  --error-text: light-dark(#9A2419, #F4A398);
+
+
+  --col: 680px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@theme {
+  --font-display: "Fraunces Variable", "Fraunces", Georgia, serif;
+  --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-balloon: var(--balloon);
+  --color-text: var(--text);
+  --color-body: var(--body);
+  --color-soft: var(--text-soft);
+  --color-outline: var(--outline);
+  --color-control: var(--control);
+  --color-muted-bg: var(--muted-bg);
+  --color-ink: var(--ink);
+  --color-ink-hover: var(--ink-hover);
+  --color-on-ink: var(--on-ink);
+  --color-accent: var(--accent);
+  --color-accent-dark: var(--accent-dark);
+  --color-moss: var(--moss);
+  --color-danger: var(--danger);
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    scroll-behavior: smooth;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--body);
+    font-family: var(--font-sans);
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1, h2, h3, h4 {
+    color: var(--text);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes skel-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+.skel-shimmer {
+  background-color: color-mix(in srgb, var(--outline) 18%, var(--card));
+  background-image: linear-gradient(
+    100deg,
+    transparent 40%,
+    color-mix(in srgb, var(--balloon) 65%, transparent) 50%,
+    transparent 60%
+  );
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  animation: skel-shimmer 1.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel-shimmer {
+    animation: none;
+    background-image: none;
+  }
+}
+
+:root[data-theme="dark"] .logo-invert {
+  filter: invert(1);
+}
+
+@keyframes sketch-draw {
+  from {
+    stroke-dashoffset: 260;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes sketch-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(-2deg);
+  }
+}
+
+.sketch-line {
+  stroke-dasharray: 260;
+  stroke-dashoffset: 260;
+  animation: sketch-draw 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+.sketch-line-fast {
+  stroke-dasharray: 90;
+  stroke-dashoffset: 90;
+  animation: sketch-draw 0.35s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+.sketch-d1 { animation-delay: 0.05s; }
+.sketch-d2 { animation-delay: 0.25s; }
+.sketch-d3 { animation-delay: 0.45s; }
+.sketch-d4 { animation-delay: 0.65s; }
+
+.sketch-float {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sketch-float 3.4s ease-in-out infinite;
+}
+
+/* noemi-ui: campo de entrada padrão (.input) */
+.input {
+  appearance: none;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--outline);
+  border-radius: 10px;
+  background: var(--balloon);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgb(31 30 27 / 0.05);
+  font: 400 16px/1.4 var(--font-sans);
+  transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.input::placeholder {
+  color: var(--text-soft);
+  font-style: italic;
+}
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px light-dark(rgb(169 75 36 / 0.25), rgb(224 138 100 / 0.35));
+}

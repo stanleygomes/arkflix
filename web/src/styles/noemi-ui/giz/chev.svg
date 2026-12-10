@@ -1,0 +1,5 @@
+<!-- noemi-ui · Moderno · traço de giz (chev). Decoração: use como mask-image (cor = background-color). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+<defs><filter id="giz" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.12" numOctaves="2" seed="7" result="ondas"/><feDisplacementMap in="SourceGraphic" in2="ondas" scale="1.4" xChannelSelector="R" yChannelSelector="G" result="torto"/><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="11" result="grao"/><feColorMatrix in="grao" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.75" result="poros"/><feComposite in="torto" in2="poros" operator="in"/></filter></defs>
+<path d="M9 6 L15 12 L9 18" stroke-width="2.4" filter="url(#giz)"/>
+</svg>

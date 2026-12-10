@@ -1,0 +1,7 @@
+<!-- noemi-ui · Moderno · traço de giz (vazio-livro). Decoração: use como mask-image (cor = background-color) ou <img alt="" aria-hidden="true">. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+<defs><filter id="giz" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="ondas"/><feDisplacementMap in="SourceGraphic" in2="ondas" scale="3.5" xChannelSelector="R" yChannelSelector="G" result="torto"/><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="11" result="grao"/><feColorMatrix in="grao" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.75" result="poros"/><feComposite in="torto" in2="poros" operator="in"/></filter></defs>
+<g filter="url(#giz)">
+<path d="M80 40 C 62 30, 38 30, 22 38 L22 102 C 38 94, 62 94, 80 106 C 98 94, 122 94, 138 102 L138 38 C 122 30, 98 30, 80 40 Z" stroke-width="4"/><path d="M80 40 L80 106" stroke-width="4"/><path d="M16 44 L16 108 C 36 100, 60 100, 80 112 C 100 100, 124 100, 144 108 L144 44" stroke-width="3" opacity=".75"/><path d="M36 56 Q 52 52, 66 56 M36 70 Q 52 66, 64 70 M94 56 Q 108 52, 124 56 M94 70 Q 108 66, 122 70" stroke-width="3" opacity=".7"/><path d="M120 14 L122 24 M113 20 L127 18" stroke-width="3" opacity=".7"/>
+</g>
+</svg>

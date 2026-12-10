@@ -1,0 +1,149 @@
+import { ArrowLeft, Moon, Sun } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+
+export interface ShellNavItem {
+  to: string
+  label: string
+  active?: boolean
+}
+
+export interface ShellAppConfig {
+  title: string
+  pageTitle?: string
+  homeTo: string
+  backTo?: string
+  backLabel?: string
+  icon?: ReactNode
+  nav: ShellNavItem[]
+  actions?: ReactNode
+}
+
+const THEME_KEY = 'arkflix-theme'
+const REPO = 'https://github.com/stanleygomes/arkflix'
+
+function currentTheme(): 'light' | 'dark' {
+  if (typeof document === 'undefined') return 'light'
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
+}
+
+const navCls = (active?: boolean) =>
+  `inline-flex min-h-[44px] items-center whitespace-nowrap text-[15px] no-underline transition-colors ${
+    active
+      ? 'font-bold text-text shadow-[inset_0_-2px_var(--ink)]'
+      : 'font-medium text-soft hover:text-text hover:shadow-[inset_0_-2px_var(--outline)]'
+  }`
+
+/** Moldura do web: cabeçalho (nome ou app), navegação do app, tema e rodapé. */
+export function Shell({
+  children,
+  wide = false,
+  app,
+}: {
+  children: ReactNode
+  wide?: boolean
+  app?: ShellAppConfig
+}) {
+  const [theme, setTheme] = useState<'light' | 'dark'>(currentTheme)
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#1C1B18' : '#FFFFFF')
+  }, [theme])
+
+  useEffect(() => {
+    document.title = app?.pageTitle || (app ? app.title : 'Arkflix')
+  }, [app?.pageTitle, app?.title, app])
+
+  function toggleTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    try {
+      localStorage.setItem(THEME_KEY, next)
+    } catch {
+      /* modo privado */
+    }
+    setTheme(next)
+  }
+
+  const col = app && wide ? 'w-[min(980px,calc(100%-32px))]' : 'w-[min(var(--col),calc(100%-32px))]'
+
+  return (
+    <div className="min-h-screen flex flex-col bg-bg text-body">
+      <a
+        href="#conteudo"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2 focus:text-on-ink"
+      >
+        Pular para o conteúdo
+      </a>
+
+      <header className="sticky top-0 z-40 border-b border-outline/70 bg-bg/80 backdrop-blur-xl text-text">
+        <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-4 py-1.5`}>
+          {app ? (
+            <div className="flex items-center gap-2 min-w-0">
+              <Link
+                to={app.backTo || '/'}
+                title={app.backLabel || 'Voltar ao início'}
+                aria-label={app.backLabel || 'Voltar ao início'}
+                className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] text-soft hover:bg-muted-bg hover:text-text no-underline transition-colors"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link to={app.homeTo} className="inline-flex items-center gap-2.5 no-underline text-inherit min-h-[44px] min-w-0">
+                {app.icon}
+                <span className="font-display text-[20px] sm:text-[22px] font-semibold leading-none tracking-tight truncate">
+                  {app.title}
+                </span>
+              </Link>
+            </div>
+          ) : (
+            <Link to="/" className="inline-flex items-center gap-3 no-underline text-inherit min-h-[44px]" aria-label="Arkflix, início">
+              <span className="font-display text-[24px] sm:text-[28px] font-semibold leading-none tracking-tight">Arkflix</span>
+            </Link>
+          )}
+
+          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-pressed={theme === 'dark'}
+              aria-label={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
+              className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[8px] text-soft hover:bg-muted-bg hover:text-text transition-colors cursor-pointer"
+            >
+              {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+            </button>
+            {app?.actions}
+          </div>
+        </div>
+
+        {app && (
+          <nav aria-label={app.title} className={`mx-auto ${col}`}>
+            <ul className="flex gap-4 sm:gap-5 overflow-x-auto list-none m-0 p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {app.nav.map((item) => (
+                <li key={item.to}>
+                  <Link to={item.to} aria-current={item.active ? 'page' : undefined} className={navCls(item.active)}>
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+      </header>
+
+      <main id="conteudo" className={`flex-1 mx-auto ${wide ? 'w-[min(980px,calc(100%-32px))]' : 'w-[min(var(--col),calc(100%-32px))]'} pb-16`}>
+        {children}
+      </main>
+
+      <footer className="mt-16 border-t border-outline py-6 text-text">
+        <div className="mx-auto w-[min(var(--col),calc(100%-32px))] text-sm text-soft">
+          <p className="m-0">
+            Arkflix · Sua mídia preservada. A bordo, a salvo. ·{' '}
+            <a href={REPO} target="_blank" rel="noopener noreferrer" className="text-inherit hover:text-text">
+              GitHub
+            </a>
+          </p>
+        </div>
+      </footer>
+    </div>
+  )
+}

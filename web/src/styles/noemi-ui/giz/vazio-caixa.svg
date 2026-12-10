@@ -1,0 +1,7 @@
+<!-- noemi-ui · Moderno · traço de giz (vazio-caixa). Decoração: use como mask-image (cor = background-color) ou <img alt="" aria-hidden="true">. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+<defs><filter id="giz" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="ondas"/><feDisplacementMap in="SourceGraphic" in2="ondas" scale="3.5" xChannelSelector="R" yChannelSelector="G" result="torto"/><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="11" result="grao"/><feColorMatrix in="grao" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.75" result="poros"/><feComposite in="torto" in2="poros" operator="in"/></filter></defs>
+<g filter="url(#giz)">
+<path d="M24 52 L80 30 L136 52 L80 74 Z" stroke-width="4"/><path d="M24 52 L24 98 L80 120 L136 98 L136 52" stroke-width="4"/><path d="M80 74 L80 120" stroke-width="4"/><path d="M24 52 L10 34 L64 14 L80 30" stroke-width="3.5"/><path d="M136 52 L150 34 L96 14 L80 30" stroke-width="3.5"/><path d="M66 6 C 70 0, 76 0, 78 6 M92 4 C 96 -2, 104 0, 104 6" stroke-width="3" opacity=".7"/>
+</g>
+</svg>

@@ -1,0 +1,7 @@
+<!-- noemi-ui · Moderno · traço de giz (destaque). Decoração: use como mask-image (cor = background-color) ou <img alt="" aria-hidden="true">. -->
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 240 60" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+<defs><filter id="giz" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="ondas"/><feDisplacementMap in="SourceGraphic" in2="ondas" scale="3.5" xChannelSelector="R" yChannelSelector="G" result="torto"/><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="11" result="grao"/><feColorMatrix in="grao" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.75" result="poros"/><feComposite in="torto" in2="poros" operator="in"/></filter></defs>
+<g filter="url(#giz)">
+<path d="M8 34 C 60 22, 150 24, 232 28" stroke-width="30" opacity=".9"/><path d="M14 44 C 80 38, 170 40, 226 36" stroke-width="14" opacity=".6"/>
+</g>
+</svg>

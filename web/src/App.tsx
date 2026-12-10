@@ -1,0 +1,44 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { Shell } from './components/Shell'
+import { PlayerBar } from './music/PlayerBar'
+import { HomePage } from './pages/HomePage'
+import { NotFoundPage } from './pages/NotFoundPage'
+
+const MusicRoutes = lazy(() => import('./music/routes'))
+const GamesRoutes = lazy(() => import('./games/routes'))
+const CinemaRoutes = lazy(() => import('./cinema/routes'))
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 60_000, refetchOnWindowFocus: false, retry: 1 },
+  },
+})
+
+function PageFallback() {
+  return (
+    <Shell>
+      <p className="pt-8 text-soft">Carregando…</p>
+    </Shell>
+  )
+}
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}>
+        <Suspense fallback={<PageFallback />}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/music/*" element={<MusicRoutes />} />
+            <Route path="/games/*" element={<GamesRoutes />} />
+            <Route path="/cinema/*" element={<CinemaRoutes />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
+        <PlayerBar />
+      </BrowserRouter>
+    </QueryClientProvider>
+  )
+}
