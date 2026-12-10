@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Info, Play, Search } from 'lucide-react'
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   backdropUrl,
@@ -31,12 +31,41 @@ function Hero({ items }: { items: Item[] }) {
     const t = setInterval(() => setI((x) => (x + 1) % items.length), 8000)
     return () => clearInterval(t)
   }, [items.length, paused])
+  // arrastar com o dedo troca o destaque (só toque; o rolar vertical continua livre)
+  const swipe = useRef<{ x: number; y: number } | null>(null)
   const item = items[i]
   if (!item) return null
+  const go = (step: number) => setI((x) => (x + step + items.length) % items.length)
+  const onTouchStart = (e: TouchEvent) => {
+    const t = e.touches[0]
+    swipe.current = { x: t.clientX, y: t.clientY }
+    setPaused(true)
+  }
+  const onTouchEnd = (e: TouchEvent) => {
+    const start = swipe.current
+    swipe.current = null
+    setPaused(false)
+    const t = e.changedTouches[0]
+    if (!start || !t || items.length < 2) return
+    const dx = t.clientX - start.x
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(t.clientY - start.y)) go(dx < 0 ? 1 : -1)
+  }
   const logo = logoUrl(item)
   const pct = progressOf(item)
   return (
-    <section className="cx-hero" aria-roledescription="carrossel" aria-label="Em destaque" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+    <section
+      className="cx-hero"
+      aria-roledescription="carrossel"
+      aria-label="Em destaque"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={() => {
+        swipe.current = null
+        setPaused(false)
+      }}
+    >
       {items.map((it, k) => (
         // celular: pôster em pé (o fundo largo cortado no vertical fica ruim)
         <picture key={it.Id}>
