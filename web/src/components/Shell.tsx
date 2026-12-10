@@ -2,6 +2,7 @@ import { Moon, Search, Sun } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CommandPalette } from './CommandPalette'
+import { ProfileMenu } from './ProfileMenu'
 
 export interface ShellNavItem {
   to: string
@@ -90,6 +91,12 @@ export function Shell({
         Pular para o conteúdo
       </a>
 
+      {bare && (
+        <div className="fixed right-3 top-2 z-40">
+          <ProfileMenu />
+        </div>
+      )}
+
       {!bare && (
         <header className="sticky top-0 z-40 border-b border-outline/70 bg-bg/80 backdrop-blur-xl text-text">
           <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-4 py-1.5`}>
@@ -119,6 +126,7 @@ export function Shell({
               <Search className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
             {app?.actions}
+            <ProfileMenu />
             </div>
           </div>
 

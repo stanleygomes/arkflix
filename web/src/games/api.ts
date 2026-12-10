@@ -274,6 +274,11 @@ export function logout() {
   setSession(null)
 }
 
+/** Perfis: põe (ou tira) a sessão de uma conta guardada, sem passar pelo login. */
+export function adoptSession(next: GamesSession | null) {
+  setSession(next)
+}
+
 let refreshing: Promise<GamesSession | null> | null = null
 
 /** Token de acesso vencido: troca pelo de renovação (um pedido só, mesmo com várias chamadas). */

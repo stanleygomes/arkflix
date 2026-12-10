@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Disc3, LogOut } from 'lucide-react'
+import { Disc3 } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
 import { useArk } from '../lib/useArk'
-import { isAdmin, logout } from './api'
+import { isAdmin } from './api'
 import { useMusicSession } from './PlayerBar'
 import { onStarChange } from './store'
 
@@ -59,20 +59,6 @@ export function MusicLayout({ children, title }: { children: ReactNode; title: s
           label,
           active: match(pathname),
         })),
-        actions: (
-          <button
-            type="button"
-            onClick={() => {
-              logout()
-              qc.removeQueries({ queryKey: ['music'] })
-            }}
-            aria-label="Sair"
-            title="Sair"
-            className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[8px] text-soft hover:bg-muted-bg hover:text-text cursor-pointer transition-colors"
-          >
-            <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
-          </button>
-        ),
       }}
     >
       <div ref={top} className="pt-6 sm:pt-8 space-y-12">

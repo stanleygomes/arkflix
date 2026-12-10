@@ -305,6 +305,11 @@ export async function login(serverInput: string, username: string, password: str
 }
 
 /** Sair derruba o token no Jellyfin também (some da lista de dispositivos). */
+/** Perfis: põe (ou tira) a sessão de uma conta guardada, sem passar pelo login. */
+export function adoptSession(next: CinemaSession | null) {
+  setSession(next)
+}
+
 export async function logout() {
   const s = getSession()
   setSession(null)

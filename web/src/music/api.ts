@@ -221,6 +221,11 @@ export function logout() {
   setSession(null)
 }
 
+/** Perfis: põe (ou tira) a sessão de uma conta guardada, sem passar pelo login. */
+export function adoptSession(next: MusicSession | null) {
+  setSession(next)
+}
+
 // ---------- chamadas ----------
 
 function authParams(session: MusicSession): URLSearchParams {

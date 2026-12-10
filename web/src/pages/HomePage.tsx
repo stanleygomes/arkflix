@@ -1,26 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { Clapperboard, Disc3, Download, Gamepad2, LogOut } from 'lucide-react'
-import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
-import { useArk } from '../lib/useArk'
+import { Clapperboard, Disc3, Download, Gamepad2, Plus } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArkflixLogin } from '../components/ArkflixLogin'
+import { AddAccountDialog } from '../components/AddAccountDialog'
+import { Avatar } from '../components/Avatar'
+import { LoginForm } from '../components/LoginForm'
 import { Shell } from '../components/Shell'
-import { subscribeSession as cinemaSubscribe } from '../cinema/api'
-import { subscribeSession as gamesSubscribe } from '../games/api'
-import { subscribeSession as musicSubscribe } from '../music/api'
-import {
-  APP_LABEL,
-  APP_PATH,
-  KINDS,
-  defaultServer,
-  landingPath,
-  openApps,
-  safeNext,
-  signIn,
-  signOutAll,
-  type AppId,
-  type ServerKind,
-} from '../lib/accounts'
+import { APP_LABEL, APP_PATH, landingPath, safeNext, type AppId, type SignInResult } from '../lib/accounts'
+import { chooseProfile, useProfiles, whoAnswered } from '../lib/profileStore'
+import { appsOf } from '../lib/profiles'
+import { useArk } from '../lib/useArk'
 import {
   PLATFORM_LABEL,
   REPO,
@@ -31,101 +20,109 @@ import {
   type Release,
 } from '../lib/release'
 
-const LAST_KEY = 'arkflix-last' // só tipo, servidor e usuário: nunca senha ou token
-const KIND_ORDER: ServerKind[] = ['arkflix', 'jellyfin', 'navidrome', 'romm']
-
 const APP_ICON: Record<AppId, ReactNode> = {
   music: <Disc3 className="h-5 w-5" aria-hidden="true" />,
   games: <Gamepad2 className="h-5 w-5" aria-hidden="true" />,
   cinema: <Clapperboard className="h-5 w-5" aria-hidden="true" />,
 }
 
-interface Last {
-  kind: ServerKind
-  server: string
-  username: string
+function Brand() {
+  return (
+    <header className="text-center">
+      <h1 className="m-0 font-display text-[44px] sm:text-[56px] font-medium leading-[1.05] tracking-tight">Arkflix</h1>
+      <p className="mx-auto mt-3 mb-0 max-w-[40ch] text-[17px] text-soft">Sua mídia preservada. A bordo, a salvo.</p>
+    </header>
+  )
 }
 
-function lastLogin(): Last {
-  const fallback: Last = { kind: 'arkflix', server: defaultServer(), username: '' }
-  try {
-    const v = JSON.parse(localStorage.getItem(LAST_KEY) || '{}') as Partial<Last>
-    const kind = v.kind && v.kind in KINDS ? v.kind : fallback.kind
-    return { kind, server: v.server || fallback.server, username: v.username || '' }
-  } catch {
-    return fallback
-  }
-}
-
-function subscribeAll(fn: () => void) {
-  const offs = [musicSubscribe(fn), gamesSubscribe(fn), cinemaSubscribe(fn)]
-  return () => offs.forEach((off) => off())
-}
-
-function useOpenApps(): AppId[] {
-  const key = useSyncExternalStore(subscribeAll, () => openApps().join(','), () => '')
-  return key ? (key.split(',') as AppId[]) : []
-}
-
+/** "/" decide pelo estado: sem perfil, login; com perfis, "Quem está usando?" (2+) ou o hub. */
 export function HomePage() {
-  const apps = useOpenApps()
-  const arkAdmin = useArk().isAdmin
-  const navigate = useNavigate()
-  const [params] = useSearchParams()
-  const initial = lastLogin()
-  const [kind, setKind] = useState<ServerKind>(initial.kind)
-  const [server, setServer] = useState(initial.server)
-  const [username, setUsername] = useState(initial.username)
-  const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [warning, setWarning] = useState<string | null>(null)
-  const ready = !!server.trim() && !!username.trim() && !!password
-  const info = KINDS[kind]
-
+  const { state, profile } = useProfiles()
   useEffect(() => {
     document.title = 'Arkflix'
   }, [])
+  if (state.profiles.length === 0) return <LoginPage />
+  if (!profile || (state.profiles.length > 1 && !whoAnswered())) return <WhoPage />
+  return <Hub />
+}
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (!ready) {
-      setError('Preencha servidor, usuário e senha.')
-      return
-    }
-    setError(null)
-    setWarning(null)
-    setBusy(true)
-    try {
-      const r = await signIn(kind, server, username.trim(), password)
-      try {
-        localStorage.setItem(LAST_KEY, JSON.stringify({ kind, server: server.trim(), username: username.trim() }))
-      } catch {
-        /* modo privado */
-      }
-      setPassword('')
-      setBusy(false)
-      const next = safeNext(params.get('next'))
-      const nextApp = (['music', 'games', 'cinema'] as AppId[]).find((a) => next?.startsWith(APP_PATH[a].slice(0, -1)))
-      if (next && nextApp && r.apps.includes(nextApp)) navigate(next, { replace: true })
-      else if (r.failed.length === 0) navigate(landingPath(r.apps))
-      else setWarning(r.failed.map((f) => `${APP_LABEL[f.app]}: ${f.message}`).join(' · '))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Falha ao entrar.')
-      setBusy(false)
-    }
+function LoginPage() {
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const [warning, setWarning] = useState<string | null>(null)
+
+  function done(r: SignInResult) {
+    const next = safeNext(params.get('next'))
+    const nextApp = (['music', 'games', 'cinema'] as AppId[]).find((a) => next?.startsWith(APP_PATH[a].slice(0, -1)))
+    if (next && nextApp && r.apps.includes(nextApp)) navigate(next, { replace: true })
+    else if (r.failed.length === 0) navigate(landingPath(r.apps))
+    else setWarning(r.failed.map((f) => `${APP_LABEL[f.app]}: ${f.message}`).join(' · '))
   }
 
   return (
     <Shell wide bare>
       <div className="pt-10 sm:pt-14">
-        <header className="text-center">
-          <h1 className="m-0 font-display text-[44px] sm:text-[56px] font-medium leading-[1.05] tracking-tight">Arkflix</h1>
-          <p className="mx-auto mt-3 mb-0 max-w-[40ch] text-[17px] text-soft">Sua mídia preservada. A bordo, a salvo.</p>
-        </header>
+        <Brand />
+        <section aria-label="Entrar" className="mx-auto mt-8 max-w-[380px]">
+          <LoginForm onDone={done} />
+          {warning && (
+            <p role="status" className="mt-2 mb-0 rounded-[10px] border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3.5 py-2.5 text-center text-[13px] text-[var(--warn-text)]">
+              Alguns apps não abriram. {warning}
+            </p>
+          )}
+        </section>
+        <DownloadBlock />
+      </div>
+    </Shell>
+  )
+}
 
-        {apps.length > 0 && (
-          <section aria-label="Seus apps" className="mx-auto mt-10 max-w-[560px]">
+/** "Quem está usando?": grade de avatares, como a Netflix. */
+function WhoPage() {
+  const { state } = useProfiles()
+  return (
+    <Shell wide bare>
+      <div className="pt-14 sm:pt-20 text-center">
+        <h1 className="m-0 font-display text-[40px] sm:text-[52px] font-medium tracking-tight">Quem está usando?</h1>
+        <ul className="m-0 mt-10 flex list-none flex-wrap justify-center gap-6 p-0 sm:gap-8">
+          {state.profiles.map((p) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                onClick={() => chooseProfile(p.id)}
+                className="group flex w-[120px] flex-col items-center gap-3 rounded-[14px] border-0 bg-transparent p-2 text-text cursor-pointer"
+              >
+                <span className="rounded-full ring-2 ring-transparent transition group-hover:ring-ink group-focus-visible:ring-ink">
+                  <Avatar name={p.name} color={p.color} size={104} />
+                </span>
+                <span className="max-w-full truncate text-[16px] font-medium text-soft group-hover:text-text">{p.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-10 mb-0">
+          <Link to="/perfis" className="inline-flex min-h-[44px] items-center rounded-[10px] border border-outline px-5 text-[15px] font-medium text-text no-underline hover:border-control">
+            Gerenciar perfis
+          </Link>
+        </p>
+      </div>
+    </Shell>
+  )
+}
+
+/** Hub: as seções que o perfil tem, sem formulário. */
+function Hub() {
+  const { profile } = useProfiles()
+  const apps = appsOf(profile)
+  const arkAdmin = useArk().isAdmin
+  const [adding, setAdding] = useState(false)
+
+  return (
+    <Shell wide bare>
+      <div className="pt-10 sm:pt-14">
+        <Brand />
+        <section aria-label="Seus apps" className="mx-auto mt-10 max-w-[560px]">
+          {apps.length > 0 ? (
             <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
               {apps.map((app) => (
                 <li key={app}>
@@ -139,73 +136,24 @@ export function HomePage() {
                 </li>
               ))}
             </ul>
-            {arkAdmin && (
-              <p className="mt-3 mb-0 text-center">
-                <Link to="/servidor" className="inline-flex min-h-[44px] items-center text-sm font-medium text-soft hover:text-text">
-                  Administrar o servidor
-                </Link>
-              </p>
-            )}
-            <p className="mt-3 mb-0 text-center">
-              <button
-                type="button"
-                onClick={signOutAll}
-                className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-soft hover:text-text cursor-pointer"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                Sair de tudo
-              </button>
-            </p>
-          </section>
-        )}
-
-        <section aria-label="Entrar" className="mx-auto mt-8 max-w-[380px]">
-          <div role="radiogroup" aria-label="Tipo de servidor" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {KIND_ORDER.map((k) => (
-              <button
-                key={k}
-                type="button"
-                role="radio"
-                aria-checked={kind === k}
-                onClick={() => {
-                  setKind(k)
-                  setError(null)
-                }}
-                className={`min-h-[44px] rounded-[10px] border px-2 text-[14px] font-semibold cursor-pointer transition-colors ${
-                  kind === k ? 'border-ink bg-ink text-on-ink' : 'border-outline bg-card text-soft hover:border-control hover:text-text'
-                }`}
-              >
-                {KINDS[k].label}
-              </button>
-            ))}
-          </div>
-          <ArkflixLogin
-            appName={apps.length ? 'Adicionar servidor' : ''}
-            appIcon={null}
-            heading="Entre na sua conta"
-            subtitle={info.hint}
-            serverLabel={info.server}
-            serverPlaceholder={info.placeholder}
-            server={server}
-            onServerChange={setServer}
-            username={username}
-            onUsernameChange={setUsername}
-            password={password}
-            onPasswordChange={setPassword}
-            ready={ready}
-            busy={busy}
-            error={error}
-            onSubmit={submit}
-          />
-          {warning && (
-            <p role="status" className="mt-2 mb-0 rounded-[10px] border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3.5 py-2.5 text-center text-[13px] text-[var(--warn-text)]">
-              Alguns apps não abriram. {warning}
-            </p>
+          ) : (
+            <p className="m-0 text-center text-soft" role="status">Este perfil ainda não tem contas.</p>
           )}
+          <p className="mt-4 mb-0 flex flex-wrap items-center justify-center gap-x-5">
+            <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-soft hover:text-text cursor-pointer bg-transparent border-0">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Adicionar conta
+            </button>
+            {arkAdmin && (
+              <Link to="/servidor" className="inline-flex min-h-[44px] items-center text-sm font-medium text-soft hover:text-text">
+                Administrar o servidor
+              </Link>
+            )}
+          </p>
         </section>
-
         <DownloadBlock />
       </div>
+      {adding && <AddAccountDialog onClose={() => setAdding(false)} onDone={() => setAdding(false)} />}
     </Shell>
   )
 }

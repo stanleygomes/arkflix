@@ -1,10 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { Clapperboard, LogOut } from 'lucide-react'
+import { Clapperboard } from 'lucide-react'
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
 import './cinema.css'
-import { getSession, logout, subscribeSession } from './api'
+import { getSession, subscribeSession } from './api'
 import { CinemaHost } from './manage'
 import { Marquee } from './ui'
 
@@ -15,7 +14,6 @@ export function useCinemaSession() {
 export function CinemaLayout({ children, title, bleed }: { children: ReactNode; title: string; bleed?: ReactNode }) {
   const session = useCinemaSession()
   const { pathname, search } = useLocation()
-  const qc = useQueryClient()
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [pathname])
@@ -48,20 +46,6 @@ export function CinemaLayout({ children, title, bleed }: { children: ReactNode; 
           label,
           active: match(pathname),
         })),
-        actions: (
-          <button
-            type="button"
-            onClick={() => {
-              void logout()
-              qc.removeQueries({ queryKey: ['cinema'] })
-            }}
-            aria-label="Sair"
-            title="Sair"
-            className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[8px] text-soft hover:bg-muted-bg hover:text-text cursor-pointer transition-colors"
-          >
-            <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
-          </button>
-        ),
       }}
     >
       <div className="cx pt-6 sm:pt-8 space-y-12">

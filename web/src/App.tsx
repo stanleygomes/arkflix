@@ -8,6 +8,9 @@ import { NotFoundPage } from './pages/NotFoundPage'
 
 const ServerPage = lazy(() => import('./pages/ServerPage').then((m) => ({ default: m.ServerPage })))
 
+const ContasPage = lazy(() => import('./pages/ContasPage').then((m) => ({ default: m.ContasPage })))
+const PerfisPage = lazy(() => import('./pages/PerfisPage').then((m) => ({ default: m.PerfisPage })))
+
 const MusicRoutes = lazy(() => import('./music/routes'))
 const GamesRoutes = lazy(() => import('./games/routes'))
 const CinemaRoutes = lazy(() => import('./cinema/routes'))
@@ -36,6 +39,8 @@ export function App() {
             <Route path="/music/*" element={<MusicRoutes />} />
             <Route path="/games/*" element={<GamesRoutes />} />
             <Route path="/cinema/*" element={<CinemaRoutes />} />
+            <Route path="/contas" element={<ContasPage />} />
+            <Route path="/perfis" element={<PerfisPage />} />
             <Route path="/servidor" element={<ServerPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
