@@ -5,6 +5,7 @@ import { CommandPalette } from './CommandPalette'
 import { ProfileLink } from './ProfileLink'
 import { useProfiles } from '../lib/profileStore'
 import { DesktopLine } from './DesktopLine'
+import { setPageTitle } from '../lib/nowPlaying'
 
 export interface ShellNavItem {
   to: string
@@ -70,7 +71,7 @@ export function Shell({
   }, [theme])
 
   useEffect(() => {
-    document.title = app?.pageTitle || (app ? app.title : 'Arkflix')
+    setPageTitle(app?.pageTitle || (app ? app.title : 'Arkflix'))
   }, [app?.pageTitle, app?.title, app])
 
   function toggleTheme() {

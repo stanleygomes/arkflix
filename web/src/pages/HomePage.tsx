@@ -1,3 +1,4 @@
+import { setPageTitle } from '../lib/nowPlaying'
 import { useQuery } from '@tanstack/react-query'
 import { Clapperboard, Disc3, Download, Gamepad2, Pencil, Plus, Users } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -32,7 +33,7 @@ const APP_ICON: Record<AppId, ReactNode> = {
 export function HomePage() {
   const { state, profile } = useProfiles()
   useEffect(() => {
-    document.title = 'Arkflix'
+    setPageTitle('Arkflix')
   }, [])
   if (state.profiles.length === 0) return <LoginPage />
   if (!profile || (state.profiles.length > 1 && !whoAnswered())) return <WhoPage />

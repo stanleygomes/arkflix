@@ -40,6 +40,7 @@ import {
   usePlayer,
 } from './store'
 import { ManageHost, openAddToPlaylist, Rating } from './manage'
+import { nowPlayingTitle, setNowPlaying } from '../lib/nowPlaying'
 import { Cover, StarButton } from './ui'
 
 export function useMusicSession() {
@@ -248,6 +249,11 @@ export function PlayerBar() {
   }, [])
 
   const visible = !!session && !!song
+  const isPlaying = usePlayer((s) => s.playing)
+  useEffect(() => {
+    setNowPlaying(visible && song ? nowPlayingTitle(song.title, song.artist, isPlaying) : null)
+  }, [visible, song, isPlaying])
+  useEffect(() => () => setNowPlaying(null), [])
   useEffect(() => {
     document.documentElement.classList.toggle('has-music-player', visible)
     return () => document.documentElement.classList.remove('has-music-player')
