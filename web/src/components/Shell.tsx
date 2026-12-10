@@ -19,7 +19,6 @@ export interface ShellAppConfig {
 }
 
 const THEME_KEY = 'arkflix-theme'
-const REPO = 'https://github.com/stanleygomes/arkflix'
 
 function currentTheme(): 'light' | 'dark' {
   if (typeof document === 'undefined') return 'light'
@@ -148,10 +147,7 @@ export function Shell({
       <footer className="mt-16 border-t border-outline py-6 text-text">
         <div className="mx-auto flex w-[min(var(--col),calc(100%-32px))] items-center justify-between gap-4 text-sm text-soft">
           <p className="m-0">
-            Arkflix · Sua mídia preservada. A bordo, a salvo. ·{' '}
-            <a href={REPO} target="_blank" rel="noopener noreferrer" className="text-inherit hover:text-text">
-              GitHub
-            </a>
+            Arkflix · Sua mídia preservada. A bordo, a salvo.
           </p>
           <button
             type="button"
