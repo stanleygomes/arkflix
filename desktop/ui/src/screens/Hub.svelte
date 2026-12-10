@@ -5,6 +5,7 @@
   import Avatar from '../components/Avatar.svelte'
   import HelpBar from '../components/HelpBar.svelte'
   import Icon from '../components/Icon.svelte'
+  import { activity } from '../lib/activity.svelte'
   import { api } from '../lib/api'
   import { pushHandler } from '../lib/input'
   import { focusDefault } from '../lib/nav'
@@ -15,9 +16,12 @@
   const hour = new Date().getHours()
   const hello = hour < 5 ? 'Boa madrugada' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'
 
+  // sincronizando com o servidor (tarefa "remote" do Go): ainda não dá pra contar
+  const loadingGames = $derived(activity.tasks.some((t) => t.id === 'remote' && t.state === 'running'))
+
   type Card = { id: string; title: string; hint: string; icon: 'pad' | 'film' | 'music'; on: boolean; open: () => void }
   const cards = $derived<Card[]>([
-    { id: 'games', title: 'Games', hint: `${app.games.filter((g) => !g.remote).length} jogos na biblioteca`, icon: 'pad', on: true, open: () => resetTo({ name: 'home' }) },
+    { id: 'games', title: 'Games', hint: loadingGames ? 'Carregando…' : `${app.games.filter((g) => !g.remote).length} jogos na biblioteca`, icon: 'pad', on: true, open: () => resetTo({ name: 'home' }) },
     {
       id: 'cinema',
       title: 'Cinema',
@@ -74,7 +78,7 @@
 <div class="page">
   <main class="hub" aria-labelledby="hub-title">
     <header class="hello">
-      {#if me}<Avatar avatar={me.avatar} color={me.color} size="4.5rem" mark />{/if}
+      {#if me}<Avatar name={me.name} color={me.color} size="4.5rem" />{/if}
       <div>
         <h1 id="hub-title">{hello}, {me?.name ?? ''}</h1>
         <p class="muted">{me?.username ? me.username : 'Perfil neste computador'}</p>

@@ -9,7 +9,7 @@ async function typePIN(page: Page, pin: string) {
   for (const d of pin) await page.keyboard.press(d)
 }
 
-test('perfis: cria com avatar e PIN, troca, e um não vê favoritos nem saves do outro', async ({ page, app }) => {
+test('perfis: cria com cor e PIN, troca, e um não vê favoritos nem saves do outro', async ({ page, app }) => {
   await open(page, app)
   // favorito e saves do perfil principal
   const smw = page.locator('.shelf [data-game][aria-label^="Super Mario World"]').first()
@@ -25,7 +25,6 @@ test('perfis: cria com avatar e PIN, troca, e um não vê favoritos nem saves do
   await page.getByRole('button', { name: /^Nome/ }).click()
   await page.getByRole('dialog', { name: 'Nome do perfil' }).getByLabel('Nome do perfil').fill('Bia')
   await page.keyboard.press('Enter')
-  await page.getByRole('radio', { name: 'Kirby' }).click()
   await page.getByRole('radio', { name: 'Rosa' }).click()
   await axe(page, 'editor de perfil')
   await page.getByRole('button', { name: 'Criar perfil' }).click()

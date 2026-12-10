@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Criar ou editar perfil: nome, avatar, cor, PIN e apagar.
+  // Criar ou editar perfil: nome, cor, PIN e apagar.
   import { tick } from 'svelte'
   import Accounts from '../components/Accounts.svelte'
   import Avatar from '../components/Avatar.svelte'
@@ -10,7 +10,6 @@
   import { pushHandler } from '../lib/input'
   import { focusDefault, focusWithin } from '../lib/nav'
   import { play } from '../lib/sound'
-  import { avatarName } from '../lib/avatars'
   import { app, askPIN, back, confirm, prompt, resetTo, toast } from '../lib/state.svelte'
 
   // setup: primeira vez do app (configurar o perfil principal antes de tudo)
@@ -18,11 +17,9 @@
 
   const COLOR_NAMES = ['Vermelho', 'Laranja', 'Amarelo', 'Verde', 'Azul', 'Roxo', 'Rosa', 'Turquesa']
 
-  const avatars = $derived(app.profile?.avatars ?? [])
   const colors = $derived(app.profile?.colors ?? [])
   const existing = $derived(id ? app.profile?.profiles.find((p) => p.id === id) : undefined)
   let name = $state('')
-  let avatar = $state('')
   let color = $state('')
   let hasPIN = $state(false)
   let kids = $state(false)
@@ -41,7 +38,6 @@
     const p = existing
     const used = new Set(app.profile?.profiles.map((x) => x.color))
     name = setup ? suggest : (p?.name ?? '')
-    avatar = p?.avatar ?? avatars[(app.profile?.profiles.length ?? 0) % avatars.length] ?? 'knight'
     color = p?.color ?? colors.find((c) => !used.has(c)) ?? colors[0] ?? '#3a86d8'
     hasPIN = !!p?.hasPIN
     kids = !!p?.kids
@@ -107,8 +103,8 @@
 
   async function save() {
     try {
-      if (existing) await api.updateProfile(existing.id, name, avatar, color)
-      else await api.createProfile(name, avatar, color)
+      if (existing) await api.updateProfile(existing.id, name, '', color)
+      else await api.createProfile(name, '', color)
       await refresh()
       play('accept')
       if (setup) {
@@ -190,31 +186,19 @@
   {#if !embedded}<TopBar actions={false} />{/if}
   <main class="editor" aria-labelledby={embedded ? undefined : 'editor-title'}>
     <div class="preview">
-      <Avatar {avatar} {color} size="9rem" variant="cameo" mark />
+      <Avatar {name} {color} size="9rem" />
       <p class="plate">{name || 'Sem nome'}</p>
     </div>
     <div class="form">
       {#if !embedded}<h1 id="editor-title">{setup ? 'Boas-vindas! Monte seu perfil' : existing ? 'Editar perfil' : 'Novo perfil'}</h1>{/if}
-      {#if setup}<p class="muted">Escolha seu nome e um personagem. Dá pra mudar depois e criar perfis pra mais gente.</p>{/if}
+      {#if setup}<p class="muted">Escolha seu nome e uma cor. Dá pra mudar depois e criar perfis pra mais gente.</p>{/if}
       <button class="field" data-nav data-nav-default onclick={editName}>
         <span class="field-label">Nome</span> <span class="value" class:empty={!name}>{name || 'Escolher nome'}</span>
       </button>
 
       <fieldset>
-        <legend>Avatar</legend>
-        <div class="choices" role="radiogroup" aria-label="Avatar">
-          {#each avatars as a (a)}
-            <button class="choice" data-nav role="radio" aria-checked={avatar === a} aria-label={avatarName(a)} onclick={() => (avatar = a)}>
-              <Avatar avatar={a} size="3.4rem" />
-              {#if avatar === a}<span class="tick" aria-hidden="true">✓</span>{/if}
-            </button>
-          {/each}
-        </div>
-      </fieldset>
-
-      <fieldset>
         <legend>Cor</legend>
-        <p class="muted hint">Só uma marquinha no canto do avatar, pra achar o seu perfil rápido.</p>
+        <p class="muted hint">O avatar é a inicial do nome sobre esta cor.</p>
         <div class="choices" role="radiogroup" aria-label="Cor">
           {#each colors as c, i (c)}
             <button class="choice swatch" data-nav role="radio" aria-checked={color === c} aria-label={COLOR_NAMES[i] ?? c} onclick={() => (color = c)}>
@@ -419,10 +403,6 @@
   }
   .choice[aria-checked='true'] {
     transform: translate(3px, 3px);
-  }
-  .choice[aria-checked='true'] :global(.avatar) {
-    box-shadow: none;
-    background: var(--accent-2);
   }
   .tick {
     position: absolute;

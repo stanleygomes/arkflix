@@ -265,7 +265,7 @@
   <main class="you">
     <nav class="menu" aria-label="Você e configurações">
       <header class="who">
-        {#if me}<Avatar avatar={me.avatar} color={me.color} size="3.4rem" mark />{/if}
+        {#if me}<Avatar name={me.name} color={me.color} size="3.4rem" />{/if}
         <div>
           <p class="name sub">{me?.name ?? 'Você'}</p>
           {#if kids}<p class="chip ok">Perfil infantil</p>{/if}
@@ -310,7 +310,7 @@
         {#key sub.id}<sub.panel {...sub.props ?? {}} embedded onclose={() => focusEl(listItem(active))} />{/key}
       {:else if sub.id === 'overview'}
         <div class="card">
-          {#if me}<Avatar avatar={me.avatar} color={me.color} size="8rem" variant="cameo" mark />{/if}
+          {#if me}<Avatar name={me.name} color={me.color} size="8rem" />{/if}
       {#if kidsTime?.limited}
         <p class="today">{kidsTime.reason || `Hoje: restam ${playTime(kidsTime.minutesLeft * 60)}`}</p>
       {/if}

@@ -89,7 +89,7 @@
             onclick={() => enter(p)}
           >
             <span class="art">
-              <Avatar avatar={p.avatar} color={p.color} size="7rem" mark />
+              <Avatar name={p.name} color={p.color} size="7rem" />
               {#if managing}<span class="edit" aria-hidden="true"><Icon name="pencil" /></span>{/if}
             </span>
             <span class="name">

@@ -72,7 +72,7 @@
       {#if me}
         <!-- o perfil abre "Você": perfil, configurações, estatísticas, energia -->
         <button class="profile-btn" data-nav aria-label={`Você: ${me.name} (perfil e configurações)`} onclick={() => go({ name: 'you' })}>
-          <Avatar avatar={me.avatar} color={me.color} size="2.4rem" />
+          <Avatar name={me.name} color={me.color} size="2.4rem" />
           <span class="who sub">{me.name}</span>
         </button>
       {/if}

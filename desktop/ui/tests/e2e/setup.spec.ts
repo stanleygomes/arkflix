@@ -95,7 +95,7 @@ test.describe('primeira vez', () => {
     await expect(page.locator('[data-card="music"]')).not.toHaveClass(/off/)
   })
 
-  test('Início: Editar muda nome e personagem; recarregar volta no Início sem pedir login', async ({ page, app }) => {
+  test('Início: Editar muda a cor (avatar é a inicial); recarregar volta no Início sem pedir login', async ({ page, app }) => {
     await page.goto(app.url)
     const form = entrar(page, 'Arkflix')
     await fill(form, /^Servidor/, `${app.url}/fake-arkflix`)
@@ -105,15 +105,13 @@ test.describe('primeira vez', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Stanley')
     await page.getByRole('button', { name: 'Editar' }).click()
     await expect(page.getByRole('heading', { name: 'Editar perfil' })).toBeVisible()
-    const avatars = page.getByRole('radiogroup', { name: 'Avatar' }).getByRole('radio')
-    expect(await avatars.count()).toBeGreaterThan(40)
-    await page.getByRole('radio', { name: 'Sonic' }).click()
-    const broken = await page.locator('.choices img').evaluateAll((imgs) => imgs.filter((i) => (i as HTMLImageElement).naturalWidth === 0).map((i) => i.getAttribute('src')))
-    expect(broken, 'todo personagem tem imagem').toEqual([])
+    await expect(page.getByRole('radiogroup', { name: 'Avatar' })).toHaveCount(0) // sem personagens: a inicial sobre a cor
+    await expect(page.locator('.preview .avatar')).toHaveAttribute('data-initial', 'S')
+    await page.getByRole('radio', { name: 'Rosa' }).click()
     await axe(page, 'editar perfil')
     await page.getByRole('button', { name: 'Salvar' }).click()
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Stanley')
-    expect(JSON.parse(app.read(`${app.data}/profiles.json`))[0]).toMatchObject({ id: 'main', avatar: 'sonic' })
+    expect(JSON.parse(app.read(`${app.data}/profiles.json`))[0]).toMatchObject({ id: 'main', name: 'Stanley', avatar: '' })
 
     await page.reload()
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Stanley')

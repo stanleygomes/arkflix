@@ -132,7 +132,7 @@ func (s *Store) SignIn(kind, server, username, adopt string) (p Profile, created
 	buf := make([]byte, 4)
 	rand.Read(buf)
 	n := len(s.data)
-	q := Profile{ID: hex.EncodeToString(buf), Name: s.uniqueName("", FirstName(username)), Avatar: Characters[(n*5)%len(Characters)], Color: Colors[n%len(Colors)],
+	q := Profile{ID: hex.EncodeToString(buf), Name: s.uniqueName("", FirstName(username)), Color: Colors[n%len(Colors)],
 		Created: time.Now().Unix(), Kind: kind, Server: server, Username: username}
 	if err := os.MkdirAll(s.DataDir(q.ID), 0o700); err != nil {
 		return Profile{}, false, err
@@ -182,7 +182,7 @@ func (s *Store) load() error {
 	}
 	raw, err := os.ReadFile(s.path())
 	if errors.Is(err, os.ErrNotExist) {
-		s.data = []Profile{{ID: Main, Name: "Jogador 1", Avatar: "mario", Color: Colors[4], Created: time.Now().Unix(), New: true}}
+		s.data = []Profile{{ID: Main, Name: "Jogador 1", Color: Colors[4], Created: time.Now().Unix(), New: true}}
 		return nil
 	}
 	if err != nil {
@@ -195,7 +195,18 @@ func (s *Store) load() error {
 	if !slices.ContainsFunc(data, func(p Profile) bool { return p.ID == Main }) {
 		return errors.New("profiles.json sem o perfil principal")
 	}
+	// o avatar agora é a inicial do nome sobre a cor do perfil (igual ao web):
+	// quem tinha personagem ou desenho passa a não ter avatar guardado
+	migrated := false
+	for i := range data {
+		if data[i].Avatar != "" {
+			data[i].Avatar, migrated = "", true
+		}
+	}
 	s.data = data
+	if migrated {
+		_ = s.save()
+	}
 	return nil
 }
 
@@ -248,9 +259,6 @@ func (s *Store) validate(id, name, avatar, color string) (string, error) {
 	if utf8.RuneCountInString(name) > 20 {
 		return "", errors.New("nome grande demais (máximo 20 letras)")
 	}
-	if !slices.Contains(Avatars, avatar) {
-		return "", errors.New("avatar desconhecido")
-	}
 	if !slices.Contains(Colors, color) {
 		return "", errors.New("cor desconhecida")
 	}
@@ -282,7 +290,7 @@ func (s *Store) Create(name, avatar, color string) (Profile, error) {
 	}
 	buf := make([]byte, 4)
 	rand.Read(buf)
-	p := Profile{ID: hex.EncodeToString(buf), Name: name, Avatar: avatar, Color: color, Created: time.Now().Unix()}
+	p := Profile{ID: hex.EncodeToString(buf), Name: name, Color: color, Created: time.Now().Unix()}
 	if err := os.MkdirAll(s.DataDir(p.ID), 0o700); err != nil {
 		return Profile{}, err
 	}
@@ -297,7 +305,7 @@ func (s *Store) Update(id, name, avatar, color string) (Profile, error) {
 		if err != nil {
 			return err
 		}
-		p.Name, p.Avatar, p.Color, p.New = clean, avatar, color, false
+		p.Name, p.Avatar, p.Color, p.New = clean, "", color, false
 		return nil
 	})
 }

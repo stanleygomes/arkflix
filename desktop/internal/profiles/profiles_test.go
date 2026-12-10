@@ -19,17 +19,17 @@ func TestMigrationKeepsRootAsMain(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "profiles.json")); err == nil {
 		t.Fatal("só ler não grava nada")
 	}
-	if !all[0].New || all[0].Avatar != "mario" {
-		t.Fatalf("primeira vez: perfil a configurar, com o Mario: %+v", all[0])
+	if !all[0].New || all[0].Avatar != "" {
+		t.Fatalf("primeira vez: perfil a configurar, sem personagem: %+v", all[0])
 	}
 	if p, err := s.Update(profiles.Main, "Stanley", "sonic", profiles.Colors[1]); err != nil || p.New {
 		t.Fatalf("configurar tira o New: %+v %v", p, err)
 	}
-	if again, _ := (&profiles.Store{Dir: dir}).All(); again[0].New || again[0].Avatar != "sonic" {
+	if again, _ := (&profiles.Store{Dir: dir}).All(); again[0].New || again[0].Avatar != "" {
 		t.Fatalf("persistiu: %+v", again)
 	}
 	if _, err := s.Update(profiles.Main, "Stanley", "knight", profiles.Colors[1]); err != nil {
-		t.Fatal("avatares em pixel art continuam valendo")
+		t.Fatal("o avatar enviado é ignorado, sem erro")
 	}
 	os.Remove(filepath.Join(dir, "profiles.json"))
 	s = &profiles.Store{Dir: dir}
@@ -49,7 +49,7 @@ func TestLifecycleAndPIN(t *testing.T) {
 	if st, err := os.Stat(s.DataDir(ana.ID)); err != nil || !st.IsDir() {
 		t.Fatal("perfil novo ganha pasta própria")
 	}
-	for _, bad := range [][3]string{{"ana clara", "cat", profiles.Colors[0]}, {"", "cat", profiles.Colors[0]}, {"X", "agumon", profiles.Colors[0]}, {"X", "cat", "#000"}, {strings.Repeat("a", 21), "cat", profiles.Colors[0]}} {
+	for _, bad := range [][3]string{{"ana clara", "cat", profiles.Colors[0]}, {"", "cat", profiles.Colors[0]}, {"X", "cat", "#000"}, {strings.Repeat("a", 21), "cat", profiles.Colors[0]}} {
 		if _, err := s.Create(bad[0], bad[1], bad[2]); err == nil {
 			t.Fatalf("devia recusar %v", bad)
 		}
@@ -126,5 +126,26 @@ func TestSetLimits(t *testing.T) {
 	got, _ := (&profiles.Store{Dir: dir}).Get(p.ID)
 	if v := got.View(); v.DailyMinutes != 60 || v.Bedtime != "21:00" {
 		t.Fatalf("limites não persistiram: %+v", v)
+	}
+}
+
+func TestAvatarMigratesToInitial(t *testing.T) {
+	dir := t.TempDir()
+	old := `[{"id":"main","name":"Stanley","avatar":"mario","color":"#3a86d8"},{"id":"ab12","name":"Bia","avatar":"knight","color":"#d94848"}]`
+	if err := os.WriteFile(filepath.Join(dir, "profiles.json"), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	all, err := (&profiles.Store{Dir: dir}).All()
+	if err != nil || len(all) != 2 {
+		t.Fatalf("%v %v", all, err)
+	}
+	for _, p := range all {
+		if p.Avatar != "" || p.Color == "" {
+			t.Fatalf("personagem some, a cor fica: %+v", p)
+		}
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, "profiles.json"))
+	if strings.Contains(string(raw), "mario") || strings.Contains(string(raw), "knight") {
+		t.Fatalf("a migração grava no arquivo: %s", raw)
 	}
 }

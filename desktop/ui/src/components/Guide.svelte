@@ -130,7 +130,7 @@
   <div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && close()}>
     <div class="guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" data-nav-scope={app.confirm || app.prompt ? undefined : ''}>
       <header>
-        {#if me}<Avatar avatar={me.avatar} color={me.color} size="3rem" />{/if}
+        {#if me}<Avatar name={me.name} color={me.color} size="3rem" />{/if}
         <div>
           <h2 id="guide-title">{me?.name ?? 'Guia'}</h2>
           <p class="muted meta">{now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · {app.pads.length ? app.pads.map((p) => p.name).join(', ') : 'sem controle'}</p>
