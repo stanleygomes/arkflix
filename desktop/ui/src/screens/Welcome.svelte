@@ -79,7 +79,10 @@
   <!-- sem a moldura do sistema: a barra de arrastar e os botões da janela são nossos -->
   <div class="winbar"><WindowControls /></div>
   <main class="card" aria-labelledby="welcome-title">
-    <p class="logo">Arkflix</p>
+    <header class="brand">
+      <p class="logo">Arkflix</p>
+      <p class="tagline">Sua mídia preservada. A bordo, a salvo.</p>
+    </header>
     <h1 id="welcome-title">Entre na sua conta</h1>
     <p class="lead">{k.hint}</p>
 
@@ -156,75 +159,70 @@
     padding: 1.75rem 2rem 1.5rem;
     text-align: center;
   }
+  .brand {
+    display: grid;
+    gap: 0.6rem;
+    margin-bottom: 0.5rem;
+  }
   .logo {
-    font-family: var(--font-label);
-    font-size: 0.85rem;
-    letter-spacing: 0.3em;
-    text-transform: uppercase;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: clamp(2.8rem, 7vw, 3.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  .tagline {
+    font-size: 1.05rem;
     color: var(--muted);
   }
   h1 {
     font-family: var(--font-body);
     font-weight: 700;
     letter-spacing: -0.01em;
-    font-size: clamp(1.9rem, 5vw, 2.4rem);
+    font-size: clamp(1.7rem, 4vw, 2rem);
   }
   .lead {
     color: var(--muted);
   }
 
-  /* grupo de alternância numa peça só: o escolhido fica verde-azulado */
+  /* botões de tipo: os mesmos do web (separados, ativo em tinta) */
   .kinds {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    background: var(--surface);
-    border: var(--edge) solid var(--outline);
-    border-radius: var(--radii-sm);
-    box-shadow: var(--hard-sm);
+    gap: 0.5rem;
   }
   .kind {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
-    font-family: var(--font-label);
-    font-size: 0.85rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    min-height: 3.6rem;
-    padding: 0.6rem;
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
     font: inherit;
-    color: var(--text);
-    background: none;
-    border: none;
-    border-radius: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--outline);
+    border-radius: 10px;
     cursor: pointer;
-    transition: background var(--t) var(--ease);
-  }
-  .kind:not(:last-child) {
-    border-inline-end: var(--edge) solid var(--outline);
-  }
-  .kind:first-child {
-    border-start-start-radius: 6px;
-    border-end-start-radius: 6px;
-  }
-  .kind:last-child {
-    border-start-end-radius: 6px;
-    border-end-end-radius: 6px;
+    transition:
+      background var(--t) var(--ease),
+      border-color var(--t) var(--ease),
+      color var(--t) var(--ease);
   }
   .kind:hover {
-    background: color-mix(in srgb, var(--outline) 12%, var(--surface));
+    color: var(--text);
+    border-color: var(--control);
   }
   .kind[aria-checked='true'] {
-    background: var(--accent-2);
-    color: var(--bg);
-    box-shadow: inset 3px 3px 0 color-mix(in srgb, var(--outline) 45%, transparent);
-  }
-  .kind[data-nav]:focus-visible {
-    outline-offset: -7px;
+    color: var(--on-ink);
+    background: var(--ink);
+    border-color: var(--ink);
   }
   .kind[aria-checked='true'][data-nav]:focus-visible {
-    outline-color: var(--bg);
+    outline-color: var(--focus);
   }
 
   .form {
