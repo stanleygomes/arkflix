@@ -21,6 +21,7 @@ import {
   type Song,
 } from './api'
 import { playAlbum } from './HomePage'
+import { useNd } from '../lib/useArk'
 import { confirmAction, invalidatePlaylists, openPlaylistForm, Rating } from './manage'
 import { toast } from './toast'
 import { MusicLayout } from './MusicLayout'
@@ -162,6 +163,7 @@ export function AlbumPage() {
 // ---------- playlist ----------
 
 export function PlaylistPage() {
+  const nd = useNd()
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -208,7 +210,7 @@ export function PlaylistPage() {
                       onClick={() =>
                         confirmAction(
                           'Excluir playlist?',
-                          `“${pl.name}” some do Navidrome. As músicas continuam na biblioteca.`,
+                          `“${pl.name}” some ${nd.do}. As músicas continuam na biblioteca.`,
                           'Excluir',
                           async () => {
                             await deletePlaylist(pl.id)
@@ -270,6 +272,7 @@ export function PlaylistPage() {
 
 /** Modo edição: arrasta (ou setas) pra reordenar, menos pra tirar. Salva sozinho. */
 function EditTracks({ playlist, songs }: { playlist: Playlist; songs: Song[] }) {
+  const nd = useNd()
   const qc = useQueryClient()
   const [items, setItems] = useState(() => songs.map((s, i) => ({ key: `${s.id}-${i}`, song: s })))
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -319,7 +322,7 @@ function EditTracks({ playlist, songs }: { playlist: Playlist; songs: Song[] }) 
       <p className="m-0 flex items-center gap-2 text-[13px] text-soft" role="status">
         {state === 'saving' ? (
           <>
-            <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Salvando no Navidrome…
+            <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Salvando {nd.no}…
           </>
         ) : state === 'saved' ? (
           <>

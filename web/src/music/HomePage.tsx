@@ -90,13 +90,15 @@ export function MusicHomePage() {
 
       <AlbumShelf type="recent" title="Tocados recentemente" kicker="De volta" />
 
-      <Shelf title="Suas playlists" kicker="Biblioteca" href="/music/playlists">
-        {playlists.isLoading ? (
-          <CardSkeletons count={5} />
-        ) : (
-          playlists.data?.map((p) => <PlaylistCard key={p.id} playlist={p} onPlay={() => void playPlaylist(p)} />)
-        )}
-      </Shelf>
+      {(playlists.isLoading || (playlists.data?.length ?? 0) > 0) && (
+        <Shelf title="Suas playlists" kicker="Biblioteca" href="/music/playlists">
+          {playlists.isLoading ? (
+            <CardSkeletons count={5} />
+          ) : (
+            playlists.data?.map((p) => <PlaylistCard key={p.id} playlist={p} onPlay={() => void playPlaylist(p)} />)
+          )}
+        </Shelf>
+      )}
       {playlists.isError && <ErrorBox error={playlists.error} />}
 
       {favorites.length > 0 && (

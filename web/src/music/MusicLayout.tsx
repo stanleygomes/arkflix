@@ -45,8 +45,6 @@ export function MusicLayout({ children, title }: { children: ReactNode; title: s
         title: 'Arkflix Music',
         pageTitle: `${title} · Arkflix Music`,
         homeTo: '/music/',
-        backTo: '/',
-        backLabel: 'Voltar ao início',
         icon: (
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-ink text-on-ink" aria-hidden="true">
             <Disc3 className="h-4 w-4" />

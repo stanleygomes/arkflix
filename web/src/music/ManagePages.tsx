@@ -17,7 +17,7 @@ import {
 import { NeedsRelogin, PlayersSection, ServerPanel, UsersSection } from './AdminSections'
 import { confirmAction, Modal } from './manage'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useArk } from '../lib/useArk'
+import { useNd } from '../lib/useArk'
 import { MusicLayout, PageTitle } from './MusicLayout'
 import { currentSong, playAt, playList, toggle, usePlayer } from './store'
 import { toast } from './toast'
@@ -48,6 +48,7 @@ function initials(name: string): string {
 }
 
 export function RadiosPage() {
+  const nd = useNd()
   const qc = useQueryClient()
   const admin = useAdmin()
   const q = useQuery({ queryKey: ['music', 'radios'], queryFn: getRadios })
@@ -76,7 +77,7 @@ export function RadiosPage() {
         <RowSkeletons count={4} />
       ) : !q.data?.length ? (
         <Empty title="Nenhuma rádio cadastrada">
-          {admin ? 'Cadastre uma com o endereço do stream (https).' : 'Peça pra um admin do Navidrome cadastrar.'}
+          {admin ? 'Cadastre uma com o endereço do stream (https).' : `Peça pra um admin ${nd.do} cadastrar.`}
         </Empty>
       ) : (
         <div className="am-radio-grid">
@@ -108,7 +109,7 @@ export function RadiosPage() {
                       className="am-icon-btn text-soft hover:!text-[var(--danger)]"
                       aria-label={`Excluir ${r.name}`}
                       onClick={() =>
-                        confirmAction('Excluir rádio?', `“${r.name}” sai do Navidrome.`, 'Excluir', async () => {
+                        confirmAction('Excluir rádio?', `“${r.name}” sai ${nd.do}.`, 'Excluir', async () => {
                           await deleteRadio(r.id)
                           void qc.invalidateQueries({ queryKey: ['music', 'radios'] })
                           toast('Rádio excluída.')
@@ -185,7 +186,7 @@ function RadioDialog({ station, onClose }: { station?: RadioStation; onClose: ()
 // ---------- gerenciar ----------
 
 const TABS: Array<[string, string, boolean]> = [
-  ['painel', 'Painel', false],
+  ['painel', 'Painel', true],
   ['usuarios', 'Usuários', true],
   ['dispositivos', 'Dispositivos', true],
   ['marcadores', 'Marcadores', false],
@@ -193,14 +194,21 @@ const TABS: Array<[string, string, boolean]> = [
 
 export function ManagePage() {
   const admin = useAdmin()
-  const isArk = useArk().isArk
+  const nd = useNd()
+  const isArk = nd.isArk
   const [params, setParams] = useSearchParams()
   // no arkflix-server a administração fica em /servidor (API própria)
   const tabs = TABS.filter(([, , onlyAdmin]) => (admin && !isArk) || !onlyAdmin)
-  const tab = tabs.find(([k]) => k === params.get('aba'))?.[0] ?? 'painel'
+  // sem Painel pra quem não administra: abre direto em Marcadores
+  const tab = tabs.find(([k]) => k === params.get('aba'))?.[0] ?? tabs[0][0]
   return (
     <MusicLayout title="Gerenciar">
-      <PageTitle kicker="Direto no Navidrome" title="Gerenciar" />
+      <PageTitle kicker={`Direto ${nd.no}`} title="Gerenciar" />
+      {admin && isArk && (
+        <p className="m-0 text-soft">
+          A administração deste servidor fica em <Link to="/servidor">Servidor</Link>.
+        </p>
+      )}
       <div className="am-nav w-fit max-w-full" role="tablist" aria-label="Seções">
         {tabs.map(([k, label]) => (
           <a
@@ -220,18 +228,10 @@ export function ManagePage() {
       </div>
       {tab === 'painel' && (
         <>
-          {admin && isArk && (
-            <p className="m-0">
-              A administração deste servidor fica em <Link to="/servidor">Servidor</Link>.
-            </p>
-          )}
-          {admin && !isArk && (
-            <NeedsRelogin>
-              <ServerPanel />
-            </NeedsRelogin>
-          )}
-          {admin && !isArk && <LibrarySection />}
-          {!admin && <p className="m-0 text-soft">Você não é admin deste Navidrome: aqui ficam seus marcadores.</p>}
+          <NeedsRelogin>
+            <ServerPanel />
+          </NeedsRelogin>
+          <LibrarySection />
         </>
       )}
       {tab === 'usuarios' && (

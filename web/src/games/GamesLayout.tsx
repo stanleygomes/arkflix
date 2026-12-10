@@ -39,8 +39,6 @@ export function GamesLayout({ children, title }: { children: ReactNode; title: s
         title: 'Arkflix Games',
         pageTitle: `${title} · Arkflix Games`,
         homeTo: '/games/',
-        backTo: '/',
-        backLabel: 'Voltar ao início',
         icon: (
           <span className="ag-logo h-8 w-8" aria-hidden="true">
             <Gamepad2 className="h-4 w-4" />

@@ -1,6 +1,7 @@
-import { ArrowLeft, Moon, Sun } from 'lucide-react'
+import { Moon, Search, Sun } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { CommandPalette } from './CommandPalette'
 
 export interface ShellNavItem {
   to: string
@@ -12,8 +13,6 @@ export interface ShellAppConfig {
   title: string
   pageTitle?: string
   homeTo: string
-  backTo?: string
-  backLabel?: string
   icon?: ReactNode
   nav: ShellNavItem[]
   actions?: ReactNode
@@ -48,6 +47,19 @@ export function Shell({
   app?: ShellAppConfig
 }) {
   const [theme, setTheme] = useState<'light' | 'dark'>(currentTheme)
+  const [searching, setSearching] = useState(false)
+
+  // Ctrl+K / ⌘K abre a pesquisa global em qualquer tela
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearching((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -84,14 +96,6 @@ export function Shell({
           <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-4 py-1.5`}>
             {app ? (
               <div className="flex items-center gap-2 min-w-0">
-                <Link
-                  to={app.backTo || '/'}
-                  title={app.backLabel || 'Voltar ao início'}
-                  aria-label={app.backLabel || 'Voltar ao início'}
-                  className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[8px] text-soft hover:bg-muted-bg hover:text-text no-underline transition-colors"
-                >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                </Link>
                 <Link to={app.homeTo} className="inline-flex items-center gap-2.5 no-underline text-inherit min-h-[44px] min-w-0">
                   {app.icon}
                   <span className="font-display text-[20px] sm:text-[22px] font-semibold leading-none tracking-tight truncate">
@@ -106,7 +110,16 @@ export function Shell({
             )}
 
             <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
-              {app?.actions}
+              <button
+              type="button"
+              onClick={() => setSearching(true)}
+              aria-label="Pesquisar (Ctrl+K)"
+              title="Pesquisar (Ctrl+K)"
+              className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[8px] text-soft hover:bg-muted-bg hover:text-text transition-colors cursor-pointer"
+            >
+              <Search className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+            {app?.actions}
             </div>
           </div>
 
@@ -129,6 +142,8 @@ export function Shell({
       <main id="conteudo" className={`flex-1 mx-auto ${wide ? 'w-[min(980px,calc(100%-32px))]' : 'w-[min(var(--col),calc(100%-32px))]'} pb-16`}>
         {children}
       </main>
+
+      <CommandPalette open={searching} onClose={() => setSearching(false)} />
 
       <footer className="mt-16 border-t border-outline py-6 text-text">
         <div className="mx-auto flex w-[min(var(--col),calc(100%-32px))] items-center justify-between gap-4 text-sm text-soft">

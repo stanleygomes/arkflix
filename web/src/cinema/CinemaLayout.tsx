@@ -38,8 +38,6 @@ export function CinemaLayout({ children, title, bleed }: { children: ReactNode; 
         title: 'Arkflix Cinema',
         pageTitle: `${title} · Arkflix Cinema`,
         homeTo: '/cinema/',
-        backTo: '/',
-        backLabel: 'Voltar ao início',
         icon: (
           <span className="cx-logo h-8 w-8" aria-hidden="true">
             <Clapperboard className="h-4 w-4" />

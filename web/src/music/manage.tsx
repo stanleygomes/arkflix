@@ -1,5 +1,5 @@
 // Gestão do Arkflix Music: diálogos, seleção múltipla, notas e compartilhamento.
-// Tudo grava direto no Navidrome (nada no backend do portal).
+// Tudo grava direto no servidor de música (nada no backend do portal).
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
@@ -40,6 +40,7 @@ import {
   type Song,
 } from './api'
 import { addToQueue, isStarred, playList, playNext, rate, ratingOf, setStarred, usePlayer } from './store'
+import { useNd } from '../lib/useArk'
 import { toast, useToast } from './toast'
 import { Cover } from './ui'
 
@@ -201,6 +202,7 @@ function ConfirmDialog({
 }
 
 function PlaylistFormDialog({ playlist, songs, onClose }: { playlist?: Playlist; songs?: Song[]; onClose: () => void }) {
+  const nd = useNd()
   const qc = useQueryClient()
   const [name, setName] = useState(playlist?.name ?? '')
   const [comment, setComment] = useState(playlist?.comment ?? '')
@@ -243,7 +245,7 @@ function PlaylistFormDialog({ playlist, songs, onClose }: { playlist?: Playlist;
         <label className="flex cursor-pointer items-center justify-between gap-3 rounded-[10px] border border-outline bg-bg px-3 py-2.5">
           <span>
             <span className="block text-sm font-semibold text-text">Pública</span>
-            <span className="block text-[13px] text-soft">Outros usuários do Navidrome veem e tocam.</span>
+            <span className="block text-[13px] text-soft">Outros usuários {nd.do} veem e tocam.</span>
           </span>
           <input type="checkbox" className="am-switch" checked={isPublic} onChange={(e) => setPublic(e.target.checked)} />
         </label>

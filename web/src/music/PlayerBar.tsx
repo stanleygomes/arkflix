@@ -22,6 +22,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
+import { useNd } from '../lib/useArk'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { albumTitle, coverUrl, formatTime, getLyrics, getSession, saveBookmark, subscribeSession, type LyricLine, type Song } from './api'
@@ -612,6 +613,7 @@ function LyricsPanel({ song }: { song: Song }) {
 }
 
 function NowExtras({ song }: { song: Song }) {
+  const nd = useNd()
   const [saved, setSaved] = useState(false)
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -623,7 +625,7 @@ function NowExtras({ song }: { song: Song }) {
         <button
           type="button"
           className="am-now__chip"
-          title="Guarda este ponto no Navidrome (Gerenciar › Marcadores)"
+          title={`Guarda este ponto ${nd.no} (Gerenciar › Marcadores)`}
           onClick={async () => {
             try {
               await saveBookmark(song.id, getPlayer().time)

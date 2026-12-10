@@ -1,6 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { ark, arkCredentials, probeArk, type ArkInfo } from './ark'
 
+/** Nome do servidor de música nos textos: Navidrome de verdade, ou só "servidor" no arkflix. */
+export function useNd() {
+  const isArk = useArk().isArk
+  return { name: isArk ? 'servidor' : 'Navidrome', no: isArk ? 'no servidor' : 'no Navidrome', do: isArk ? 'do servidor' : 'do Navidrome', isArk }
+}
+
 export interface ArkState {
   /** null = ainda checando (ou sem sessão) */
   info: ArkInfo | null
