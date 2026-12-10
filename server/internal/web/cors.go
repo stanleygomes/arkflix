@@ -35,7 +35,10 @@ func cors(origins []string, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		ok := any || allowed[strings.ToLower(origin)]
+		// o token de cast já é a credencial do item: o receptor do Chromecast
+		// (origem do Google) lê a mídia dele de qualquer origem
+		ok := any || allowed[strings.ToLower(origin)] || isCastToken(r)
+		any := any || isCastToken(r)
 		if ok && r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 			h := w.Header()
 			setCORS(h, origin, any)
@@ -100,3 +103,7 @@ func (c *corsWriter) Flush() {
 	}
 }
 func (c *corsWriter) Unwrap() http.ResponseWriter { return c.ResponseWriter }
+
+func isCastToken(r *http.Request) bool {
+	return strings.HasPrefix(r.URL.Query().Get("api_key"), "cast_")
+}

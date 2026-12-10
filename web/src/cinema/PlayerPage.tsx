@@ -18,6 +18,7 @@ import {
   type Item,
   type PlaybackReport,
 } from './api'
+import { CastButton } from './cast/CastButton'
 import { useCinemaSession } from './CinemaLayout'
 
 const VOLUME_KEY = 'arkflix-cinema-volume'
@@ -372,6 +373,15 @@ function Player({ item }: { item: Item }) {
                 <SkipForward className="h-5 w-5" aria-hidden="true" /> <span className="max-sm:hidden">Próximo</span>
               </button>
             )}
+            <CastButton
+              item={item}
+              className="cx-player__btn"
+              from={() => (video.current ? offset + video.current.currentTime : resumeAt)}
+              onStarted={() => {
+                video.current?.pause()
+                navigate(`/cinema/titulo/${item.SeriesId ?? item.Id}`)
+              }}
+            />
             <button type="button" className="cx-player__btn" aria-label={full ? 'Sair da tela cheia' : 'Tela cheia'} onClick={toggleFull}>
               {full ? <Minimize className="h-5 w-5" aria-hidden="true" /> : <Maximize className="h-5 w-5" aria-hidden="true" />}
             </button>

@@ -1,0 +1,334 @@
+// Cast Web Sender (Chrome/Edge): fala com o Default Media Receiver. O estado
+// todo mora em machine.ts; aqui só se liga o SDK nele e se mandam os comandos.
+import { ark } from '../../lib/ark'
+import { getEpisodes, getItem, getSession, reportProgress, reportStart, reportStopped, TICKS, type Item, type PlaybackReport } from '../api'
+import { castReducer, initialCast, type CastEvent, type CastMedia, type CastState } from './machine'
+
+const SDK_URL = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'
+
+interface CastLink {
+  token: string
+  mode: 'direct' | 'hls'
+  contentType: string
+  mediaPath: string
+  posterPath: string
+  subtitles: Array<{ index: number; language: string; title: string; path: string }>
+  title: string
+  subtitle: string
+  duration: number
+}
+
+interface CustomData {
+  itemId: string
+  mediaSourceId: string
+  playSessionId: string
+  mode: 'direct' | 'hls'
+}
+
+// ---------- store ----------
+
+let state: CastState = initialCast()
+let ready = false
+const listeners = new Set<() => void>()
+const notify = () => listeners.forEach((fn) => fn())
+
+export const getCast = () => state
+export const subscribeCast = (fn: () => void) => {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+/** O SDK carregou e o navegador sabe transmitir? (sem isso o botão some) */
+/** Só pra testes: volta tudo ao começo. */
+export function resetCastForTests() {
+  state = initialCast()
+  ready = false
+  last = null
+  started = ''
+  if (timer !== undefined) clearInterval(timer)
+  timer = undefined
+}
+
+export const isCastReady = () => ready
+export const subscribeReady = subscribeCast
+
+export function dispatch(e: CastEvent) {
+  const next = castReducer(state, e)
+  if (next === state) return
+  const before = state
+  state = next
+  progressFor(before, next)
+  notify()
+}
+
+// ---------- SDK ----------
+
+const supported = () => /Chrome\/|Edg\//.test(navigator.userAgent) && !/OPR\/|Android/.test(navigator.userAgent)
+
+let loading: Promise<void> | null = null
+let player: cast.framework.RemotePlayer | null = null
+let controller: cast.framework.RemotePlayerController | null = null
+
+/** Carrega o SDK uma vez (só no Chrome/Edge). Idempotente. */
+export function initCast(): Promise<void> {
+  if (!supported()) return Promise.resolve()
+  loading ??= new Promise<void>((resolve) => {
+    window.__onGCastApiAvailable = (available: boolean) => {
+      if (available) attachFramework()
+      resolve()
+    }
+    const s = document.createElement('script')
+    s.src = SDK_URL
+    s.async = true
+    s.onerror = () => resolve()
+    document.head.appendChild(s)
+  })
+  return loading
+}
+
+/** Liga o framework já carregado (e os testes, com um receptor falso). */
+export function attachFramework() {
+  const ctx = cast.framework.CastContext.getInstance()
+  ctx.setOptions({
+    receiverApplicationId: chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
+    // recarregar, abrir outra aba ou voltar horas depois reencontra a sessão
+    autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
+    resumeSavedSession: true,
+    language: 'pt-BR',
+  })
+  player = new cast.framework.RemotePlayer()
+  controller = new cast.framework.RemotePlayerController(player)
+
+  const S = cast.framework.SessionState
+  ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, (e) => {
+    const device = ctx.getCurrentSession()?.getCastDevice().friendlyName ?? ''
+    switch (e.sessionState) {
+      case S.SESSION_STARTING:
+        dispatch({ type: 'session-starting' })
+        break
+      case S.SESSION_STARTED:
+      case S.SESSION_RESUMED:
+        dispatch({ type: 'session-started', device })
+        snapshot()
+        break
+      case S.SESSION_START_FAILED:
+      case S.SESSION_ENDED:
+        dispatch({ type: 'session-ended' })
+        break
+    }
+  })
+  controller.addEventListener(cast.framework.RemotePlayerEventType.ANY_CHANGE, snapshot)
+  ready = true
+  notify()
+  // sessão guardada (resumeSavedSession) já pode ter chegado antes do listener
+  if (ctx.getCurrentSession()) {
+    dispatch({ type: 'session-started', device: ctx.getCurrentSession()!.getCastDevice().friendlyName })
+    snapshot()
+  }
+}
+
+/** Receptor → máquina. Chamado a cada evento do RemotePlayerController. */
+function snapshot() {
+  const ctx = cast.framework.CastContext.getInstance()
+  const session = ctx.getCurrentSession()
+  if (!player || !session) return
+  if (!player.isConnected) {
+    dispatch({ type: 'connection', connected: false })
+    return
+  }
+  dispatch({ type: 'connection', connected: true })
+  const ms = session.getMediaSession()
+  dispatch({
+    type: 'player',
+    p: {
+      playerState: (player.playerState as 'IDLE' | 'PLAYING' | 'PAUSED' | 'BUFFERING' | null) ?? 'IDLE',
+      idleReason: (ms?.idleReason as 'FINISHED' | 'CANCELLED' | 'INTERRUPTED' | 'ERROR' | null | undefined) ?? null,
+      mediaLoaded: player.isMediaLoaded,
+      time: player.currentTime,
+      duration: player.duration,
+      volume: player.volumeLevel,
+      muted: player.isMuted,
+      activeTrack: ms?.activeTrackIds?.[0] ?? null,
+      media: mediaFrom(player.mediaInfo, player.duration),
+    },
+  })
+}
+
+function mediaFrom(info: chrome.cast.media.MediaInfo | null | undefined, duration: number): CastMedia | null {
+  const c = info?.customData as CustomData | null | undefined
+  if (!info || !c?.itemId) return null // sessão de outro app ou aparelho
+  const md = info.metadata as { title?: string; subtitle?: string; images?: Array<{ url: string }> } | undefined
+  return {
+    itemId: c.itemId,
+    mediaSourceId: c.mediaSourceId,
+    playSessionId: c.playSessionId,
+    title: md?.title ?? '',
+    subtitle: md?.subtitle ?? '',
+    poster: md?.images?.[0]?.url ?? '',
+    duration: duration || info.duration || 0,
+    tracks: (info.tracks ?? []).filter((t) => t.type === 'TEXT').map((t) => ({ id: t.trackId, title: t.name ?? '', language: t.language ?? '' })),
+  }
+}
+
+// ---------- comandos ----------
+
+/** Abre o seletor de aparelhos do Chrome. */
+export async function chooseDevice() {
+  await initCast()
+  await cast.framework.CastContext.getInstance().requestSession()
+}
+
+const castBase = () => {
+  const s = getSession()
+  if (!s) throw new Error('Entre no Cinema primeiro.')
+  return s.server
+}
+
+/** Manda o item pro Chromecast (abre o seletor se ainda não há sessão). */
+export async function castItem(item: Item, startSeconds = 0): Promise<void> {
+  await initCast()
+  const ctx = cast.framework.CastContext.getInstance()
+  if (!ctx.getCurrentSession()) await ctx.requestSession()
+  const session = ctx.getCurrentSession()
+  if (!session) throw new Error('Nenhum Chromecast escolhido.')
+  const base = castBase()
+  if (!base.startsWith('https://')) throw new Error('O Chromecast só alcança servidor com https público.')
+
+  const link = await ark<CastLink>(`/items/${item.Id}/cast`, { method: 'POST' })
+  const custom: CustomData = { itemId: item.Id, mediaSourceId: item.MediaSources?.[0]?.Id ?? item.Id, playSessionId: crypto.randomUUID(), mode: link.mode }
+  const info = new chrome.cast.media.MediaInfo(base + link.mediaPath, link.contentType)
+  info.streamType = chrome.cast.media.StreamType.BUFFERED
+  info.duration = link.duration || null
+  info.customData = custom
+  const md = item.Type === 'Episode' ? new chrome.cast.media.TvShowMediaMetadata() : new chrome.cast.media.MovieMediaMetadata()
+  ;(md as { title?: string }).title = link.title
+  ;(md as { subtitle?: string }).subtitle = link.subtitle
+  md.images = [new chrome.cast.Image(base + link.posterPath)]
+  info.metadata = md
+  info.tracks = link.subtitles.map((t) => {
+    const tr = new chrome.cast.media.Track(t.index + 1, chrome.cast.media.TrackType.TEXT)
+    tr.trackContentId = base + t.path
+    tr.trackContentType = 'text/vtt'
+    tr.subtype = chrome.cast.media.TextTrackType.SUBTITLES
+    tr.name = t.title || t.language || `Legenda ${t.index}`
+    tr.language = t.language || 'und'
+    return tr
+  })
+  const media: CastMedia = {
+    ...custom,
+    title: link.title,
+    subtitle: link.subtitle,
+    poster: base + link.posterPath,
+    duration: link.duration,
+    tracks: (info.tracks ?? []).map((t) => ({ id: t.trackId, title: t.name ?? '', language: t.language ?? '' })),
+  }
+  dispatch({ type: 'load', media, time: startSeconds })
+  const req = new chrome.cast.media.LoadRequest(info)
+  req.autoplay = true
+  req.currentTime = startSeconds
+  try {
+    await session.loadMedia(req)
+  } catch (e) {
+    dispatch({ type: 'load-failed' })
+    throw new Error(`O Chromecast não abriu o vídeo (${typeof e === 'string' ? e : 'erro'}).`)
+  }
+}
+
+export function castPlayPause() {
+  if (!controller || !player) return
+  dispatch({ type: player.isPaused ? 'opt-play' : 'opt-pause' })
+  controller.playOrPause()
+}
+
+/** Só ao soltar a barra: um seek só. */
+export function castSeek(seconds: number) {
+  if (!controller || !player) return
+  dispatch({ type: 'opt-seek', time: seconds })
+  player.currentTime = seconds
+  controller.seek()
+}
+
+export function castSkip(delta: number) {
+  castSeek(Math.max(0, state.time + delta))
+}
+
+export function castVolume(v: number) {
+  if (!controller || !player) return
+  dispatch({ type: 'opt-volume', volume: v })
+  player.volumeLevel = v
+  controller.setVolumeLevel()
+}
+
+export function castMute() {
+  if (!controller || !player) return
+  dispatch({ type: 'opt-mute', muted: !player.isMuted })
+  controller.muteOrUnmute()
+}
+
+export function castTrack(id: number | null) {
+  const ms = cast.framework.CastContext.getInstance().getCurrentSession()?.getMediaSession()
+  if (!ms) return
+  dispatch({ type: 'opt-track', id })
+  ms.editTracksInfo(new chrome.cast.media.EditTracksInfoRequest(id === null ? [] : [id]), () => {}, () => {})
+}
+
+/** Parar: encerra a mídia e a sessão com o aparelho. */
+export function castStop() {
+  controller?.stop()
+  cast.framework.CastContext.getInstance().endCurrentSession(true)
+}
+
+// ---------- progresso (continuar assistindo) ----------
+
+function reportOf(m: CastMedia, seconds: number, paused: boolean): PlaybackReport {
+  return { itemId: m.itemId, mediaSourceId: m.mediaSourceId, playSessionId: m.playSessionId, positionSeconds: seconds, isPaused: paused, direct: true }
+}
+
+let last: { media: CastMedia; time: number } | null = null
+let timer: ReturnType<typeof setInterval> | undefined
+let started = ''
+
+/** Quem observa as transições: salva o progresso e abre o próximo episódio. */
+function progressFor(before: CastState, now: CastState) {
+  if (now.media) last = { media: now.media, time: now.time }
+  const playing = now.phase === 'playing'
+  if (playing && timer === undefined) {
+    timer = setInterval(() => {
+      if (state.phase === 'playing' && state.media) void reportProgress(reportOf(state.media, state.time, false)).catch(() => {})
+    }, 10_000)
+  } else if (!playing && timer !== undefined) {
+    clearInterval(timer)
+    timer = undefined
+  }
+  if (now.media && playing && started !== now.media.playSessionId) {
+    started = now.media.playSessionId
+    void reportStart(reportOf(now.media, now.time, false)).catch(() => {})
+  }
+  if (before.phase === 'playing' && now.phase === 'paused' && now.media) void reportProgress(reportOf(now.media, now.time, true)).catch(() => {})
+  const finished = now.phase === 'ended' && before.phase !== 'ended'
+  const gone = before.media && !now.media && last
+  if (finished && now.media) {
+    void reportStopped(reportOf(now.media, now.duration, true)).catch(() => {})
+    void playNext(now.media)
+  } else if (gone && last) {
+    void reportStopped(reportOf(last.media, last.time, true)).catch(() => {})
+    last = null
+    started = ''
+  }
+}
+
+async function playNext(m: CastMedia) {
+  try {
+    const cur = await getItem(m.itemId)
+    if (cur.Type !== 'Episode' || !cur.SeriesId || !cur.SeasonId) return
+    const eps = await getEpisodes(cur.SeriesId, cur.SeasonId)
+    const i = eps.Items.findIndex((e) => e.Id === cur.Id)
+    const next = i >= 0 ? eps.Items[i + 1] : undefined
+    if (next) await castItem(await getItem(next.Id), 0)
+  } catch {
+    /* sem próximo ou falhou: fica no "terminou" */
+  }
+}
+
+export const resumeSeconds = (item: Item) => (item.UserData?.PlaybackPositionTicks ?? 0) / TICKS

@@ -868,3 +868,39 @@
     }
   }
 }
+
+/* mini player do Chromecast: fixo no rodapé enquanto transmite */
+.cx-castbar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom));
+  background: var(--card, #1b1a17);
+  color: var(--text, #f2efe8);
+  border-top: 1px solid var(--outline, rgba(255, 255, 255, 0.14));
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.25);
+}
+.cx-castbar .cx-player__btn { color: inherit; }
+.cx-castbar .cx-player__btn:disabled { opacity: 0.5; }
+.cx-castbar__info { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.cx-castbar__art { width: 44px; height: 64px; flex: none; object-fit: cover; border-radius: 6px; background: rgba(255, 255, 255, 0.08); }
+.cx-castbar__title { margin: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cx-castbar__sub { margin: 0; font-size: 0.8rem; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cx-castbar__mid { display: grid; gap: 0.15rem; min-width: 0; }
+.cx-castbar__end { display: flex; align-items: center; justify-content: flex-end; gap: 0.25rem; }
+.cx-castbar__menu {
+  position: absolute; right: 0; bottom: 100%; margin: 0 0 0.5rem; padding: 0.25rem; list-style: none; min-width: 11rem;
+  background: var(--card, #1b1a17); border: 1px solid var(--outline, rgba(255, 255, 255, 0.14)); border-radius: 10px;
+}
+.cx-castbar__menu button { width: 100%; min-height: 44px; padding: 0 0.75rem; text-align: left; background: none; border: 0; color: inherit; border-radius: 8px; cursor: pointer; }
+.cx-castbar__menu button[aria-checked='true'] { font-weight: 700; }
+.cx-castbar__menu button:hover { background: rgba(255, 255, 255, 0.08); }
+body.has-castbar { padding-bottom: 96px; }
+@media (max-width: 720px) {
+  .cx-castbar { grid-template-columns: 1fr auto; row-gap: 0.4rem; }
+  .cx-castbar__mid { grid-column: 1 / -1; grid-row: 2; }
+}

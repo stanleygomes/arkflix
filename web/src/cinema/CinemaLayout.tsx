@@ -6,6 +6,7 @@ import './cinema.css'
 import { getSession, subscribeSession } from './api'
 import { CinemaHost } from './manage'
 import { Marquee } from './ui'
+import { CastBar } from './cast/CastBar'
 
 export function useCinemaSession() {
   return useSyncExternalStore(subscribeSession, getSession, () => null)
@@ -53,6 +54,7 @@ export function CinemaLayout({ children, title, bleed }: { children: ReactNode; 
         <div className="space-y-12">{children}</div>
       </div>
       <CinemaHost />
+      <CastBar />
     </Shell>
   )
 }

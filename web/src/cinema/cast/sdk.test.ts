@@ -1,0 +1,218 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+// Receptor falso: o mesmo contrato do Cast Web Sender, na medida do que usamos.
+const calls = vi.hoisted(() => ({ start: [] as string[], progress: [] as Array<{ pos: number; paused: boolean }>, stopped: [] as number[], loads: [] as any[], server: 'https://ark.exemplo.com/cinema' }))
+const SESSION_TOKEN = 'sessao-secreta'
+
+vi.mock('../api', () => ({
+  TICKS: 10_000_000,
+  clock: (n: number) => String(n),
+  getSession: () => ({ server: calls.server, token: SESSION_TOKEN }),
+  reportStart: async (r: { itemId: string }) => void calls.start.push(r.itemId),
+  reportProgress: async (r: { positionSeconds: number; isPaused: boolean }) => void calls.progress.push({ pos: r.positionSeconds, paused: r.isPaused }),
+  reportStopped: async (r: { positionSeconds: number }) => void calls.stopped.push(r.positionSeconds),
+  getItem: async (id: string) => ({ Id: id, Type: 'Episode', SeriesId: 's', SeasonId: 'se', MediaSources: [{ Id: id }] }),
+  getEpisodes: async () => ({ Items: [{ Id: 'e1' }, { Id: 'e2' }] }),
+}))
+vi.mock('../../lib/ark', () => ({
+  ark: async (path: string) => ({
+    token: 'cast_abc',
+    mode: path.includes('e1') ? 'direct' : 'hls',
+    contentType: 'video/mp4',
+    mediaPath: `/Videos/x/stream?api_key=cast_abc&static=true`,
+    posterPath: '/Items/x/Images/Primary?api_key=cast_abc',
+    subtitles: [{ index: 2, language: 'por', title: 'Português', path: '/Videos/x/x/Subtitles/2/Stream.vtt?api_key=cast_abc' }],
+    title: 'Série',
+    subtitle: 'T1 E1 · Piloto',
+    duration: 1200,
+  }),
+}))
+
+type Listener = (e: any) => void
+class FakeSession {
+  media: any = null
+  loadMedia = vi.fn(async (req: any) => {
+    calls.loads.push(req)
+    this.media = req.media
+  })
+  getCastDevice = () => ({ friendlyName: 'Sala' })
+  getMediaSession = () => ({ idleReason: fw.idle, activeTrackIds: [], editTracksInfo: vi.fn() })
+}
+const fw = {
+  session: null as FakeSession | null,
+  ctxListeners: [] as Listener[],
+  ctrl: [] as Listener[],
+  idle: null as string | null,
+  player: { isConnected: true, isMediaLoaded: false, playerState: null as string | null, currentTime: 0, duration: 0, volumeLevel: 1, isMuted: false, isPaused: false, mediaInfo: null as any },
+}
+function fire() {
+  fw.ctrl.forEach((fn) => fn({}))
+}
+function install() {
+  fw.session = null
+  fw.ctxListeners = []
+  fw.ctrl = []
+  fw.idle = null
+  Object.assign(fw.player, { isConnected: true, isMediaLoaded: false, playerState: null, currentTime: 0, duration: 0, mediaInfo: null })
+  const ctx = {
+    setOptions: vi.fn(),
+    getCurrentSession: () => fw.session,
+    requestSession: vi.fn(async () => {
+      fw.session = new FakeSession()
+    }),
+    endCurrentSession: vi.fn(() => {
+      fw.session = null
+      fw.ctxListeners.forEach((fn) => fn({ sessionState: 'SESSION_ENDED' }))
+    }),
+    addEventListener: (_t: string, fn: Listener) => fw.ctxListeners.push(fn),
+  }
+  class Plain {
+    constructor(public a?: any, public b?: any) {}
+  }
+  ;(globalThis as any).cast = {
+    framework: {
+      CastContext: { getInstance: () => ctx },
+      CastContextEventType: { SESSION_STATE_CHANGED: 'S' },
+      SessionState: { SESSION_STARTING: 'SESSION_STARTING', SESSION_STARTED: 'SESSION_STARTED', SESSION_RESUMED: 'SESSION_RESUMED', SESSION_START_FAILED: 'SESSION_START_FAILED', SESSION_ENDED: 'SESSION_ENDED' },
+      RemotePlayer: class {
+        constructor() {
+          return fw.player
+        }
+      },
+      RemotePlayerController: class {
+        constructor() {
+          return { addEventListener: (_t: string, fn: Listener) => fw.ctrl.push(fn), playOrPause: vi.fn(), seek: vi.fn(), stop: vi.fn(), setVolumeLevel: vi.fn(), muteOrUnmute: vi.fn() }
+        }
+      },
+      RemotePlayerEventType: { ANY_CHANGE: 'A' },
+    },
+  }
+  ;(globalThis as any).chrome = {
+    cast: {
+      AutoJoinPolicy: { ORIGIN_SCOPED: 'origin_scoped' },
+      Image: Plain,
+      media: {
+        DEFAULT_MEDIA_RECEIVER_APP_ID: 'CC1AD845',
+        StreamType: { BUFFERED: 'BUFFERED' },
+        TrackType: { TEXT: 'TEXT' },
+        TextTrackType: { SUBTITLES: 'SUBTITLES' },
+        MediaInfo: class {
+          customData: any
+          metadata: any
+          tracks: any[] = []
+          streamType = ''
+          duration: any
+          constructor(public contentId: string, public contentType: string) {}
+        },
+        LoadRequest: class {
+          autoplay = false
+          currentTime = 0
+          constructor(public media: any) {}
+        },
+        MovieMediaMetadata: class {},
+        TvShowMediaMetadata: class {},
+        Track: class {
+          constructor(public trackId: number, public type: string) {}
+        },
+        EditTracksInfoRequest: Plain,
+      },
+    },
+  }
+}
+
+const item = (id: string, pos = 0) => ({ Id: id, Type: 'Episode', MediaSources: [{ Id: id }], UserData: { PlaybackPositionTicks: pos * 10_000_000 } }) as any
+
+describe('Cast com receptor falso', () => {
+  let sdk: typeof import('./sdk')
+  beforeEach(async () => {
+    vi.resetModules()
+    calls.start.length = calls.progress.length = calls.stopped.length = calls.loads.length = 0
+    calls.server = 'https://ark.exemplo.com/cinema'
+    install()
+    sdk = await import('./sdk')
+    sdk.resetCastForTests()
+    sdk.attachFramework()
+  })
+
+  it('ativa o auto-join por origem e retoma a sessão guardada', () => {
+    const ctx = (globalThis as any).cast.framework.CastContext.getInstance()
+    expect(ctx.setOptions).toHaveBeenCalledWith(expect.objectContaining({ autoJoinPolicy: 'origin_scoped', resumeSavedSession: true, receiverApplicationId: 'CC1AD845' }))
+    expect(sdk.isCastReady()).toBe(true)
+  })
+
+  it('manda só o token curto do item, com título, capa, legenda e ponto de retomada', async () => {
+    await sdk.castItem(item('e1', 90), 90)
+    const req = calls.loads[0]
+    expect(req.autoplay).toBe(true)
+    expect(req.currentTime).toBe(90)
+    expect(req.media.contentId).toBe('https://ark.exemplo.com/cinema/Videos/x/stream?api_key=cast_abc&static=true')
+    expect(JSON.stringify(req)).not.toContain(SESSION_TOKEN)
+    expect(req.media.tracks[0]).toMatchObject({ trackContentType: 'text/vtt', language: 'por', name: 'Português', subtype: 'SUBTITLES' })
+    expect(req.media.customData).toMatchObject({ itemId: 'e1', mode: 'direct' })
+    expect(sdk.getCast().phase).toBe('loading')
+  })
+
+  it('recusa servidor sem https público', async () => {
+    calls.server = 'http://192.168.0.2/cinema'
+    const s2 = sdk
+    await expect(s2.castItem(item('e1'), 0)).rejects.toThrow(/https/)
+  })
+
+  it('eventos do receptor: tocando, pausa grava o ponto, parar grava o fim', async () => {
+    await sdk.castItem(item('e1'), 0)
+    Object.assign(fw.player, { isMediaLoaded: true, playerState: 'PLAYING', currentTime: 5, duration: 1200, mediaInfo: fw.session!.media })
+    fire()
+    expect(sdk.getCast().phase).toBe('playing')
+    expect(calls.start).toEqual(['e1'])
+    Object.assign(fw.player, { playerState: 'PAUSED', currentTime: 42 })
+    fire()
+    expect(sdk.getCast().phase).toBe('paused')
+    expect(calls.progress.at(-1)).toEqual({ pos: 42, paused: true })
+    sdk.castStop()
+    expect(sdk.getCast().phase).toBe('off')
+    expect(calls.stopped.at(-1)).toBe(42)
+  })
+
+  it('perder a conexão não esconde nada; voltar retoma', async () => {
+    await sdk.castItem(item('e1'), 0)
+    Object.assign(fw.player, { isMediaLoaded: true, playerState: 'PLAYING', currentTime: 5, duration: 1200, mediaInfo: fw.session!.media })
+    fire()
+    fw.player.isConnected = false
+    fire()
+    expect(sdk.getCast().phase).toBe('reconnecting')
+    expect(sdk.getCast().media?.itemId).toBe('e1')
+    fw.player.isConnected = true
+    fire()
+    expect(sdk.getCast().phase).toBe('playing')
+  })
+
+  it('recarregar a página: sessão retomada traz a mídia de volta do receptor', () => {
+    install()
+    fw.session = new FakeSession()
+    fw.session.media = { customData: { itemId: 'e1', mediaSourceId: 'e1', playSessionId: 'p', mode: 'direct' }, metadata: { title: 'Série', subtitle: 'T1 E1', images: [{ url: 'u' }] }, tracks: [] }
+    Object.assign(fw.player, { isMediaLoaded: true, playerState: 'PAUSED', currentTime: 300, duration: 1200, mediaInfo: fw.session.media })
+    sdk.resetCastForTests()
+    sdk.attachFramework()
+    expect(sdk.getCast().phase).toBe('paused')
+    expect(sdk.getCast().media?.title).toBe('Série')
+    expect(sdk.getCast().time).toBe(300)
+  })
+
+  it('terminou o episódio: salva e abre o próximo', async () => {
+    await sdk.castItem(item('e1'), 0)
+    Object.assign(fw.player, { isMediaLoaded: true, playerState: 'PLAYING', currentTime: 5, duration: 1200, mediaInfo: fw.session!.media })
+    fire()
+    fw.idle = 'FINISHED'
+    Object.assign(fw.player, { playerState: 'IDLE', isMediaLoaded: false, currentTime: 1200 })
+    fire()
+    await vi.waitFor(() => expect(calls.loads).toHaveLength(2))
+    expect(calls.stopped.at(-1)).toBe(1200)
+    expect(calls.loads[1].media.customData.itemId).toBe('e2')
+  })
+
+  it('sessão que acaba de fora (TV desligou) zera tudo', async () => {
+    await sdk.castItem(item('e1'), 0)
+    fw.ctxListeners.forEach((fn) => fn({ sessionState: 'SESSION_ENDED' }))
+    expect(sdk.getCast().phase).toBe('off')
+  })
+})

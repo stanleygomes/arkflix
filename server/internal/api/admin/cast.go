@@ -1,0 +1,134 @@
+package admin
+
+import (
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/stanleygomes/arkflix/server/internal/auth"
+	"github.com/stanleygomes/arkflix/server/internal/store"
+)
+
+// castTTL: quanto vale o token do Chromecast (um filme longo com pausas).
+const castTTL = 8 * time.Hour
+
+// castTrack é uma legenda em WebVTT.
+type castTrack struct {
+	Index    int    `json:"index"`
+	Language string `json:"language"`
+	Title    string `json:"title"`
+	Path     string `json:"path"`
+}
+
+// castLink é o que o app precisa pra mandar o item pro Chromecast. Os
+// caminhos são relativos à raiz do serviço de cinema (/cinema): quem chama
+// junta com o endereço público que o Chromecast alcança.
+type castLink struct {
+	Token       string      `json:"token"`
+	ExpiresAt   time.Time   `json:"expiresAt"`
+	Mode        string      `json:"mode"` // direct (mp4 h264/aac) ou hls (o servidor converte)
+	ContentType string      `json:"contentType"`
+	MediaPath   string      `json:"mediaPath"`
+	PosterPath  string      `json:"posterPath"`
+	Subtitles   []castTrack `json:"subtitles"`
+	Title       string      `json:"title"`
+	Subtitle    string      `json:"subtitle"`
+	Duration    float64     `json:"duration"`
+}
+
+// POST /items/{id}/cast
+func (a *api) cast(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	it, err := a.item(r.Context(), r.PathValue("id"))
+	if err != nil {
+		internal(w, err)
+		return
+	}
+	if it.Kind != store.KindMovie && it.Kind != store.KindEpisode {
+		fail(w, http.StatusBadRequest, "só filmes e episódios vão pro Chromecast")
+		return
+	}
+	tok, err := a.d.Auth.NewToken(r.Context(), auth.Token{UserID: u.ID, Kind: auth.KindCast, Name: it.ID, Client: "chromecast"}, auth.CastPrefix, castTTL)
+	if err != nil {
+		internal(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, a.castLink(r, it, tok))
+}
+
+func (a *api) castLink(r *http.Request, it *store.Item, tok auth.Token) castLink {
+	q := url.Values{"api_key": {tok.Token}, "MediaSourceId": {it.ID}}
+	l := castLink{Token: tok.Token, ExpiresAt: tok.Expires, Title: it.Name, Duration: it.Duration}
+	if castDirect(it) {
+		l.Mode, l.ContentType = "direct", "video/mp4"
+		q.Set("static", "true")
+		l.MediaPath = "/Videos/" + it.ID + "/stream?" + q.Encode()
+	} else {
+		l.Mode, l.ContentType = "hls", "application/x-mpegURL"
+		q.Set("PlaySessionId", "cast-"+auth.RandomHex(6))
+		q.Set("VideoCodec", "h264")
+		q.Set("AudioCodec", "aac")
+		q.Set("MaxWidth", "1920")
+		l.MediaPath = "/Videos/" + it.ID + "/master.m3u8?" + q.Encode()
+	}
+	l.PosterPath = "/Items/" + it.ID + "/Images/Primary?maxWidth=480&api_key=" + url.QueryEscape(tok.Token)
+	if it.Kind == store.KindEpisode {
+		if s, err := a.d.Store.Item(r.Context(), it.SeriesID); err == nil {
+			l.Title, l.Subtitle = s.Name, "T"+strconv.Itoa(it.ParentIndex)+" E"+strconv.Itoa(it.Index)+" · "+it.Name
+		}
+	} else if it.Year > 0 {
+		l.Subtitle = strconv.Itoa(it.Year)
+	}
+	l.Subtitles = []castTrack{}
+	for _, s := range it.Streams {
+		if s.Type != "subtitle" || !textSubtitle(s.Codec) {
+			continue
+		}
+		title := s.Title
+		if title == "" {
+			title = s.Language
+		}
+		l.Subtitles = append(l.Subtitles, castTrack{Index: s.Index, Language: s.Language, Title: title,
+			Path: "/Videos/" + it.ID + "/" + it.ID + "/Subtitles/" + strconv.Itoa(s.Index) + "/Stream.vtt?api_key=" + url.QueryEscape(tok.Token)})
+	}
+	return l
+}
+
+// castDirect: o Chromecast toca o arquivo como está (mp4 com H.264 8 bits até
+// 1080p/nível 4.2 e áudio AAC ou MP3); o resto passa pelo HLS do servidor.
+func castDirect(it *store.Item) bool {
+	c := strings.ToLower(it.Container)
+	if !strings.Contains(c, "mp4") && !strings.Contains(c, "mov") && !strings.Contains(c, "m4v") {
+		return false
+	}
+	var v, au *store.Stream
+	for i := range it.Streams {
+		s := &it.Streams[i]
+		switch {
+		case s.Type == "video" && v == nil:
+			v = s
+		case s.Type == "audio" && au == nil:
+			au = s
+		}
+	}
+	if v == nil || au == nil || !strings.EqualFold(v.Codec, "h264") {
+		return false
+	}
+	if v.PixFmt != "" && v.PixFmt != "yuv420p" || v.Level > 42 || v.Width > 1920 || v.Height > 1088 {
+		return false
+	}
+	switch strings.ToLower(au.Codec) {
+	case "aac", "mp3":
+		return true
+	}
+	return false
+}
+
+func textSubtitle(codec string) bool {
+	switch strings.ToLower(codec) {
+	case "subrip", "srt", "ass", "ssa", "webvtt", "vtt", "mov_text", "text":
+		return true
+	}
+	return false
+}

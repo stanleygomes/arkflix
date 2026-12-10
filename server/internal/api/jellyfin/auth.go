@@ -95,9 +95,17 @@ func requestAuth(r *http.Request, q map[string][]string) (authHeader, string) {
 func (s *Server) authenticate(c *rc) bool {
 	ah, tok := requestAuth(c.r, c.q)
 	c.ah = ah
-	u, t, err := s.d.Auth.CheckToken(c.ctx(), tok, auth.KindJellyfin)
+	u, t, err := s.d.Auth.CheckToken(c.ctx(), tok, auth.KindJellyfin, auth.KindCast)
 	if err != nil {
 		return false
+	}
+	if t.Kind == auth.KindCast {
+		// token do Chromecast: só lê a mídia daquele item, nada mais
+		if !castAllowed(c.r, t) {
+			return false
+		}
+		c.user, c.tok = u, t
+		return true
 	}
 	c.user, c.tok = u, t
 	s.sessions.touch(t, u, c.r)
@@ -248,4 +256,23 @@ func (ss *sessions) list(userID string) []session {
 		}
 	}
 	return out
+}
+
+// castAllowed: o token de cast (Name = id do item) abre só GET/HEAD de
+// /Videos/<id>/... (stream, HLS, legendas) e das imagens desse item.
+func castAllowed(r *http.Request, t auth.Token) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
+	segs := split(stripPrefix(r.URL.Path))
+	if len(segs) < 3 || store.NormalizeID(segs[1]) != store.NormalizeID(t.Name) {
+		return false
+	}
+	switch strings.ToLower(segs[0]) {
+	case "videos":
+		return true
+	case "items":
+		return strings.EqualFold(segs[2], "Images")
+	}
+	return false
 }

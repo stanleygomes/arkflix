@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
+    "@types/chromecast-caf-sender": "^1.0.11",
     "@types/node": "24.19.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

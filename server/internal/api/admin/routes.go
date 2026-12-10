@@ -38,6 +38,7 @@ func (a *api) routes() []route {
 
 		{Method: "POST", Path: "/items/{id}/hide", Level: admin, Tag: "arquivos", Summary: "Esconde o item (move pra pasta de escondidos; exige writable)", Fn: a.hide, Status: 204},
 		{Method: "POST", Path: "/items/{id}/refresh", Level: admin, Tag: "arquivos", Summary: "Busca os metadados do item de novo", Fn: a.refresh, Status: 202},
+		{Method: "POST", Path: "/items/{id}/cast", Level: user, Tag: "cinema", Summary: "Link de stream pro Chromecast: token curto, só leitura e só deste item", Fn: a.cast},
 		{Method: "GET", Path: "/items/{id}/image", Level: user, Tag: "arquivos", Summary: "Imagem do item (maxWidth, maxHeight)", Fn: a.image},
 		{Method: "GET", Path: "/hidden", Level: admin, Tag: "escondidos", Summary: "Lista o que foi escondido (caminho original, quando, quem, tipo)", Fn: a.listHidden},
 		{Method: "POST", Path: "/hidden/{id}/restore", Level: admin, Tag: "escondidos", Summary: "Devolve pro lugar de origem (exige writable)", Fn: a.restoreHidden, Status: 204},

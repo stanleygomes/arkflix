@@ -24,6 +24,7 @@ import {
   thumbUrl,
   type Item,
 } from './api'
+import { CastButton } from './cast/CastButton'
 import { CinemaLayout, useCinemaSession } from './CinemaLayout'
 import { confirmAction, markFavorite, markPlayed, openCollection, refreshCinema } from './manage'
 import { Empty, ErrorBox, Grid, Img, Modal, PersonCard, PosterCard, ProgressLine, Row, Ticket, toast } from './ui'
@@ -85,6 +86,7 @@ function TitleHero({ item }: { item: Item }) {
                 <Play className="h-4 w-4 fill-current" aria-hidden="true" /> {pct ? `Continuar de ${Math.round(pct)}%` : 'Assistir'}
               </Link>
             )}
+            {item.Type === 'Movie' && <CastButton item={item} />}
             {item.Type === 'Series' && <NextEpisodeButton series={item} />}
             {!isBox && (
               <button type="button" className={`am-icon-btn cx-round ${played ? 'is-on' : ''}`} aria-pressed={played} title={played ? 'Marcar como não assistido' : 'Marcar como assistido'} aria-label={played ? 'Marcar como não assistido' : 'Marcar como assistido'} onClick={() => void markPlayed(qc, [item], !played)}>
@@ -123,10 +125,13 @@ function NextEpisodeButton({ series }: { series: Item }) {
   if (!ep) return null
   const pct = progressOf(ep)
   return (
-    <Link to={`/cinema/assistir/${ep.Id}`} className="am-btn cx-btn-light no-underline">
-      <Play className="h-4 w-4 fill-current" aria-hidden="true" />
-      {pct ? 'Continuar' : 'Assistir'} {episodeLabel(ep)}
-    </Link>
+    <>
+      <Link to={`/cinema/assistir/${ep.Id}`} className="am-btn cx-btn-light no-underline">
+        <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+        {pct ? 'Continuar' : 'Assistir'} {episodeLabel(ep)}
+      </Link>
+      <CastButton item={ep} />
+    </>
   )
 }
 
