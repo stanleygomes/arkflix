@@ -201,31 +201,36 @@ export function ManagePage() {
   const tabs = TABS.filter(([, , onlyAdmin]) => (admin && !isArk) || !onlyAdmin)
   // sem Painel pra quem não administra: abre direto em Marcadores
   const tab = tabs.find(([k]) => k === params.get('aba'))?.[0] ?? tabs[0][0]
+  // só sobrou Marcadores: a página vira Marcadores, sem seletor de uma aba só
+  const single = tabs.length === 1
+  const pageTitle = single ? 'Marcadores' : 'Gerenciar'
   return (
-    <MusicLayout title="Gerenciar">
-      <PageTitle kicker={`Direto ${nd.no}`} title="Gerenciar" />
+    <MusicLayout title={pageTitle}>
+      <PageTitle kicker={single ? 'Pontos salvos no Tocando agora' : `Direto ${nd.no}`} title={pageTitle} />
       {admin && isArk && (
         <p className="m-0 text-soft">
           A administração deste servidor fica em <Link to="/servidor">Servidor</Link>.
         </p>
       )}
-      <div className="am-nav w-fit max-w-full" role="tablist" aria-label="Seções">
-        {tabs.map(([k, label]) => (
-          <a
-            key={k}
-            href={`?aba=${k}`}
-            role="tab"
-            aria-selected={tab === k}
-            aria-current={tab === k ? 'page' : undefined}
-            onClick={(e) => {
-              e.preventDefault()
-              setParams({ aba: k }, { replace: true })
-            }}
-          >
-            {label}
-          </a>
-        ))}
-      </div>
+      {!single && (
+        <div className="am-nav w-fit max-w-full" role="tablist" aria-label="Seções">
+          {tabs.map(([k, label]) => (
+            <a
+              key={k}
+              href={`?aba=${k}`}
+              role="tab"
+              aria-selected={tab === k}
+              aria-current={tab === k ? 'page' : undefined}
+              onClick={(e) => {
+                e.preventDefault()
+                setParams({ aba: k }, { replace: true })
+              }}
+            >
+              {label}
+            </a>
+          ))}
+        </div>
+      )}
       {tab === 'painel' && (
         <>
           <NeedsRelogin>
@@ -244,12 +249,13 @@ export function ManagePage() {
           <PlayersSection />
         </NeedsRelogin>
       )}
-      {tab === 'marcadores' && <BookmarksSection />}
+      {tab === 'marcadores' && <BookmarksSection bare={single} />}
     </MusicLayout>
   )
 }
 
-function Section({ title, kicker, children }: { title: string; kicker: string; children: React.ReactNode }) {
+function Section({ title, kicker, children, bare = false }: { title: string; kicker: string; children: React.ReactNode; bare?: boolean }) {
+  if (bare) return <section className="space-y-4">{children}</section>
   return (
     <section className="space-y-4">
       <header>
@@ -327,11 +333,11 @@ function LibrarySection() {
   )
 }
 
-function BookmarksSection() {
+function BookmarksSection({ bare = false }: { bare?: boolean }) {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['music', 'bookmarks'], queryFn: getBookmarks })
   return (
-    <Section title="Marcadores" kicker="Pontos salvos no Tocando agora">
+    <Section title="Marcadores" kicker="Pontos salvos no Tocando agora" bare={bare}>
       {q.isError && <ErrorBox error={q.error} />}
       {q.isLoading ? (
         <RowSkeletons count={2} />

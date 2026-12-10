@@ -1,10 +1,10 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Disc3, LogOut } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
 import { useArk } from '../lib/useArk'
-import { logout } from './api'
+import { isAdmin, logout } from './api'
 import { useMusicSession } from './PlayerBar'
 import { onStarChange } from './store'
 
@@ -22,6 +22,9 @@ const NAV: Array<{ to: string; label: string; match: (p: string) => boolean }> =
 export function MusicLayout({ children, title }: { children: ReactNode; title: string }) {
   const session = useMusicSession()
   const isArk = useArk().isArk
+  // Gerenciar só tem mais que Marcadores pra admin de um Navidrome de verdade
+  const admin = useQuery({ queryKey: ['music', 'admin'], queryFn: isAdmin, staleTime: 10 * 60_000 }).data ?? false
+  const manageLabel = admin && !isArk ? 'Gerenciar' : 'Marcadores'
   const { pathname, search } = useLocation()
   const qc = useQueryClient()
   const top = useRef<HTMLDivElement>(null)
@@ -53,7 +56,7 @@ export function MusicLayout({ children, title }: { children: ReactNode; title: s
         // o arkflix-server não tem rádios da internet
         nav: NAV.filter(({ to }) => !(isArk && to === '/music/radios')).map(({ to, label, match }) => ({
           to,
-          label,
+          label: to === '/music/gerenciar' ? manageLabel : label,
           active: match(pathname),
         })),
         actions: (
