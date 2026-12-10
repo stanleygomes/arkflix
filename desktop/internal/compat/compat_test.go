@@ -47,6 +47,11 @@ type server struct {
 	base string
 }
 
+// Cada API mora no seu prefixo (o que o usuário cadastra em cada app).
+func (s server) cinema() string { return s.base + "/cinema" }
+func (s server) games() string  { return s.base + "/games" }
+func (s server) music() string  { return s.base + "/music" }
+
 func start(t *testing.T, extra ...string) server {
 	t.Helper()
 	root := t.TempDir()
@@ -115,10 +120,10 @@ func start(t *testing.T, extra ...string) server {
 func TestJellyfinClient(t *testing.T) {
 	s := start(t)
 	ctx := context.Background()
-	if _, err := jellyfin.Login(ctx, s.base, "stanley", "errada", jellyfin.Account{DeviceID: "d"}); err == nil {
+	if _, err := jellyfin.Login(ctx, s.cinema(), "stanley", "errada", jellyfin.Account{DeviceID: "d"}); err == nil {
 		t.Fatal("senha errada entrou")
 	}
-	acc, err := jellyfin.Login(ctx, s.base, "stanley", "senha123", jellyfin.Account{DeviceID: "compat", Device: "teste", Version: "1"})
+	acc, err := jellyfin.Login(ctx, s.cinema(), "stanley", "senha123", jellyfin.Account{DeviceID: "compat", Device: "teste", Version: "1"})
 	if err != nil || acc.Token == "" || acc.UserID == "" {
 		t.Fatalf("login: %+v %v", acc, err)
 	}
@@ -152,7 +157,7 @@ func TestJellyfinClient(t *testing.T) {
 		t.Fatalf("legenda externa: %+v", st.Subtitles)
 	}
 	get := func(p string) (int, string) {
-		req, _ := http.NewRequest("GET", s.base+p, nil)
+		req, _ := http.NewRequest("GET", s.cinema()+p, nil)
 		req.Header.Set("Authorization", jellyfin.Authorization(acc))
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -201,10 +206,10 @@ func TestJellyfinClient(t *testing.T) {
 func TestRomMClient(t *testing.T) {
 	s := start(t)
 	ctx := context.Background()
-	if _, err := romm.Login(ctx, s.base, "stanley", "errada", "pc"); err == nil {
+	if _, err := romm.Login(ctx, s.games(), "stanley", "errada", "pc"); err == nil {
 		t.Fatal("senha errada entrou")
 	}
-	acc, err := romm.Login(ctx, s.base, "stanley", "senha123", "pc de teste")
+	acc, err := romm.Login(ctx, s.games(), "stanley", "senha123", "pc de teste")
 	if err != nil || !strings.HasPrefix(acc.Token, "rmm_") {
 		t.Fatalf("login: %+v %v", acc, err)
 	}
@@ -285,7 +290,7 @@ func TestSubsonic(t *testing.T) {
 	get := func(method string, q string) (int, string) {
 		salt := "c19b2d"
 		sum := md5.Sum([]byte("senha123" + salt))
-		u := s.base + "/rest/" + method + ".view?u=stanley&s=" + salt + "&t=" + hex.EncodeToString(sum[:]) + "&v=1.16.1&c=compat&f=json&" + q
+		u := s.music() + "/rest/" + method + ".view?u=stanley&s=" + salt + "&t=" + hex.EncodeToString(sum[:]) + "&v=1.16.1&c=compat&f=json&" + q
 		resp, err := http.Get(u)
 		if err != nil {
 			t.Fatal(err)
@@ -313,10 +318,10 @@ func TestSubsonic(t *testing.T) {
 func TestSubsonicClient(t *testing.T) {
 	s := start(t)
 	ctx := context.Background()
-	if _, err := subsonic.Login(ctx, s.base, "stanley", "errada", ""); err == nil {
+	if _, err := subsonic.Login(ctx, s.music(), "stanley", "errada", ""); err == nil {
 		t.Fatal("senha errada devia falhar")
 	}
-	acc, err := subsonic.Login(ctx, s.base, "stanley", "senha123", "")
+	acc, err := subsonic.Login(ctx, s.music(), "stanley", "senha123", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -440,15 +445,15 @@ func TestSubsonicClient(t *testing.T) {
 func TestArkServerClient(t *testing.T) {
 	s := start(t, "--writable")
 	ctx := context.Background()
-	info, err := arkserver.GetInfo(ctx, nil, s.base)
+	info, err := arkserver.GetInfo(ctx, nil, s.cinema())
 	if err != nil || info.Product != "arkflix-server" || !info.Writable || !info.Has("lists") {
 		t.Fatalf("info: %+v %v", info, err)
 	}
-	acc, err := jellyfin.Login(ctx, s.base, "stanley", "senha123", jellyfin.Account{DeviceID: "compat-ark", Device: "teste", Version: "1"})
+	acc, err := jellyfin.Login(ctx, s.cinema(), "stanley", "senha123", jellyfin.Account{DeviceID: "compat-ark", Device: "teste", Version: "1"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &arkserver.Client{Base: s.base, Token: acc.Token, Jellyfin: true}
+	c := &arkserver.Client{Base: s.cinema(), Token: acc.Token, Jellyfin: true}
 	me, err := c.Me(ctx)
 	if err != nil || !me.Admin || me.Name != "stanley" {
 		t.Fatalf("me: %+v %v", me, err)
@@ -460,7 +465,7 @@ func TestArkServerClient(t *testing.T) {
 	if err != nil || len(movies) == 0 {
 		t.Fatal(err)
 	}
-	racc, err := romm.Login(ctx, s.base, "stanley", "senha123", "pc")
+	racc, err := romm.Login(ctx, s.games(), "stanley", "senha123", "pc")
 	if err != nil {
 		t.Fatal(err)
 	}

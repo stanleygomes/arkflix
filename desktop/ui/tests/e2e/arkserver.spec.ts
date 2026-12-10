@@ -32,7 +32,7 @@ test('servidor arkflix: listas em filmes e jogos', async ({ page, app }) => {
   await page.locator('[data-watch-tab="lists"]').click()
   const row = page.locator('section.shelf', { hasText: 'Sessão de sábado' })
   await expect(row.locator('[data-item]')).toHaveCount(2)
-  await expect(row.locator('[data-item="m1"] img')).toHaveAttribute('src', /\/arkflix\/api\/items\/m1\/image/)
+  await expect(row.locator('[data-item="m1"] img')).toHaveAttribute('src', /\/api\/v1\/items\/m1\/image/)
   await axe(page, 'aba listas')
 
   // abrir a lista: grade, jogos e tirar item (botão West)

@@ -1,4 +1,4 @@
-// Package arkserver fala com a API própria do arkflix-server (/arkflix/api):
+// Package arkserver fala com a API própria do arkflix-server (/api/v1):
 // descobrir se o servidor é um arkflix-server, administrar (estado, scan,
 // usuários, envio de arquivos, esconder itens) e as listas do usuário. Não
 // guarda nada: entra com o token que o app já tem (o do Jellyfin do perfil
@@ -21,7 +21,19 @@ import (
 // Product é o que /info devolve num arkflix-server.
 const Product = "arkflix-server"
 
-const prefix = "/arkflix/api"
+const prefix = "/api/v1"
+
+// Root é a raiz do servidor (onde mora /api/v1). Quem cadastrou o
+// endereço de um serviço (https://host/cinema, /games, /music) cai na raiz.
+func Root(base string) string {
+	base = strings.TrimRight(base, "/")
+	for _, svc := range []string{"/cinema", "/games", "/music"} {
+		if len(base) >= len(svc) && strings.EqualFold(base[len(base)-len(svc):], svc) {
+			return strings.TrimRight(base[:len(base)-len(svc)], "/")
+		}
+	}
+	return base
+}
 
 var (
 	ErrAuth      = errors.New("o servidor arkflix recusou o acesso: vincule a conta de novo")
@@ -110,7 +122,7 @@ func GetInfo(ctx context.Context, hc *http.Client, base string) (Info, error) {
 	if hc == nil {
 		hc = &http.Client{Timeout: 10 * time.Second}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(base, "/")+prefix+"/info", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, Root(base)+prefix+"/info", nil)
 	if err != nil {
 		return Info{}, err
 	}
@@ -141,7 +153,7 @@ func (c *Client) auth(req *http.Request) {
 }
 
 func (c *Client) send(ctx context.Context, method, p string, body io.Reader, ctype string, out any) error {
-	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(c.Base, "/")+prefix+p, body)
+	req, err := http.NewRequestWithContext(ctx, method, Root(c.Base)+prefix+p, body)
 	if err != nil {
 		return err
 	}

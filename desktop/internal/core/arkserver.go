@@ -98,7 +98,7 @@ func (s *Service) arkConn() (arkConn, error) {
 // arkRomM: o servidor RomM do app é este arkflix (os jogos têm o mesmo rid).
 func (s *Service) arkRomM(c arkConn) bool {
 	conn, _ := s.remote.snapshot()
-	return conn != nil && strings.TrimRight(conn.Base, "/") == strings.TrimRight(c.client.Base, "/")
+	return conn != nil && sameBase(conn.Base, c.client.Base)
 }
 
 func arkCtx() (context.Context, context.CancelFunc) {
@@ -201,7 +201,7 @@ func plural(n int) string {
 	return "s"
 }
 
-var arkImage = regexp.MustCompile(`^/arkflix/api/items/[A-Za-z0-9_-]+/image$`)
+var arkImage = regexp.MustCompile(`^/api/v1/items/[A-Za-z0-9_-]+/image$`)
 
 var arkVideoTypes = map[string]string{"movie": "Movie", "series": "Series", "episode": "Episode"}
 
@@ -433,4 +433,20 @@ func (s *Service) ArkSetInList(list, kind, id string, in bool) error {
 		}
 	}
 	return nil
+}
+
+// withPrefix completa o endereço de um serviço quando o servidor é um
+// arkflix-server: quem digita só o endereço dele (https://host, ou https://host
+// com um caminho de proxy) cai em <raiz>/cinema, /games ou /music. Servidor que
+// não é arkflix (Jellyfin, RomM e Navidrome de verdade) segue como veio.
+func (s *Service) withPrefix(host, prefix string) string {
+	base, err := jellyfin.NormalizeBase(host)
+	if err != nil {
+		return host
+	}
+	root := arkserver.Root(base)
+	if _, ok := s.arkProbe(root, true); !ok {
+		return host
+	}
+	return root + prefix
 }

@@ -67,7 +67,7 @@ func TestLists(t *testing.T) {
 		t.Fatalf("listas: %+v %v", lists, err)
 	}
 	l, err := c.List(ctx, lists[0].ID)
-	if err != nil || len(l.Items) != 5 || l.Items[2].Kind != "rom" || l.Items[2].RID != 1 || l.Items[0].Image != "/arkflix/api/items/m1/image" {
+	if err != nil || len(l.Items) != 5 || l.Items[2].Kind != "rom" || l.Items[2].RID != 1 || l.Items[0].Image != "/api/v1/items/m1/image" {
 		t.Fatalf("itens: %+v %v", l, err)
 	}
 	n, err := c.CreateList(ctx, "Pra Nina")

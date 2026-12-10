@@ -273,7 +273,9 @@ de casa (localhost, IP privado, `.local`, `.lan`).
 **Músicas (Navidrome/Subsonic).** No topo do Início, "Músicas" é a terceira
 seção. A conta é por perfil (Você › Perfil › Editar perfil › Contas
 vinculadas, ou "Músicas · Navidrome" na tela de entrada): endereço, usuário e
-senha de um servidor Subsonic (Navidrome 0.64 ou o arkflix-server). A senha
+senha de um servidor Subsonic (Navidrome 0.64 ou o arkflix-server). No
+arkflix-server basta o endereço dele: o app acrescenta `/music`, `/cinema` e
+`/games` sozinho (veja `server/README.md`). A senha
 só confere o login: fica em `<pasta do perfil>/subsonic.json` (permissão 600)
 o par salgado do Subsonic (`t` = md5(senha + sal), `s`), e nenhuma chamada
 depois do login leva a senha. Áudio e capas passam pelo mesmo tipo de proxy
@@ -302,7 +304,7 @@ playlists, downloads nem no servidor. A administração (scan, usuários, envio)
 é feita no web, não no app.
 
 **Servidor arkflix.** Se a conta do Jellyfin do perfil (ou o RomM) for um
-`arkflix-server`, o app percebe sozinho (pelo `/arkflix/api/info`) e usa o
+`arkflix-server`, o app percebe sozinho (pelo `/api/v1/info`) e usa o
 mesmo token, sem guardar nada novo. A administração (estado, usuários,
 envio de arquivos) fica no web; o app só consome. As listas são do usuário do servidor:
 aba Listas em Filmes e séries, fileiras no Início dos jogos e "Adicionar à

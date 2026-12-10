@@ -179,7 +179,7 @@ func main() {
 			mux.Handle("/fake-romm/", http.StripPrefix("/fake-romm", fixture.NewFakeRomM()))
 			// Jellyfin falso: stanley / senha123, filmes e uma série
 			mux.Handle("/fake-jellyfin/", http.StripPrefix("/fake-jellyfin", fixture.NewFakeJellyfin()))
-			// arkflix-server falso: Jellyfin, RomM e a API própria (/arkflix/api)
+			// arkflix-server falso: Jellyfin, RomM e a API própria (/api/v1)
 			// no mesmo endereço; stanley (admin) / senha123
 			mux.Handle("/fake-arkflix/", http.StripPrefix("/fake-arkflix", fixture.NewFakeArkServer()))
 			// Navidrome falso (Subsonic): stanley (admin) e ana / senha123

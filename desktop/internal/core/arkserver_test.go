@@ -63,7 +63,7 @@ func TestArkLists(t *testing.T) {
 	}
 	// a capa vem pelo proxy, com o token no cabeçalho
 	poster := l.Videos[0].Poster
-	if !strings.Contains(poster, "/arkflix/api/items/m1/image?maxWidth=") || strings.Contains(poster, "tok-stanley") {
+	if !strings.Contains(poster, "/api/v1/items/m1/image?maxWidth=") || strings.Contains(poster, "tok-stanley") {
 		t.Fatalf("capa: %s", poster)
 	}
 	resp, err := http.Get(poster)
@@ -75,8 +75,8 @@ func TestArkLists(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(string(body), "\x89PNG") {
 		t.Fatalf("capa pelo proxy: %d", resp.StatusCode)
 	}
-	base := poster[:strings.Index(poster, "/arkflix/")]
-	for _, p := range []string{"/arkflix/api/users", "/arkflix/api/items/m1/hide", "/arkflix/api/items/../users/image"} {
+	base := poster[:strings.Index(poster, "/api/v1/")]
+	for _, p := range []string{"/api/v1/users", "/api/v1/items/m1/hide", "/api/v1/items/../users/image"} {
 		if r, err := http.Get(base + p); err == nil {
 			r.Body.Close()
 			if r.StatusCode != http.StatusNotFound {

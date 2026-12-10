@@ -3,6 +3,7 @@ package jellyfin
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"github.com/stanleygomes/arkflix/desktop/internal/arkserver"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -16,7 +17,7 @@ import (
 // token no cabeçalho: a interface nunca vê o token, não depende do CORS do
 // servidor nem esbarra em conteúdo misto (http em página segura). Só GET e
 // HEAD de /Items/ e /Videos/ (e a capa de item da API do arkflix-server,
-// /arkflix/api/items/<id>/image), atrás de um prefixo secreto por execução: outro
+// /api/v1/items/<id>/image), atrás de um prefixo secreto por execução: outro
 // programa da máquina não usa a conta pelo proxy.
 type Proxy struct {
 	// Account dá a conta do perfil em uso (false = sem conta vinculada).
@@ -61,7 +62,7 @@ func (p *Proxy) Close() error {
 var allowed = []string{"/Items/", "/Videos/"}
 
 // arkImage: a única rota da API do arkflix-server que passa (capa de item).
-var arkImage = regexp.MustCompile(`^/arkflix/api/items/[A-Za-z0-9_-]+/image$`)
+var arkImage = regexp.MustCompile(`^/api/v1/items/[A-Za-z0-9_-]+/image$`)
 
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodOptions {
@@ -92,7 +93,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rp := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme, pr.Out.URL.Host = target.Scheme, target.Host
-			pr.Out.URL.Path = strings.TrimRight(target.Path, "/") + rest
+			basePath := strings.TrimRight(target.Path, "/")
+			if arkImage.MatchString(rest) { // a API própria mora na raiz do servidor, não em /cinema
+				basePath = strings.TrimRight(arkserver.Root(target.Path), "/")
+			}
+			pr.Out.URL.Path = basePath + rest
 			pr.Out.URL.RawPath = ""
 			pr.Out.Host = target.Host
 			pr.Out.Header.Del("Cookie")

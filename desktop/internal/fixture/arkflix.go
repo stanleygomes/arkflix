@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// FakeArk imita a API própria do arkflix-server (/arkflix/api): info, me,
+// FakeArk imita a API própria do arkflix-server (/api/v1): info, me,
 // status, scan, usuários, envio, esconder e listas. Aceita o token do
 // Jellyfin falso (X-Emby-Token ou MediaBrowser Token=) e os do RomM falso
 // (Bearer): todos são do usuário "stanley", admin.
@@ -141,7 +141,7 @@ func (f *FakeArk) who(r *http.Request) string {
 
 func (f *FakeArk) itemView(id string) map[string]any {
 	it := f.items[id]
-	out := map[string]any{"id": it.ID, "rid": it.RID, "kind": it.Kind, "name": it.Name, "year": it.Year, "image": "/arkflix/api/items/" + it.ID + "/image"}
+	out := map[string]any{"id": it.ID, "rid": it.RID, "kind": it.Kind, "name": it.Name, "year": it.Year, "image": "/api/v1/items/" + it.ID + "/image"}
 	if it.Platform != "" {
 		out["platform"] = it.Platform
 	}
@@ -187,7 +187,7 @@ func (f *FakeArk) findList(id string) *fakeArkList {
 }
 
 func (f *FakeArk) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	p := strings.TrimPrefix(r.URL.Path, "/arkflix/api")
+	p := strings.TrimPrefix(r.URL.Path, "/api/v1")
 	if p == "/info" {
 		f.mu.Lock()
 		writeJSON(w, map[string]any{"product": "arkflix-server", "name": "arkflix de Teste", "version": "1.2.3", "writable": f.writable,
@@ -447,7 +447,7 @@ func (f *FakeArk) upload(w http.ResponseWriter, r *http.Request) {
 }
 
 // FakeArkServer é um arkflix-server falso inteiro: a API própria
-// (/arkflix/api), a do Jellyfin, a do RomM e a do Subsonic (/rest) no mesmo
+// (/api/v1), a do Jellyfin, a do RomM e a do Subsonic (/rest) no mesmo
 // endereço.
 type FakeArkServer struct {
 	Ark      *FakeArk
@@ -464,14 +464,20 @@ func NewFakeArkServer() *FakeArkServer {
 }
 
 func (f *FakeArkServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	switch p := r.URL.Path; {
-	case strings.HasPrefix(p, "/arkflix/"):
+	under := func(prefix string) bool {
+		return r.URL.Path == prefix || strings.HasPrefix(r.URL.Path, prefix+"/")
+	}
+	strip := func(prefix string, h http.Handler) { http.StripPrefix(prefix, h).ServeHTTP(w, r) }
+	switch {
+	case under("/api/v1"):
 		f.Ark.ServeHTTP(w, r)
-	case strings.HasPrefix(p, "/rest/"):
-		f.Subsonic.ServeHTTP(w, r)
-	case strings.HasPrefix(p, "/api/"), strings.HasPrefix(p, "/assets/"):
-		f.RomM.ServeHTTP(w, r)
+	case under("/music"):
+		strip("/music", f.Subsonic)
+	case under("/games"):
+		strip("/games", f.RomM)
+	case under("/cinema"):
+		strip("/cinema", f.Jellyfin)
 	default:
-		f.Jellyfin.ServeHTTP(w, r)
+		http.NotFound(w, r)
 	}
 }

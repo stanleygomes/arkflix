@@ -26,11 +26,11 @@ Sem Docker: `make dev` (API local + web em modo dev). `make help` lista o resto.
 ```text
 clientes Jellyfin · Subsonic · RomM · apps arkflix (web e desktop)
                               │
-arkflix-server ── APIs: /        Jellyfin
-                        /rest    Subsonic (Navidrome)
-                        /api     RomM
-                        /arkflix/api  própria
-                        /app/    web (build servido pelo próprio servidor)
+arkflix-server ── APIs: /cinema   Jellyfin
+                        /music    Subsonic (Navidrome)
+                        /games    RomM
+                        /api/v1   própria (OpenAPI em /api/v1/docs)
+                        /app/     web (build servido pelo próprio servidor)
                └─ núcleo: store · auth · library · media
 ```
 

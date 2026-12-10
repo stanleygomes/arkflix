@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stanleygomes/arkflix/desktop/internal/arkserver"
 	"github.com/stanleygomes/arkflix/desktop/internal/subsonic"
 )
 
@@ -103,7 +104,7 @@ func (s *Service) ConnectMusic(profile, host, user, pass, key string) (MusicInfo
 	}
 	ctx, cancel := musicCtx()
 	defer cancel()
-	acc, err := subsonic.Login(ctx, host, user, pass, key)
+	acc, err := subsonic.Login(ctx, s.withPrefix(host, "/music"), user, pass, key)
 	if err != nil {
 		return MusicInfo{}, err
 	}
@@ -153,10 +154,10 @@ type MusicServer struct {
 	Error    string `json:"error,omitempty"`
 }
 
-func sameBase(a, b string) bool { return strings.TrimRight(a, "/") == strings.TrimRight(b, "/") }
+func sameBase(a, b string) bool { return arkserver.Root(a) == arkserver.Root(b) }
 
 // MusicServerInfo pergunta ao servidor quem é a conta (admin) e se é um
-// arkflix-server (pelo mesmo /arkflix/api/info que os filmes e o RomM usam).
+// arkflix-server (pelo mesmo /api/v1/info que os filmes e o RomM usam).
 func (s *Service) MusicServerInfo() MusicServer {
 	l := s.musicLinkOf(s.cur().id)
 	out := MusicServer{MusicInfo: musicInfo(l)}

@@ -163,7 +163,7 @@ func (s *Service) ConnectWatch(profile, host, user, pass string) (WatchInfo, err
 	}
 	ctx, cancel := watchCtx()
 	defer cancel()
-	acc, err := jellyfin.Login(ctx, host, strings.TrimSpace(user), pass, jellyfin.Account{
+	acc, err := jellyfin.Login(ctx, s.withPrefix(host, "/cinema"), strings.TrimSpace(user), pass, jellyfin.Account{
 		DeviceID: "arkflix-" + hex.EncodeToString(buf), Device: device, Version: s.opt.Version,
 	})
 	if err != nil {

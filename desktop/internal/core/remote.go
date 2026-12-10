@@ -193,7 +193,7 @@ func (s *Service) ConnectRemote(host, user, pass string) (RemoteInfo, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	device, _ := os.Hostname()
-	acc, err := romm.Login(ctx, host, strings.TrimSpace(user), pass, "arkflix ("+device+")")
+	acc, err := romm.Login(ctx, s.withPrefix(host, "/games"), strings.TrimSpace(user), pass, "arkflix ("+device+")")
 	if err != nil {
 		return RemoteInfo{}, err
 	}
