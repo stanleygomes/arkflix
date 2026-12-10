@@ -20,6 +20,8 @@ ARKFLIX_SERVER_ADMIN_PASSWORD=troque-esta-senha make up   # http://localhost:809
 Sobe API + web num contêiner (Docker Compose, [`compose.example.yml`](compose.example.yml)):
 a mídia vem de `./midia` (só leitura) e os dados ficam em `./dados`. `make down` derruba.
 Sem Docker: `make dev` (API local + web em modo dev). `make help` lista o resto.
+Capas e sinopses de filmes e séries vêm do TMDB: passe `ARKFLIX_SERVER_TMDB_KEY`
+(grátis em themoviedb.org); jogos e música não precisam de chave.
 
 ## Peças
 
@@ -37,14 +39,15 @@ arkflix-server ── APIs: /cinema   Jellyfin
 | Peça | Pasta | Estado |
 | --- | --- | --- |
 | Servidor (núcleo + 3 APIs) | [`server/`](server/README.md) | funciona ao lado dos três (lê as mesmas pastas); migração de dados em `import` |
-| Web: login único (Arkflix, Jellyfin, Navidrome, RomM), Música, Jogos, Cinema | [`web/`](web/) | funciona; é onde fica a administração (usuários, envio, metadados) |
+| Web: login único (Arkflix, Jellyfin, Navidrome, RomM); Games, Cinema e Music; perfil = conta | [`web/`](web/) | funciona; é onde fica a administração (usuários, envio, metadados) |
 | App desktop (Linux, Windows, macOS) | [`desktop/`](desktop/README.md) | funciona com o servidor ou os três; só consome (sem administração); jogos locais com emuladores |
 
 ## Roteiro
 
 1. Servidor cobrindo as três APIs: feito, rodando ao lado dos três.
-2. Migrar os dados dos três (`server/README.md`, seção Migração) e desligá-los.
-3. Web e desktop falando só com o servidor do arkflix: o login único já aceita.
+2. Importar usuários, listas, progresso, saves e capas dos três (`import`): feito.
+3. Web e desktop falando só com o servidor do arkflix: feito (o login único aceita).
+4. Desligar os três: quando os clientes de terceiros estiverem estáveis no servidor.
 
 ## Desenvolver
 
