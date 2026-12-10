@@ -1,7 +1,7 @@
 // Cast Web Sender (Chrome/Edge): fala com o Default Media Receiver. O estado
 // todo mora em machine.ts; aqui só se liga o SDK nele e se mandam os comandos.
 import { ark } from '../../lib/ark'
-import { getEpisodes, getItem, getSession, reportProgress, reportStart, reportStopped, TICKS, type Item, type PlaybackReport } from '../api'
+import { getEpisodes, getItem, getSeasons, getSession, reportProgress, reportStart, reportStopped, TICKS, type Item, type PlaybackReport } from '../api'
 import { castReducer, initialCast, type CastEvent, type CastMedia, type CastState } from './machine'
 
 const SDK_URL = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'
@@ -323,6 +323,35 @@ function progressFor(before: CastState, now: CastState) {
     last = null
     started = ''
   }
+}
+
+/** Episódio vizinho na ordem da série (atravessa temporadas); undefined no começo/fim. */
+export async function siblingEpisode(itemId: string, delta: 1 | -1): Promise<Item | undefined> {
+  const cur = await getItem(itemId)
+  if (cur.Type !== 'Episode' || !cur.SeriesId || !cur.SeasonId) return undefined
+  const eps = (await getEpisodes(cur.SeriesId, cur.SeasonId)).Items
+  const i = eps.findIndex((e) => e.Id === cur.Id)
+  const near = i >= 0 ? eps[i + delta] : undefined
+  if (near) return near
+  const seasons = (await getSeasons(cur.SeriesId)).Items
+  const si = seasons.findIndex((x) => x.Id === cur.SeasonId)
+  const other = si >= 0 ? seasons[si + delta] : undefined
+  if (!other) return undefined
+  const list = (await getEpisodes(cur.SeriesId, other.Id)).Items
+  return delta === 1 ? list[0] : list[list.length - 1]
+}
+
+/** Anterior/próximo episódio: troca o que está na TV. */
+export async function castSibling(delta: 1 | -1) {
+  const m = state.media
+  if (!m) return
+  const next = await siblingEpisode(m.itemId, delta)
+  if (next) await castItem(await getItem(next.Id), 0)
+}
+
+/** Toca esse episódio na TV (lista de episódios). */
+export async function castEpisode(id: string) {
+  await castItem(await getItem(id), 0)
 }
 
 async function playNext(m: CastMedia) {

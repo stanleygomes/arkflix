@@ -1,18 +1,45 @@
-import { Cast, Captions, LoaderCircle, Pause, Play, RotateCcw, RotateCw, Square, Volume2, VolumeX } from 'lucide-react'
+import { Cast, Captions, List, SkipBack, SkipForward, LoaderCircle, Pause, Play, RotateCcw, RotateCw, Square, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
+import { CastSheet } from './CastSheet'
+import { Episodes } from './Episodes'
 import { useArk } from '../../lib/useArk'
 import { clock } from '../api'
 import { useCastState } from './CastButton'
 import { showMini } from './machine'
-import { castMute, castPlayPause, castRetry, castSeek, castSkip, castStop, castTrack, castVolume, initCast } from './sdk'
+import { castMute, castPlayPause, castRetry, castSibling, castSeek, castSkip, castStop, castTrack, castVolume, initCast } from './sdk'
 
 /** Carrega o SDK quando há arkflix-server (uma vez) e mostra a barra enquanto transmite. */
+const MOBILE = '(max-width: 640px)'
+function useMobile() {
+  const [m, setM] = useState(() => typeof matchMedia === 'function' && matchMedia(MOBILE).matches)
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return
+    const q = matchMedia(MOBILE)
+    const on = () => setM(q.matches)
+    q.addEventListener('change', on)
+    return () => q.removeEventListener('change', on)
+  }, [])
+  return m
+}
+
+/** Carrega o SDK quando há arkflix-server (uma vez); celular = folha + mini, computador = barra do rodapé. */
 export function CastBar() {
   const { isArk } = useArk()
   const s = useCastState()
+  const mobile = useMobile()
   useEffect(() => {
     if (isArk) void initCast()
   }, [isArk])
+  useEffect(() => {
+    document.body.classList.toggle('has-castmini', mobile && showMini(s))
+    return () => document.body.classList.remove('has-castmini')
+  }, [mobile, s])
+  return mobile ? <CastSheet /> : <DesktopBar />
+}
+
+function DesktopBar() {
+  const s = useCastState()
+  const [eps, setEps] = useState(false)
   // arrastar: só manda o seek ao soltar
   const [drag, setDrag] = useState<number | null>(null)
   const [tracks, setTracks] = useState(false)
@@ -27,6 +54,7 @@ export function CastBar() {
   const busy = s.phase === 'loading' || s.phase === 'buffering'
   const time = drag ?? s.time
   const pct = s.duration ? Math.min(100, (time / s.duration) * 100) : 0
+  const isEp = /^T\d+ E\d+/.test(m.subtitle)
   const playing = s.phase === 'playing' || (reconnecting && s.before === 'playing')
   return (
     <div className="cx-castbar" role="region" aria-label="Transmitindo pro Chromecast">
@@ -42,6 +70,11 @@ export function CastBar() {
       </div>
       <div className="cx-castbar__mid">
         <div className="flex items-center justify-center gap-1">
+          {isEp && (
+            <button type="button" className="cx-player__btn" aria-label="Episódio anterior" disabled={reconnecting} onClick={() => void castSibling(-1).catch(() => {})}>
+              <SkipBack className="h-5 w-5 fill-current" aria-hidden="true" />
+            </button>
+          )}
           <button type="button" className="cx-player__btn" aria-label="Voltar 10 segundos" disabled={reconnecting} onClick={() => castSkip(-10)}>
             <RotateCcw className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -51,6 +84,11 @@ export function CastBar() {
           <button type="button" className="cx-player__btn" aria-label="Avançar 10 segundos" disabled={reconnecting} onClick={() => castSkip(10)}>
             <RotateCw className="h-5 w-5" aria-hidden="true" />
           </button>
+          {isEp && (
+            <button type="button" className="cx-player__btn" aria-label="Próximo episódio" disabled={reconnecting} onClick={() => void castSibling(1).catch(() => {})}>
+              <SkipForward className="h-5 w-5 fill-current" aria-hidden="true" />
+            </button>
+          )}
         </div>
         <div className="flex items-center gap-2 text-xs">
           <span className="tabular-nums">{clock(time)}</span>
@@ -100,6 +138,18 @@ export function CastBar() {
         )}
       </div>
       <div className="cx-castbar__end">
+        {isEp && (
+          <div className="relative">
+            <button type="button" className={`cx-player__btn ${eps ? 'is-on' : ''}`} aria-label="Episódios" aria-expanded={eps} onClick={() => setEps((v) => !v)}>
+              <List className="h-5 w-5" aria-hidden="true" />
+            </button>
+            {eps && (
+              <div className="cx-castbar__eps">
+                <Episodes itemId={m.itemId} />
+              </div>
+            )}
+          </div>
+        )}
         {m.tracks.length > 0 && (
           <div className="relative">
             <button type="button" className={`cx-player__btn ${s.activeTrack !== null ? 'is-on' : ''}`} aria-label="Legendas" aria-expanded={tracks} onClick={() => setTracks((v) => !v)}>
