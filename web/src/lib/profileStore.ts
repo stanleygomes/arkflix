@@ -92,13 +92,6 @@ export function useProfiles(): { state: State; profile: Profile | null } {
 
 // ---------- "Quem está usando?" ----------
 
-export function whoAnswered(): boolean {
-  try {
-    return sessionStorage.getItem(WHO) === '1'
-  } catch {
-    return true
-  }
-}
 const setWho = (v: boolean) => {
   try {
     if (v) sessionStorage.setItem(WHO, '1')
@@ -126,12 +119,6 @@ export function switchTo(id: string) {
   commit(selectProfile(state, id))
   setWho(true)
   materialize()
-  restartAtHome()
-}
-
-/** Menu do avatar: troca de perfil voltando pra tela "Quem está usando?". */
-export function switchProfile() {
-  setWho(false)
   restartAtHome()
 }
 

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from './components/Shell'
 import { PlayerBar } from './music/PlayerBar'
 import { HomePage } from './pages/HomePage'
@@ -8,10 +8,7 @@ import { NotFoundPage } from './pages/NotFoundPage'
 
 const ServerPage = lazy(() => import('./pages/ServerPage').then((m) => ({ default: m.ServerPage })))
 
-const ContasPage = lazy(() => import('./pages/ContasPage').then((m) => ({ default: m.ContasPage })))
 const NovaContaPage = lazy(() => import('./pages/NovaContaPage').then((m) => ({ default: m.NovaContaPage })))
-const PerfisPage = lazy(() => import('./pages/PerfisPage').then((m) => ({ default: m.PerfisPage })))
-const EditarPerfilPage = lazy(() => import('./pages/EditarPerfilPage').then((m) => ({ default: m.EditarPerfilPage })))
 
 const MusicRoutes = lazy(() => import('./music/routes'))
 const GamesRoutes = lazy(() => import('./games/routes'))
@@ -41,11 +38,9 @@ export function App() {
             <Route path="/music/*" element={<MusicRoutes />} />
             <Route path="/games/*" element={<GamesRoutes />} />
             <Route path="/cinema/*" element={<CinemaRoutes />} />
-            <Route path="/contas" element={<ContasPage />} />
+            <Route path="/contas" element={<Navigate to="/" replace />} />
             <Route path="/contas/nova" element={<NovaContaPage />} />
-            <Route path="/perfis" element={<PerfisPage />} />
-            <Route path="/perfis/novo" element={<EditarPerfilPage />} />
-            <Route path="/perfis/:id" element={<EditarPerfilPage />} />
+            <Route path="/perfis/*" element={<Navigate to="/" replace />} />
             <Route path="/servidor" element={<ServerPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

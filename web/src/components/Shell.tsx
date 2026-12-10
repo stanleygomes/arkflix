@@ -2,7 +2,7 @@ import { Moon, Search, Sun } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CommandPalette } from './CommandPalette'
-import { ProfileMenu } from './ProfileMenu'
+import { ProfileLink } from './ProfileLink'
 import { useProfiles } from '../lib/profileStore'
 import { DesktopLine } from './DesktopLine'
 
@@ -94,12 +94,6 @@ export function Shell({
         Pular para o conteúdo
       </a>
 
-      {bare && (
-        <nav aria-label="Perfil" className="fixed right-3 top-2 z-40">
-          <ProfileMenu />
-        </nav>
-      )}
-
       {!bare && (
         <header className="sticky top-0 z-40 border-b border-outline/70 bg-bg/80 backdrop-blur-xl text-text">
           <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-4 py-1.5`}>
@@ -129,7 +123,7 @@ export function Shell({
               <Search className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
             {app?.actions}
-            <ProfileMenu />
+            <ProfileLink />
             </div>
           </div>
 

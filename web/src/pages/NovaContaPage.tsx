@@ -14,7 +14,7 @@ export function NovaContaPage() {
   const tipo = params.get('tipo') ?? ''
   const kind = tipo in KINDS ? (tipo as ServerKind) : BY_SERVICE[tipo]
   const raw = params.get('next')
-  const next = raw && raw.startsWith('/') && !raw.startsWith('//') ? raw : '/contas'
+  const next = raw && raw.startsWith('/') && !raw.startsWith('//') ? raw : '/'
 
   return (
     <Shell wide bare>
@@ -25,8 +25,8 @@ export function NovaContaPage() {
         onDone={() => navigate(next, { replace: true })}
         footer={
           <p className="mt-4 mb-0 text-center">
-            <Link to="/contas" className="inline-flex min-h-[44px] items-center text-sm font-medium text-soft hover:text-text">
-              Voltar pras contas
+            <Link to="/" className="inline-flex min-h-[44px] items-center text-sm font-medium text-soft hover:text-text">
+              Voltar
             </Link>
           </p>
         }
