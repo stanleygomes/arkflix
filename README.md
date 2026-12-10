@@ -9,7 +9,7 @@ Um servidor de mídia só, no lugar de três: **Jellyfin** (filmes e séries),
 expõe as três APIs, então qualquer cliente desses serviços continua
 funcionando. Por cima, um app web e um app desktop próprios.
 
-![Tela inicial do arkflix](docs/img/inicio.webp)
+![Games no app desktop](docs/img/desktop.webp)
 
 ## Subir
 

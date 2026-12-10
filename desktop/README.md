@@ -3,17 +3,18 @@
 [![release](https://img.shields.io/github/v/release/stanleygomes/arkflix?sort=semver)](https://github.com/stanleygomes/arkflix/releases)
 [![workflow](https://github.com/stanleygomes/arkflix/actions/workflows/release.yml/badge.svg)](https://github.com/stanleygomes/arkflix/actions/workflows/release.yml)
 
-![Tela inicial do arkflix: Mario Kart 64 em destaque e a fileira de jogos com capas](../docs/img/inicio.webp)
+![Games no app desktop: jogo em destaque e a fileira da biblioteca com capas](../docs/img/desktop.webp)
 
-App desktop de jogos, filmes, séries e músicas para Linux, Windows e macOS
-(Go + Svelte), feito para controle e TV, com o visual do noemi-ui. Filmes e
-séries vêm do seu servidor [Jellyfin](https://jellyfin.org), com player
-embutido; músicas, do [Navidrome](https://www.navidrome.org) (ou outro
-servidor Subsonic). Os jogos abrem no [RetroArch](https://www.retroarch.com)
-com oito cores, no [PPSSPP](https://www.ppsspp.org) e no
-[PCSX2](https://pcsx2.net): no Linux, os do [Flathub](https://flathub.org); no
-Windows e no macOS, os dos instaladores oficiais. Este repositório é só o app;
-os emuladores vêm prontos.
+App desktop com três seções, **Games**, **Cinema** e **Music**, para Linux,
+Windows e macOS (Go + Svelte), feito para controle e TV, com o visual do
+noemi-ui. O caminho principal é o [arkflix-server](../server/README.md): o
+endereço dele serve as três seções. Também funciona com os servidores
+[RomM](https://romm.app) (Games), [Jellyfin](https://jellyfin.org) (Cinema, com
+player embutido) e [Navidrome](https://www.navidrome.org) ou outro Subsonic
+(Music). Os jogos abrem no [RetroArch](https://www.retroarch.com) com oito
+cores, no [PPSSPP](https://www.ppsspp.org) e no [PCSX2](https://pcsx2.net): no
+Linux, os do [Flathub](https://flathub.org); no Windows e no macOS, os dos
+instaladores oficiais. Este repositório é só o app; os emuladores vêm prontos.
 
 ## Sumário
 
@@ -27,7 +28,6 @@ os emuladores vêm prontos.
 - [Emuladores](#emuladores)
 - [Testes](#testes)
 - [Versionamento e releases](#versionamento-e-releases)
-- [Página de download](#página-de-download)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Solução de problemas](#solução-de-problemas)
 - [Contribuindo](#contribuindo)
@@ -39,14 +39,14 @@ os emuladores vêm prontos.
   busca, filtros, coleções, listas, estatísticas e importação de ROMs.
 - Pontos salvos com miniatura, mídia em tela cheia, vídeo do jogo e protetor de
   tela retrô.
-- Filmes e séries do Jellyfin: continuar assistindo, próximos episódios,
+- Cinema (Jellyfin ou arkflix-server): continuar assistindo, próximos episódios,
   temporadas, Minha lista e player embutido (controle, áudio, legendas e
   próximo episódio automático).
-- Músicas do Navidrome/Subsonic: artistas, álbuns, playlists, favoritas,
+- Music (Navidrome/Subsonic ou arkflix-server): artistas, álbuns, playlists, favoritas,
   fila com aleatório e repetir, barrinha que segue em toda tela e cópia no PC
   pra ouvir sem internet.
 - Perfis estilo Netflix, com PIN opcional e modo infantil; cada perfil vincula
-  a própria conta do Jellyfin e do Navidrome e escolhe se sincroniza os saves
+  a própria conta de Cinema e de Music e escolhe se sincroniza os saves
   do RomM.
 - Janela sem a moldura do sistema: barra de título própria no visual do app.
 - Configuração de controle com prévia ao vivo e opções de acessibilidade.
@@ -168,13 +168,12 @@ arkflix             # após a instalação
 make run            # dentro do repositório
 ```
 
-O app abre numa janela maximizada; F11 (ou o botão de energia) alterna a tela
-cheia. Na janela, a barra do topo é a de título:
-arrasta a janela, o duplo clique maximiza e os botões à direita minimizam,
-maximizam e fecham. O botão de energia, no topo, minimiza,
-sai da tela cheia ou fecha o app (com confirmação), também pelo controle.
-`--fullscreen` (ou `make run ARGS=--fullscreen`) abre em tela cheia, bom pra TV.
-`--windowed` segue aceito, sem efeito.
+O app abre numa janela maximizada (não em tela cheia); F11 (ou o botão de
+energia) alterna a tela cheia. A barra do topo é a de título: arrasta a janela,
+o duplo clique maximiza e os botões à direita minimizam, maximizam e fecham. O
+botão de energia minimiza, sai da tela cheia ou fecha o app (com confirmação),
+também pelo controle. `--fullscreen` (ou `make run ARGS=--fullscreen`) abre em
+tela cheia, bom pra TV.
 
 Campos de texto (login, busca, nomes) se digitam direto no teclado físico; não há
 teclado na tela. O controle segue navegando por tudo o mais (`data-nav`). No login,
@@ -196,7 +195,7 @@ animando parado. Sons de menu e trilha chiptune, tudo desligável.
 
 | Tela | O que faz |
 | --- | --- |
-| Início | Consoles no topo; jogo em destaque com capa, ano, jogadores e descrição; fileira de jogos embaixo. No Início: "Continuar jogando" e "Favoritos" |
+| Games › Início | Seções (Games, Cinema, Music) e consoles no topo; jogo em destaque com capa, ano, jogadores e descrição; fileira de jogos embaixo. No Início: "Continuar jogando" e "Favoritos" |
 | Jogo | Jogar do início, continuar de onde parou, favoritar, mídia em tela cheia (capa, prints, miniaturas dos saves e manual em PDF) e os pontos salvos com miniatura: carregar ou apagar (com confirmação) |
 | Importar | Arquivos ou pastas de qualquer lugar: detecta o console (extensão, conteúdo do zip, ISO de PSP/PS2), avisa o que não dá e copia pra `~/Games/roms` |
 | Configurações | Pastas de jogos, controle (prévia ao vivo e remapeamento botão a botão, controle ou teclado), acessibilidade e atalhos |
@@ -264,8 +263,7 @@ ao fechar, sobe o que mudou. Um arquivo daqui nunca é trocado por um mais velho
 Saves de PSP e PS2 não sincronizam. Sem internet, os jogos baixados abrem
 normalmente. HTTP sem TLS só é aceito pra servidor nesta máquina.
 
-**Filmes e séries (Jellyfin).** No topo do Início, "Filmes e séries" troca de
-seção. A conta é por perfil: em Você › Perfil › Editar perfil › Contas
+**Cinema (Jellyfin).** No topo, "Cinema" troca de seção. A conta é por perfil: em Você › Perfil › Editar perfil › Contas
 vinculadas, informe o endereço, o usuário e a senha do Jellyfin. A senha só
 serve pro login: fica um token em `<pasta do perfil>/jellyfin.json`
 (permissão 600), invalidado no servidor ao desvincular. O que cada perfil
@@ -278,12 +276,9 @@ pulam 10 s, LB/RB 30 s, X abre áudio e legendas, B sai. O progresso vai pro
 servidor ao começar, a cada 10 s, ao pausar e ao sair. HTTP sem TLS só na rede
 de casa (localhost, IP privado, `.local`, `.lan`).
 
-**Músicas (Navidrome/Subsonic).** No topo do Início, "Músicas" é a terceira
-seção. A conta é por perfil (Você › Perfil › Editar perfil › Contas
-vinculadas, ou "Músicas · Navidrome" na tela de entrada): endereço, usuário e
-senha de um servidor Subsonic (Navidrome 0.64 ou o arkflix-server). No
-arkflix-server basta o endereço dele: o app acrescenta `/music`, `/cinema` e
-`/games` sozinho (veja `server/README.md`). A senha
+**Music (Navidrome/Subsonic).** No topo, "Music" é a terceira seção. A conta é por perfil (Você › Perfil › Editar perfil › Contas
+vinculadas, ou "Music" na tela de entrada): endereço, usuário e
+senha de um servidor Subsonic (Navidrome 0.64 ou o arkflix-server). A senha
 só confere o login: fica em `<pasta do perfil>/subsonic.json` (permissão 600)
 o par salgado do Subsonic (`t` = md5(senha + sal), `s`), e nenhuma chamada
 depois do login leva a senha. Áudio e capas passam pelo mesmo tipo de proxy
@@ -311,16 +306,19 @@ O perfil infantil ouve com a conta que o adulto vinculou, sem mexer em
 playlists, downloads nem no servidor. A administração (scan, usuários, envio)
 é feita no web, não no app.
 
-**Servidor arkflix.** Se a conta do Jellyfin do perfil (ou o RomM) for um
-`arkflix-server`, o app percebe sozinho (pelo `/api/v1/info`) e usa o
-mesmo token, sem guardar nada novo. A administração (estado, usuários,
-envio de arquivos) fica no web; o app só consome. As listas são do usuário do servidor:
-aba Listas em Filmes e séries, fileiras no Início dos jogos e "Adicionar à
-lista" nas páginas (o perfil infantil só vê).
+**arkflix-server (caminho principal).** Na tela de entrada ou em Contas
+vinculadas, informe só o endereço raiz do servidor, com o mesmo usuário e
+senha em cada seção: o app acrescenta `/games`, `/cinema` e `/music` e percebe
+sozinho que é um arkflix-server (pelo `/api/v1/info`), então usa o mesmo token,
+sem guardar nada novo. Jellyfin, Navidrome e RomM seguem valendo, cada um com o
+próprio endereço. A administração (estado, usuários, envio de arquivos) fica no
+web; o app só consome. As listas são do usuário do servidor: aba Listas em
+Cinema, fileiras no Início dos jogos e "Adicionar à lista" nas páginas (o
+perfil infantil só vê).
 
-**Primeira vez.** O app abre numa tela de entrada, em tela cheia: entrar com o
-servidor RomM (endereço, usuário e senha), no Jellyfin, no Navidrome ou
-jogar offline. Em seguida, monta o perfil.
+**Primeira vez.** O app abre em "Entre na sua conta", com Games, Cinema e
+Music: escolha a seção, informe servidor, usuário e senha (digite direto; não
+há teclado na tela) e entre. Em seguida, monta o perfil.
 
 **Perfis.** Na primeira vez, o app pede nome e avatar (34 personagens clássicos,
 de Pac-Man e Mario a Sonic e Mega Man, ou um desenho em pixel art). Com mais de
