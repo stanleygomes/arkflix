@@ -52,11 +52,13 @@ var raCoreDirs = map[string]string{
 	"melondsds": "melonDS DS",
 }
 
-func (r *remoteState) load() {
+func (r *remoteState) load() { r.loadFrom(r.file) }
+
+func (r *remoteState) loadFrom(file string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var c remoteConn
-	if raw, err := os.ReadFile(r.file); err == nil && json.Unmarshal(raw, &c) == nil && c.Token != "" {
+	if raw, err := os.ReadFile(file); err == nil && json.Unmarshal(raw, &c) == nil && c.Token != "" {
 		r.conn = &c
 	}
 	var cat remoteCatalog
@@ -79,8 +81,16 @@ func (r *remoteState) client() (*romm.Client, *remoteConn) {
 	return &romm.Client{Base: conn.Base, Token: conn.Token}, conn
 }
 
+// paths: arquivo da conta e pasta do cache (trocam com o perfil em uso).
+func (r *remoteState) paths() (file, dir string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.file, r.dir
+}
+
 func (r *remoteState) cover(id int) string {
-	return filepath.Join(r.dir, "covers", fmt.Sprintf("%d.png", id))
+	_, dir := r.paths()
+	return filepath.Join(dir, "covers", fmt.Sprintf("%d.png", id))
 }
 
 func writePrivate(path string, v any) error {
@@ -198,7 +208,12 @@ func (s *Service) ConnectRemote(host, user, pass string) (RemoteInfo, error) {
 		return RemoteInfo{}, err
 	}
 	conn := &remoteConn{Account: acc, Owner: s.cur().id, Connected: time.Now().Unix()}
-	if err := writePrivate(s.remote.file, conn); err != nil {
+	_, own := s.remotePaths(conn.Owner)
+	s.remote.mu.Lock()
+	s.remote.dir = own
+	s.remote.mu.Unlock()
+	file, _ := s.remote.paths()
+	if err := writePrivate(file, conn); err != nil {
 		return RemoteInfo{}, err
 	}
 	s.remote.mu.Lock()
@@ -215,11 +230,15 @@ func (s *Service) DisconnectRemote() error {
 	if err := s.adult(); err != nil {
 		return err
 	}
-	if err := os.Remove(s.remote.file); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if conn, _ := s.remote.snapshot(); conn != nil && conn.Owner != s.cur().id {
+		return errors.New("o servidor é do perfil " + s.ownerName(conn.Owner) + ": entre com ele pra desligar")
+	}
+	file, dir := s.remote.paths()
+	if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	s.dlClear()
-	os.RemoveAll(s.remote.dir)
+	os.RemoveAll(dir)
 	s.remote.mu.Lock()
 	s.remote.conn, s.remote.roms, s.remote.updated = nil, nil, 0
 	s.remote.mu.Unlock()
@@ -252,7 +271,8 @@ func (s *Service) startRemoteRefresh() bool {
 			return "", err
 		}
 		now := time.Now().Unix()
-		if err := writePrivate(filepath.Join(s.remote.dir, "catalog.json"), remoteCatalog{Updated: now, Roms: roms}); err != nil {
+		_, dir := s.remote.paths()
+		if err := writePrivate(filepath.Join(dir, "catalog.json"), remoteCatalog{Updated: now, Roms: roms}); err != nil {
 			return "", err
 		}
 		s.remote.mu.Lock()
@@ -406,4 +426,11 @@ func (s *Service) pushSaves(ctx context.Context, e entry, sys catalog.System, l 
 		n++
 	}
 	return n, nil
+}
+
+func (s *Service) ownerName(id string) string {
+	if p, err := s.profiles.Get(id); err == nil {
+		return p.Name
+	}
+	return id
 }

@@ -164,17 +164,26 @@ func (s *Service) SelectProfile(id, pin string) (Boot, error) {
 		}
 		return Boot{}, err
 	}
+	if err := s.activate(id); err != nil {
+		return Boot{}, err
+	}
+	s.scan() // "tem save" depende do perfil
+	return s.Bootstrap()
+}
+
+// activate põe o perfil em uso: dados dele e a ligação com o RomM dele.
+func (s *Service) activate(id string) error {
 	u, err := s.loadUser(id)
 	if err != nil {
-		return Boot{}, err
+		return err
 	}
 	s.mu.Lock()
 	s.umu.Lock()
 	s.u, s.chosen = u, true
 	s.umu.Unlock()
 	s.mu.Unlock()
-	s.scan() // "tem save" depende do perfil
-	return s.Bootstrap()
+	s.swapRemote(id)
+	return nil
 }
 
 // CreateProfile cria um perfil.
@@ -218,6 +227,7 @@ func (s *Service) DeleteProfile(id, pin string) error {
 	}
 	s.forgetWatch(id)
 	s.forgetMusic(id)
+	os.RemoveAll(filepath.Join(s.opt.Cache, "romm-"+id))
 	return nil
 }
 

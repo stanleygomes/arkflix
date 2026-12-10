@@ -61,6 +61,11 @@ type Profile struct {
 	// New: o principal criado sozinho na primeira vez, ainda sem nome e
 	// avatar escolhidos (a interface abre a configuração do perfil).
 	New bool `json:"new,omitempty"`
+	// Conta de onde o perfil nasceu (perfil = conta): tipo (arkflix, jellyfin,
+	// navidrome, romm), raiz do servidor e usuário. Vazio nos perfis locais.
+	Kind     string `json:"kind,omitempty"`
+	Server   string `json:"server,omitempty"`
+	Username string `json:"username,omitempty"`
 }
 
 // View é o perfil como a interface vê (sem o hash do PIN).
@@ -75,11 +80,91 @@ type View struct {
 
 	DailyMinutes int    `json:"dailyMinutes"`
 	Bedtime      string `json:"bedtime"`
+
+	Kind     string `json:"kind"`
+	Username string `json:"username"`
 }
 
 func (p Profile) View() View {
 	return View{ID: p.ID, Name: p.Name, Avatar: p.Avatar, Color: p.Color, Kids: p.Kids, HasPIN: p.PIN != "", Main: p.ID == Main,
-		DailyMinutes: p.DailyMinutes, Bedtime: p.Bedtime}
+		DailyMinutes: p.DailyMinutes, Bedtime: p.Bedtime, Kind: p.Kind, Username: p.Username}
+}
+
+// FirstName: "ana.silva@exemplo.com" vira "Ana" (nome inicial do perfil).
+func FirstName(username string) string {
+	first, _, _ := strings.Cut(username, "@")
+	for _, f := range strings.FieldsFunc(first, func(r rune) bool { return r == '.' || r == '_' || r == '-' || r == ' ' }) {
+		r := []rune(f)
+		return strings.ToUpper(string(r[:1])) + string(r[1:])
+	}
+	return "Perfil"
+}
+
+func sameAccount(p Profile, kind, server, username string) bool {
+	return p.Username != "" && p.Kind == kind && strings.EqualFold(strings.TrimRight(p.Server, "/"), strings.TrimRight(server, "/")) && strings.EqualFold(p.Username, username)
+}
+
+// SignIn devolve o perfil da conta (kind, raiz do servidor, usuário), criando
+// um se não houver. adopt: id de um perfil sem conta que passa a ser dela (o
+// principal virgem da primeira vez). created diz se o perfil é novo.
+func (s *Store) SignIn(kind, server, username, adopt string) (p Profile, created bool, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.load(); err != nil {
+		return Profile{}, false, err
+	}
+	for _, q := range s.data {
+		if sameAccount(q, kind, server, username) {
+			return q, false, nil
+		}
+	}
+	if i := s.find(adopt); adopt != "" && i >= 0 && s.data[i].Username == "" {
+		q := &s.data[i]
+		q.Kind, q.Server, q.Username = kind, server, username
+		if q.New {
+			q.Name, q.New = s.uniqueName(q.ID, FirstName(username)), false
+		}
+		return *q, false, s.save()
+	}
+	if len(s.data) >= Max {
+		return Profile{}, false, fmt.Errorf("no máximo %d perfis: apague um antes de entrar com outra conta", Max)
+	}
+	buf := make([]byte, 4)
+	rand.Read(buf)
+	n := len(s.data)
+	q := Profile{ID: hex.EncodeToString(buf), Name: s.uniqueName("", FirstName(username)), Avatar: Characters[(n*5)%len(Characters)], Color: Colors[n%len(Colors)],
+		Created: time.Now().Unix(), Kind: kind, Server: server, Username: username}
+	if err := os.MkdirAll(s.DataDir(q.ID), 0o700); err != nil {
+		return Profile{}, false, err
+	}
+	s.data = append(s.data, q)
+	return q, true, s.save()
+}
+
+// uniqueName: o nome, ou "Nome 2", "Nome 3"... se já existir (cabe em 20 letras).
+func (s *Store) uniqueName(id, name string) string {
+	r := []rune(name)
+	if len(r) > 16 {
+		name = string(r[:16])
+	}
+	try := name
+	for i := 2; ; i++ {
+		if !slices.ContainsFunc(s.data, func(p Profile) bool { return p.ID != id && strings.EqualFold(p.Name, try) }) {
+			return try
+		}
+		try = fmt.Sprintf("%s %d", name, i)
+	}
+}
+
+// SetAccount grava a conta de um perfil que ainda não tinha (migração).
+func (s *Store) SetAccount(id, kind, server, username string) error {
+	_, err := s.change(id, func(p *Profile) error {
+		if p.Username == "" {
+			p.Kind, p.Server, p.Username = kind, server, username
+		}
+		return nil
+	})
+	return err
 }
 
 // Store lê e grava profiles.json na pasta de dados.
@@ -364,4 +449,13 @@ func matches(stored, pin string) bool {
 		return false
 	}
 	return subtle.ConstantTimeCompare([]byte(digest(salt, pin)), []byte(want)) == 1
+}
+
+// ClearAccount tira a conta do perfil (ele volta a ser só local).
+func (s *Store) ClearAccount(id string) error {
+	_, err := s.change(id, func(p *Profile) error {
+		p.Kind, p.Server, p.Username = "", "", ""
+		return nil
+	})
+	return err
 }

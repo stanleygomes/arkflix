@@ -263,10 +263,12 @@ func New(opt Options) (*Service, error) {
 		return nil, err
 	}
 	s.u = u
-	s.remote = &remoteState{file: filepath.Join(store.Dir(), "romm.json"), dir: filepath.Join(opt.Cache, "romm")}
-	s.remote.load()
+	s.migrateRemote()
+	s.remote = &remoteState{}
+	s.swapRemote(profiles.Main)
 	conn, _ := s.remote.snapshot()
-	s.dl = newDLQueue(filepath.Join(s.remote.dir, "queue.json"), conn != nil)
+	_, qdir := s.remote.paths()
+	s.dl = newDLQueue(filepath.Join(qdir, "queue.json"), conn != nil)
 	go s.dlLoop()
 	s.cheevos = newCheevos(opt.Cache, opt.Version)
 	s.wiki = newWikiState(opt.Cache, opt.Version)
