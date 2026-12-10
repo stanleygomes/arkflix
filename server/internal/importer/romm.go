@@ -76,6 +76,8 @@ type RomMSource interface {
 type RomMOptions struct {
 	Assets  string // onde está /romm/assets (file_path dos saves é relativo a ela)
 	Library string // /romm/library como o RomM vê (passa por --map)
+	// Resources é a pasta /romm/resources: roms/<console>/<rom>/cover/{big,small}.*
+	Resources string
 }
 
 // RomM importa: usuários (bcrypt serve como está; a cópia cifrada pro
@@ -99,6 +101,11 @@ func (im *Importer) RomM(ctx context.Context, src RomMSource, opt RomMOptions) e
 	roms, err := im.rommRoms(ctx, src, opt)
 	if err != nil {
 		return err
+	}
+	if opt.Resources != "" {
+		if err := im.rommCovers(ctx, opt.Resources, roms); err != nil {
+			return err
+		}
 	}
 	for _, k := range []string{"saves", "states", "screenshots"} {
 		if err := im.rommAssets(ctx, src, opt, k, users, roms); err != nil {

@@ -71,7 +71,7 @@ outro dia. O painel de admin força um item (`Refresh`).
 | Provedor | Itens | O que preenche |
 | --- | --- | --- |
 | TMDB (precisa de `--tmdb-key`) | filmes, séries, temporadas, episódios | sinopse (cai pro inglês se vazia), gêneros no idioma, estreia/ano, pôster, fundo, logo, still e nome do episódio sem título |
-| libretro thumbnails | ROMs | capa (`Named_Boxarts`) e fundo (`Named_Snaps`/`Named_Titles`) pelo nome No-Intro/Redump |
+| libretro thumbnails | ROMs | capa (`Named_Boxarts`) e fundo (`Named_Snaps`/`Named_Titles`) pelo nome No-Intro/Redump; se o nome do arquivo não casa, o MD5 da ROM acha o nome oficial no Hasheous (sem chave) |
 | MusicBrainz + Cover Art Archive | álbuns sem capa | capa da frente |
 
 - `--metadata=false` (`ARKFLIX_SERVER_METADATA=0`) desliga toda busca na internet.
@@ -186,12 +186,15 @@ ark arkflix-server import navidrome --db /data/import/navidrome.db \
 # 3. Jellyfin: ele vê a mídia em /media, igual o contêiner do arkflix
 ark arkflix-server import jellyfin --db /data/import/jellyfin.db --dry-run
 ark arkflix-server import jellyfin --db /data/import/jellyfin.db
+# (opcional) traz também pôsteres, fundos e logos já baixados do Jellyfin: monte a
+# pasta config/metadata dele e passe `--metadata /jf-metadata` (só preenche o que falta)
 
 # 4. RomM: credenciais do seu .env do RomM, saves da pasta de assets dele
 ark -v /caminho/romm/assets:/romm-assets:ro arkflix-server import romm \
   --dsn "USUARIO:SENHA@tcp(romm-db:3306)/romm" \
   --assets /romm-assets --map /romm/library=/media/jogos --dry-run
 # (repete sem --dry-run)
+# (opcional) capas do RomM: monte a pasta resources e passe `--resources /romm-resources`
 
 # 5. limpeza
 rm -r ./dados/import

@@ -44,7 +44,7 @@ type Status struct {
 
 // endpoints são as bases dos provedores (os testes trocam por httptest).
 type endpoints struct {
-	tmdb, tmdbImg, libretro, musicbrainz, coverart string
+	tmdb, tmdbImg, libretro, musicbrainz, coverart, hasheous string
 }
 
 // Fetcher busca e grava os metadados.
@@ -57,7 +57,7 @@ type Fetcher struct {
 
 	urls endpoints
 	http *getter
-	lim  struct{ tmdb, libretro, mb, caa *limiter }
+	lim  struct{ tmdb, libretro, mb, caa, hasheous *limiter }
 	now  func() time.Time
 
 	mu     sync.Mutex
@@ -76,6 +76,7 @@ func New(cfg *config.Config, st *store.Store) *Fetcher {
 			libretro:    "https://thumbnails.libretro.com",
 			musicbrainz: "https://musicbrainz.org",
 			coverart:    "https://coverartarchive.org",
+			hasheous:    "https://hasheous.org",
 		},
 		http: &getter{client: &http.Client{Timeout: 60 * time.Second}, tries: 4,
 			backoff: time.Second, maxWait: time.Minute},
@@ -85,6 +86,7 @@ func New(cfg *config.Config, st *store.Store) *Fetcher {
 	f.lim.libretro = &limiter{every: 100 * time.Millisecond}
 	f.lim.mb = &limiter{every: time.Second} // regra do MusicBrainz: 1/s
 	f.lim.caa = &limiter{every: 100 * time.Millisecond}
+	f.lim.hasheous = &limiter{every: 1100 * time.Millisecond} // o Hasheous limita a ~1/s
 	return f
 }
 

@@ -40,6 +40,11 @@ func (im *Importer) Jellyfin(ctx context.Context, file string) error {
 	if err := im.jellyfinUserData(ctx, db, users); err != nil {
 		return err
 	}
+	if im.MetaDir != "" {
+		if err := im.jellyfinImages(ctx, db); err != nil {
+			return err
+		}
+	}
 	return im.finish(ctx)
 }
 

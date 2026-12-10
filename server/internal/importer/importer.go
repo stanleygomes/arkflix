@@ -38,6 +38,7 @@ type Importer struct {
 	Dry       bool      // só mostra o que mudaria
 	Overwrite bool      // senha da fonte troca a de quem já existe
 	Show      int       // quantos caminhos sem par mostrar
+	MetaDir   string    // jellyfin: pasta config/metadata (pôsteres e fundos)
 
 	idx *index
 	rep *Report
@@ -46,9 +47,9 @@ type Importer struct {
 
 const usage = `uso: arkflix-server import jellyfin|navidrome|romm [flags]
 
-  jellyfin  --db jellyfin.db
+  jellyfin  --db jellyfin.db [--metadata /var/lib/jellyfin/config/metadata]
   navidrome --db navidrome.db [--key PasswordEncryptionKey]
-  romm      --dsn 'usuario:senha@tcp(host:3306)/romm' --assets PASTA [--library /romm/library]
+  romm      --dsn 'usuario:senha@tcp(host:3306)/romm' --assets PASTA [--resources PASTA] [--library /romm/library]
 
 comuns: --map ANTIGO=NOVO (repete), --dry-run, --passwords keep|overwrite, --show N`
 
@@ -64,16 +65,18 @@ func Run(ctx context.Context, d *deps.Deps, args []string) error {
 	fs.BoolVar(&im.Dry, "dry-run", false, "só mostra o que mudaria")
 	pw := fs.String("passwords", "keep", "keep: não troca a senha de quem já existe; overwrite: troca")
 	fs.IntVar(&im.Show, "show", 10, "quantos caminhos sem par mostrar")
-	var db, key, dsn, assets, library string
+	var db, key, dsn, assets, library, resources string
 	switch src {
 	case "jellyfin":
 		fs.StringVar(&db, "db", "", "jellyfin.db (config/data/jellyfin.db)")
+		fs.StringVar(&im.MetaDir, "metadata", "", "pasta config/metadata do Jellyfin: copia os pôsteres, fundos e logos")
 	case "navidrome":
 		fs.StringVar(&db, "db", "", "navidrome.db")
 		fs.StringVar(&key, "key", "", "PasswordEncryptionKey do Navidrome (vazio = a padrão)")
 	case "romm":
 		fs.StringVar(&dsn, "dsn", "", "MariaDB do RomM: usuario:senha@tcp(host:3306)/romm")
 		fs.StringVar(&assets, "assets", "", "pasta de assets do RomM (/romm/assets): saves, states, screenshots")
+		fs.StringVar(&resources, "resources", "", "pasta resources do RomM (/romm/resources): copia as capas")
 		fs.StringVar(&library, "library", "/romm/library", "pasta da biblioteca como o RomM vê")
 	default:
 		return fmt.Errorf("fonte desconhecida: %s\n%s", src, usage)
@@ -108,7 +111,7 @@ func Run(ctx context.Context, d *deps.Deps, args []string) error {
 			return err
 		}
 		defer done()
-		return im.RomM(ctx, srcDB, RomMOptions{Assets: assets, Library: library})
+		return im.RomM(ctx, srcDB, RomMOptions{Assets: assets, Library: library, Resources: resources})
 	}
 }
 

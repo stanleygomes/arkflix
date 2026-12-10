@@ -3,6 +3,8 @@ package metadata
 import (
 	"bytes"
 	"context"
+	"crypto/md5"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"image"
@@ -27,11 +29,12 @@ import (
 // Archive num servidor só, com respostas no formato real.
 type fake struct {
 	*httptest.Server
-	mu     sync.Mutex
-	hits   []string // caminhos pedidos
-	enPlot string   // sinopse em inglês do filme 11 (Refresh troca)
-	apiKey string   // api_key recebida
-	bearer string   // Authorization recebido
+	mu      sync.Mutex
+	hits    []string // caminhos pedidos
+	enPlot  string   // sinopse em inglês do filme 11 (Refresh troca)
+	apiKey  string   // api_key recebida
+	bearer  string   // Authorization recebido
+	hashMD5 string   // md5 que o Hasheous de mentira conhece
 }
 
 func (fk *fake) count(prefix string) int {
@@ -143,10 +146,18 @@ func newFake(t *testing.T) *fake {
 		"/libretro/Nintendo - Super Nintendo Entertainment System/Named_Boxarts/Outro Jogo (Europe).png": true,
 		"/libretro/Nintendo - Super Nintendo Entertainment System/Named_Titles/Outro Jogo (Europe).png":  true,
 		"/libretro/Sony - PlayStation/Named_Boxarts/Jogo_ Disco (USA).png":                               true,
+		"/libretro/Nintendo - Super Nintendo Entertainment System/Named_Boxarts/Nome Oficial (USA).png":  true,
 	}
 	mux.HandleFunc("/libretro/", func(w http.ResponseWriter, r *http.Request) {
 		if retro[r.URL.Path] {
 			w.Write(pngBytes())
+			return
+		}
+		http.NotFound(w, r)
+	})
+	mux.HandleFunc("/hasheous/api/v1/Lookup/ByHash/md5/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/"+fk.hashMD5) {
+			js(w, `{"name":"Hash Teste","signature":{"game":{"name":"Nome Oficial (USA)"}}}`)
 			return
 		}
 		http.NotFound(w, r)
@@ -644,5 +655,28 @@ func TestRomNames(t *testing.T) {
 	}
 	if s := libretroSafe.Replace(`A&B: C/D?`); s != "A_B_ C_D_" {
 		t.Fatalf("%q", s)
+	}
+}
+
+// TestHasheousName: o nome do arquivo não bate com o do libretro, mas o MD5
+// acha o nome oficial no Hasheous e a capa vem.
+func TestHasheousName(t *testing.T) {
+	e := newEnv(t, "")
+	p := filepath.Join(e.root, "jogos/roms/snes/arquivo qualquer.sfc")
+	os.WriteFile(p, []byte("conteudo da rom do hash"), 0o644)
+	if err := e.lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	sum := md5.Sum([]byte("conteudo da rom do hash"))
+	e.fk.hashMD5 = hex.EncodeToString(sum[:])
+	e.f.urls.hasheous = e.fk.URL + "/hasheous"
+	e.f.lim.hasheous = &limiter{}
+	e.run()
+	rom := e.item(store.KindRom, "roms/snes/arquivo qualquer.sfc")
+	if rom.Image == "" || filepath.Base(rom.Image) != "poster.png" {
+		t.Fatalf("sem capa pelo hash: %q", rom.Image)
+	}
+	if e.fk.count("/hasheous/api/v1/Lookup/ByHash/md5/"+e.fk.hashMD5) != 1 {
+		t.Errorf("hits: %v", e.fk.hits)
 	}
 }

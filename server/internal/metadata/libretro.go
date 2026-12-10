@@ -60,7 +60,7 @@ func (f *Fetcher) libretroRom(ctx context.Context, it *store.Item) (*patch, erro
 	if sys == "" {
 		return nil, fmt.Errorf("%w: console %q sem nome no libretro", errNotFound, it.Platform)
 	}
-	names := romNames(it)
+	names := append(romNames(it), f.hasheousNames(ctx, it)...)
 	base := f.urls.libretro + "/" + url.PathEscape(sys) + "/"
 	at := func(dir string) []string {
 		var out []string
