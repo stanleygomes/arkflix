@@ -1,0 +1,25 @@
+# Exemplo genérico: API (Jellyfin + Subsonic + RomM) e web num contêiner só.
+#   ARKFLIX_SERVER_ADMIN_PASSWORD=troque make up   # http://localhost:8097/app/
+# Ajuste o lado esquerdo dos volumes: ./midia (só leitura) e ./dados (banco).
+# Pastas esperadas em ./midia: Movies, Shows, musicas, jogos (veja server/README.md).
+# Atrás de um proxy reverso com HTTPS, aponte o domínio pra porta 8097.
+services:
+  arkflix:
+    build: .
+    restart: unless-stopped
+    user: "${ARKFLIX_UID:-1000}:${ARKFLIX_GID:-1000}"
+    environment:
+      ARKFLIX_SERVER_MOVIES: /media/Movies
+      ARKFLIX_SERVER_SHOWS: /media/Shows
+      ARKFLIX_SERVER_MUSIC: /media/musicas
+      ARKFLIX_SERVER_GAMES: /media/jogos
+      # só na 1ª subida, pra criar o admin; depois pode tirar
+      ARKFLIX_SERVER_ADMIN_USER: ${ARKFLIX_SERVER_ADMIN_USER:-admin}
+      ARKFLIX_SERVER_ADMIN_PASSWORD: ${ARKFLIX_SERVER_ADMIN_PASSWORD:?defina ARKFLIX_SERVER_ADMIN_PASSWORD}
+      # web hospedado em outro endereço? Liste a origem dele (vírgula separa)
+      ARKFLIX_SERVER_CORS_ORIGINS: ${ARKFLIX_SERVER_CORS_ORIGINS:-}
+    volumes:
+      - ./dados:/data
+      - ./midia:/media:ro
+    ports:
+      - "127.0.0.1:8097:8097"

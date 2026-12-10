@@ -1,0 +1,9 @@
+.git
+build
+desktop
+docs
+packaging
+**/node_modules
+**/dist
+dados
+midia

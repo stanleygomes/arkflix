@@ -24,7 +24,7 @@ BUILDBOT  := https://buildbot.libretro.com/nightly/linux/x86_64/latest
 APT_DEPS := build-essential pkg-config curl unzip flatpak \
   libgtk-3-dev libwebkit2gtk-4.1-dev
 
-.PHONY: help check check-infra clean server check-server deps emulators desktop-deps \
+.PHONY: help up down dev check check-infra clean web-deps web-dev web-build web-check server check-server deps emulators desktop-deps \
         desktop-ui desktop desktop-entry run run-desktop-web check-desktop \
         check-desktop-window check-emulators release-notes release-binaries \
         release-install package
@@ -35,8 +35,28 @@ help: ## Lista os comandos
 	@awk 'BEGIN{FS=":.*##"} /^##@/{printf "\n\033[1m%s\033[0m\n",substr($$0,5)} \
 	  /^[a-zA-Z0-9_%-]+:.*##/{printf "  \033[36m%-22s\033[0m %s\n",$$1,$$2}' $(MAKEFILE_LIST)
 
-check: ## Valida tudo: servidor, desktop e emuladores
-	@$(MAKE) --no-print-directory -k check-server check-desktop check-emulators \
+up: ## Sobe API + web (Docker Compose de exemplo)
+	@mkdir -p dados midia
+	ARKFLIX_UID=$$(id -u) ARKFLIX_GID=$$(id -g) docker compose -f compose.example.yml up --build -d
+	@echo "✅ no ar: http://localhost:8097/app/"
+
+down: ## Derruba o que o `make up` subiu
+	ARKFLIX_SERVER_ADMIN_PASSWORD=- docker compose -f compose.example.yml down
+
+dev: server ## API local (build/dev) + web em modo dev: http://localhost:5173
+	@test -d web/node_modules || $(MAKE) --no-print-directory web-deps
+	@mkdir -p build/dev/midia/{Movies,Shows,musicas,jogos}
+	@trap 'kill 0' EXIT INT TERM; \
+	  ARKFLIX_SERVER_ADMIN_USER=admin ARKFLIX_SERVER_ADMIN_PASSWORD=admin1234 \
+	  $(BUILD)/arkflix-server --addr 127.0.0.1:8097 --data build/dev/dados \
+	    --movies build/dev/midia/Movies --shows build/dev/midia/Shows \
+	    --music build/dev/midia/musicas --games build/dev/midia/jogos \
+	    --metadata=false --cors-origin '*' & \
+	  echo "API em http://127.0.0.1:8097 (admin / admin1234)"; \
+	  cd web && npm run dev
+
+check: ## Valida tudo: servidor, web, desktop e emuladores
+	@$(MAKE) --no-print-directory -k check-server web-check check-desktop check-emulators \
 	  && echo "✅ check passou" || { echo "❌ check falhou (detalhe acima)"; exit 1; }
 
 check-infra: ## Falha se o repo público tiver pista de infra real
@@ -50,9 +70,27 @@ clean: ## Apaga o build
 server: ## Compila o arkflix-server em build/arkflix-server
 	cd server && CGO_ENABLED=0 go build -trimpath -o $(BUILD)/arkflix-server ./cmd/arkflix-server
 
-check-server: ## Servidor: gofmt, vet, testes com race e clientes do app
+check-server: ## Servidor: gofmt, vet, testes com race e clientes do desktop
 	cd server && test -z "$$(gofmt -l .)" && go vet ./... && go test -race ./...
 	cd desktop && go test -tags compat ./internal/compat/
+
+##@ Web (web/)
+
+web-deps: ## Instala as dependências do web (npm ci)
+	@command -v npm >/dev/null || { echo "❌ falta Node.js (npm)"; exit 1; }
+	cd web && npm ci --no-fund --no-audit
+
+web-dev: ## Web em modo dev (Vite): http://localhost:5173
+	@test -d web/node_modules || $(MAKE) --no-print-directory web-deps
+	cd web && npm run dev
+
+web-build: ## Compila o web em web/dist (ARKFLIX_WEB_BASE=/app/ pro servidor)
+	@test -d web/node_modules || $(MAKE) --no-print-directory web-deps
+	cd web && npm run build
+
+web-check: ## Web: tipos, testes (Vitest) e build
+	@test -d web/node_modules || $(MAKE) --no-print-directory web-deps
+	cd web && npm run check
 
 ##@ Desktop (desktop/)
 

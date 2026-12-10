@@ -2,8 +2,7 @@
    "Regras" de cada componente). Cara editorial: papel quente, terracota de destaque e musgo
    de apoio, Fraunces nos títulos e números grandes, Inter no texto, IBM Plex Mono no
    técnico; borda de 1px, sombra só no que flutua; grão de papel no fundo e traço de giz
-   (giz/*.svg) como tempero; ícones Lucide. Fontes: OFL-1.1 (fonts/LICENSE-*).
-   O visual dos sites do Solomon (o antigo estilo Cartoon) não mora aqui: blog/web/cartoon/. */
+   (giz/*.svg) como tempero; ícones Lucide. Fontes: OFL-1.1 (fonts/LICENSE-*). */
 
 @font-face {
   font-family: "Inter Variable";

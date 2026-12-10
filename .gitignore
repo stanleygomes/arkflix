@@ -5,3 +5,5 @@ server/arkflix-server
 go.work.sum
 web/node_modules/
 web/dist/
+dados/
+midia/

@@ -6,11 +6,10 @@ Leia o [README](README.md) antes (o detalhe mora em `desktop/README.md` e
 ## Rumo do produto
 
 Um servidor (`server/`) substitui Jellyfin, Navidrome e RomM: núcleo único +
-as três APIs compatíveis + a API própria. Os apps (desktop em `desktop/`, web
-em `web/`) hoje falam com
-os três serviços antigos; o alvo é falarem só com o arkflix-server, e o app
-web vir pra este repo. Projeto pessoal e de portfólio: README e código
-apresentáveis. Mudou o estado de uma peça? Atualize a tabela do README.
+as três APIs compatíveis + a API própria. Os apps (web em `web/`, desktop em
+`desktop/`) falam com os três serviços antigos ou com o arkflix-server; o alvo
+é falarem só com o arkflix-server. Projeto pessoal e de portfólio: README e
+código apresentáveis. Mudou o estado de uma peça? Atualize a tabela do README.
 
 ## Sem infra neste repo (público)
 
@@ -66,6 +65,19 @@ dono mora em outro repo.
   acessível contendo o texto visível, foco sempre visível, tudo navegável por
   controle e teclado (`data-nav`).
 - Dependência nova (Go ou npm): versão exata, publicada há pelo menos duas semanas.
+
+## Web (web/)
+
+- React 19 + Vite + Tailwind 4 + Vitest. Apps `music/`, `games/`, `cinema/` são
+  clientes diretos de Navidrome/Subsonic, RomM e Jellyfin (e do arkflix-server).
+- Entrada única na home (`pages/HomePage.tsx`, `lib/accounts.ts`): tipo Arkflix
+  (uma conta, três logins), Jellyfin, Navidrome ou RomM, cada um com o auth
+  nativo. A senha só vai no login; guardamos tokens (Subsonic: `md5(senha+sal)`
+  em `lib/md5.ts`). A home lê o último release (`lib/release.ts`) pro download.
+- Visual: tokens em `src/styles/theme.css`, noemi-ui copiado em
+  `src/styles/noemi-ui/` (camada `base`; o web não depende de outro repo).
+- `ARKFLIX_WEB_BASE` (`/` ou `/app/`) define o caminho base. Mudou o web?
+  `make web-check`. Dependência nova: versão exata, publicada há 2+ semanas.
 
 ## Servidor (server/)
 
