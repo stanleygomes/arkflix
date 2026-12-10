@@ -45,7 +45,9 @@ instaladores oficiais. Este repositório é só o app; os emuladores vêm pronto
 - Music (Navidrome/Subsonic ou arkflix-server): artistas, álbuns, playlists, favoritas,
   fila com aleatório e repetir, barrinha que segue em toda tela e cópia no PC
   pra ouvir sem internet.
-- Perfis estilo Netflix, com PIN opcional e modo infantil; cada perfil vincula
+- Transmitir pro Chromecast: botão "Transmitir" no player do Cinema, barra fixa com
+  controles e reconexão automática; sem a TV tocar, mostra o erro e tenta de novo.
+- Perfis estilo Netflix (cada conta é um perfil), com PIN opcional e modo infantil; cada perfil vincula
   a própria conta de Cinema e de Music e escolhe se sincroniza os saves
   do RomM.
 - Janela sem a moldura do sistema: barra de título própria no visual do app.
@@ -316,17 +318,31 @@ web; o app só consome. As listas são do usuário do servidor: aba Listas em
 Cinema, fileiras no Início dos jogos e "Adicionar à lista" nas páginas (o
 perfil infantil só vê).
 
-**Primeira vez.** O app abre em "Entre na sua conta", com Games, Cinema e
-Music: escolha a seção, informe servidor, usuário e senha (digite direto; não
-há teclado na tela) e entre. Em seguida, monta o perfil.
+**Chromecast.** Com o arkflix-server, o player do Cinema tem "Transmitir": o app procura os
+Chromecasts da rede (mDNS), manda um link de stream de token curto e só leitura
+e fica num mini player fixo em toda tela. Se o sinal cai, mostra "Reconectando…"
+e volta sozinho; se a TV não tocar o arquivo, avisa e oferece "Tentar de novo" no
+modo compatível. Filmes com áudio 5.1 passam por HLS. O servidor precisa ser
+https público ou da rede de casa.
+
+**Primeira vez.** O app abre em "Entre na sua conta" com quatro opções: Arkflix
+(a padrão: um login só abre Games, Cinema e Music do arkflix-server), Jellyfin
+(só Cinema), Navidrome (só Music) e RomM (só Games e saves). Informe servidor,
+usuário e senha (digite direto; não há teclado na tela). A conta vira o perfil,
+com nome e cor tirados do usuário, e o app abre no Início. Conta que já existe
+volta ao perfil dela, sem perder saves, configurações nem tokens.
+
+**Início.** Saudação e três cartões (Games, Cinema, Music; o que não tem conta
+pede entrada), com Trocar, Editar e Sair. Tudo navega por controle. Sair tira a
+conta do perfil neste computador.
 
 **Perfis.** Na primeira vez, o app pede nome e avatar (34 personagens clássicos,
 de Pac-Man e Mario a Sonic e Mega Man, ou um desenho em pixel art). Com mais de
-um perfil, abre em "Quem vai jogar?" (avatar, cor e PIN opcional de 4 números). Cada perfil tem os próprios
+um perfil, abre em "Quem está usando?" (avatar, cor e PIN opcional de 4 números). Cada perfil tem os próprios
 favoritos, listas, histórico, estatísticas, acessibilidade, mapeamento de
 controle e saves do RetroArch. Saves de PSP e PS2 são compartilhados: o PPSSPP e
 o PCSX2 não deixam trocar a pasta de saves por linha de comando. Troque de
-perfil pelo avatar no topo.
+perfil pelo avatar no topo; "Entrar com outra conta" adiciona outro perfil.
 
 **Modo infantil.** Um perfil pode ser marcado como infantil na edição do perfil.
 Nele só aparecem os jogos liberados ("Liberado no perfil infantil", no editor de
