@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Clapperboard, Disc3, Download, Gamepad2, LogOut } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import { useArk } from '../lib/useArk'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArkflixLogin } from '../components/ArkflixLogin'
 import { Shell } from '../components/Shell'
@@ -68,6 +69,7 @@ function useOpenApps(): AppId[] {
 
 export function HomePage() {
   const apps = useOpenApps()
+  const arkAdmin = useArk().isAdmin
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const initial = lastLogin()
@@ -137,6 +139,13 @@ export function HomePage() {
                 </li>
               ))}
             </ul>
+            {arkAdmin && (
+              <p className="mt-3 mb-0 text-center">
+                <Link to="/servidor" className="inline-flex min-h-[44px] items-center text-sm font-medium text-soft hover:text-text">
+                  Administrar o servidor
+                </Link>
+              </p>
+            )}
             <p className="mt-3 mb-0 text-center">
               <button
                 type="button"

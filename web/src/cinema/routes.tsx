@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom'
+import { ArkAdminRedirect } from '../components/ArkAdminRedirect'
 import { AdminPage } from './AdminPage'
 import { CinemaLayout } from './CinemaLayout'
 import { DetailPage } from './DetailPage'
@@ -17,7 +18,14 @@ export default function CinemaRoutes() {
       <Route path="favoritos" element={<FavoritesPage />} />
       <Route path="titulo/:id" element={<DetailPage />} />
       <Route path="assistir/:id" element={<PlayerPage />} />
-      <Route path="admin" element={<AdminPage />} />
+      <Route
+        path="admin"
+        element={
+          <ArkAdminRedirect>
+            <AdminPage />
+          </ArkAdminRedirect>
+        }
+      />
       <Route
         path="*"
         element={

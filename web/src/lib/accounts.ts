@@ -3,7 +3,8 @@
 // de uma vez com a mesma conta. A senha só vai no login; guardamos tokens.
 import { getSession as gamesSession, login as gamesLogin, logout as gamesLogout } from '../games/api'
 import { getSession as cinemaSession, login as cinemaLogin, logout as cinemaLogout } from '../cinema/api'
-import { getSession as musicSession, login as musicLogin, loginSubsonic, logout as musicLogout } from '../music/api'
+import { getSession as musicSession, login as musicLogin, logout as musicLogout } from '../music/api'
+import { forgetProbes, serviceUrl } from './ark'
 
 export type AppId = 'music' | 'games' | 'cinema'
 export type ServerKind = 'arkflix' | 'jellyfin' | 'navidrome' | 'romm'
@@ -65,7 +66,12 @@ export interface Logins {
 }
 
 const NATIVE: Logins = { music: musicLogin, games: gamesLogin, cinema: cinemaLogin }
-const ARKFLIX: Logins = { music: loginSubsonic, games: gamesLogin, cinema: cinemaLogin }
+// O arkflix-server atende cada API no seu prefixo: o usuário digita só o endereço.
+const ARKFLIX: Logins = {
+  music: (server, u, p) => musicLogin(serviceUrl(server, '/music'), u, p),
+  games: (server, u, p) => gamesLogin(serviceUrl(server, '/games'), u, p),
+  cinema: (server, u, p) => cinemaLogin(serviceUrl(server, '/cinema'), u, p),
+}
 
 const reason = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Falha ao entrar.')
 
@@ -78,6 +84,7 @@ export async function signIn(
   logins: Logins = kind === 'arkflix' ? ARKFLIX : NATIVE,
 ): Promise<SignInResult> {
   const apps = KINDS[kind].apps
+  forgetProbes()
   const results = await Promise.allSettled(apps.map((app) => logins[app](server, username, password)))
   const opened: AppId[] = []
   const failed: SignInResult['failed'] = []

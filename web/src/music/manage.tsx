@@ -4,7 +4,6 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
   Check,
-  Copy,
   Heart,
   ListEnd,
   ListPlus,
@@ -12,7 +11,6 @@ import {
   LoaderCircle,
   Play,
   Plus,
-  Share2,
   Star,
   Trash,
   X,
@@ -32,7 +30,6 @@ import {
 import {
   canEdit,
   createPlaylist,
-  createShare,
   getPlaylist,
   getPlaylists,
   MusicError,
@@ -112,7 +109,6 @@ type Dialog =
   | { kind: 'add'; songs: Song[] }
   | { kind: 'playlist'; playlist?: Playlist; songs?: Song[] }
   | { kind: 'confirm'; title: string; text: string; action: string; onConfirm: () => Promise<void> | void }
-  | { kind: 'share'; url: string; description: string }
 
 let dialog: Dialog | null = null
 const dialogListeners = new Set<() => void>()
@@ -126,21 +122,6 @@ export const openAddToPlaylist = (songs: Song[]) => songs.length && setDialog({ 
 export const openPlaylistForm = (playlist?: Playlist, songs?: Song[]) => setDialog({ kind: 'playlist', playlist, songs })
 export const confirmAction = (title: string, text: string, action: string, onConfirm: () => Promise<void> | void) =>
   setDialog({ kind: 'confirm', title, text, action, onConfirm })
-
-/** Cria o link no Navidrome e copia. Sem área de transferência, mostra o link. */
-export async function shareSongs(ids: string[], description: string) {
-  try {
-    const share = await createShare(ids, description)
-    try {
-      await navigator.clipboard.writeText(share.url)
-      toast('Link copiado. Quem abrir ouve sem login.')
-    } catch {
-      setDialog({ kind: 'share', url: share.url, description })
-    }
-  } catch (err) {
-    toast(errorText(err, 'Compartilhamento desligado no Navidrome (EnableSharing).'), 'error')
-  }
-}
 
 export function ManageHost() {
   const current = useSyncExternalStore(
@@ -159,7 +140,6 @@ export function ManageHost() {
       {current?.kind === 'add' && <AddToPlaylistDialog songs={current.songs} onClose={close} />}
       {current?.kind === 'playlist' && <PlaylistFormDialog playlist={current.playlist} songs={current.songs} onClose={close} />}
       {current?.kind === 'confirm' && <ConfirmDialog {...current} onClose={close} />}
-      {current?.kind === 'share' && <ShareLinkDialog url={current.url} description={current.description} onClose={close} />}
       <Toaster />
     </>
   )
@@ -216,15 +196,6 @@ function ConfirmDialog({
           {action}
         </button>
       </div>
-    </Modal>
-  )
-}
-
-function ShareLinkDialog({ url, description, onClose }: { url: string; description: string; onClose: () => void }) {
-  return (
-    <Modal title="Link criado" onClose={onClose}>
-      <p className="m-0 text-sm text-soft">{description}: quem abrir ouve sem precisar de conta.</p>
-      <input className="input w-full font-mono text-[13px]" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
     </Modal>
   )
 }
@@ -523,7 +494,6 @@ function ActionBar({
           label={allStarred ? 'Desfavoritar' : 'Favoritar'}
           onClick={done(() => void setStarred(ids, !allStarred))}
         />
-        <ActionButton icon={Share2} label="Link" onClick={done(() => void shareSongs(ids, plural(songs.length, 'música', 'músicas')))} />
         {editable && playlist && (
           <ActionButton
             icon={Trash}
@@ -565,49 +535,6 @@ function ActionButton({
     <button type="button" onClick={onClick} className={`am-action ${danger ? 'is-danger' : ''}`} title={label}>
       <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
       <span>{label}</span>
-    </button>
-  )
-}
-
-/** Botão de compartilhar pra álbum/playlist inteiros. */
-export function ShareButton({ ids, description }: { ids: string[]; description: string }) {
-  const [busy, setBusy] = useState(false)
-  return (
-    <button
-      type="button"
-      className="am-icon-btn !h-11 !w-11 border border-outline bg-card text-soft"
-      aria-label={`Criar link de ${description}`}
-      title="Criar link de compartilhamento"
-      disabled={busy || !ids.length}
-      onClick={async () => {
-        setBusy(true)
-        await shareSongs(ids, description)
-        setBusy(false)
-      }}
-    >
-      {busy ? <LoaderCircle className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : <Share2 className="h-[18px] w-[18px]" aria-hidden="true" />}
-    </button>
-  )
-}
-
-export function CopyButton({ text }: { text: string }) {
-  const [ok, setOk] = useState(false)
-  return (
-    <button
-      type="button"
-      className="am-icon-btn text-soft"
-      aria-label="Copiar link"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text)
-          setOk(true)
-          setTimeout(() => setOk(false), 1500)
-        } catch {
-          toast('O navegador não deixou copiar.', 'error')
-        }
-      }}
-    >
-      {ok ? <Check className="h-[18px] w-[18px] text-moss" aria-hidden="true" /> : <Copy className="h-[18px] w-[18px]" aria-hidden="true" />}
     </button>
   )
 }

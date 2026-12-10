@@ -3,6 +3,7 @@ import { Disc3, LogOut } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
+import { useArk } from '../lib/useArk'
 import { logout } from './api'
 import { useMusicSession } from './PlayerBar'
 import { onStarChange } from './store'
@@ -20,6 +21,7 @@ const NAV: Array<{ to: string; label: string; match: (p: string) => boolean }> =
 
 export function MusicLayout({ children, title }: { children: ReactNode; title: string }) {
   const session = useMusicSession()
+  const isArk = useArk().isArk
   const { pathname, search } = useLocation()
   const qc = useQueryClient()
   const top = useRef<HTMLDivElement>(null)
@@ -50,7 +52,8 @@ export function MusicLayout({ children, title }: { children: ReactNode; title: s
             <Disc3 className="h-4 w-4" />
           </span>
         ),
-        nav: NAV.map(({ to, label, match }) => ({
+        // o arkflix-server não tem rádios da internet
+        nav: NAV.filter(({ to }) => !(isArk && to === '/music/radios')).map(({ to, label, match }) => ({
           to,
           label,
           active: match(pathname),

@@ -488,32 +488,6 @@ export async function setRating(id: string, rating: number): Promise<void> {
   await rest('setRating', { id, rating })
 }
 
-export interface Share {
-  id: string
-  url: string
-  description?: string
-  created?: string
-  expires?: string
-  visitCount?: number
-  entry?: Song[]
-}
-
-export async function createShare(ids: string[], description?: string): Promise<Share> {
-  const r = await rest<{ shares?: { share?: Share[] } }>('createShare', { id: ids, description })
-  const share = r.shares?.share?.[0]
-  if (!share) throw new MusicError('O servidor não devolveu o link.', 0)
-  return share
-}
-
-export async function getShares(): Promise<Share[]> {
-  const r = await rest<{ shares?: { share?: Share[] } }>('getShares')
-  return r.shares?.share ?? []
-}
-
-export async function deleteShare(id: string): Promise<void> {
-  await rest('deleteShare', { id })
-}
-
 export interface RadioStation {
   id: string
   name: string

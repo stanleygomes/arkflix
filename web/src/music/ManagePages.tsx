@@ -4,22 +4,20 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   deleteBookmark,
   deleteRadio,
-  deleteShare,
   formatTime,
   getBookmarks,
   getRadios,
   getScanStatus,
-  getShares,
   isAdmin,
   MusicError,
-  plural,
   saveRadio,
   startScan,
   type RadioStation,
 } from './api'
 import { NeedsRelogin, PlayersSection, ServerPanel, UsersSection } from './AdminSections'
-import { confirmAction, CopyButton, Modal } from './manage'
-import { useSearchParams } from 'react-router-dom'
+import { confirmAction, Modal } from './manage'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useArk } from '../lib/useArk'
 import { MusicLayout, PageTitle } from './MusicLayout'
 import { currentSong, playAt, playList, toggle, usePlayer } from './store'
 import { toast } from './toast'
@@ -190,14 +188,15 @@ const TABS: Array<[string, string, boolean]> = [
   ['painel', 'Painel', false],
   ['usuarios', 'Usuários', true],
   ['dispositivos', 'Dispositivos', true],
-  ['links', 'Links', false],
   ['marcadores', 'Marcadores', false],
 ]
 
 export function ManagePage() {
   const admin = useAdmin()
+  const isArk = useArk().isArk
   const [params, setParams] = useSearchParams()
-  const tabs = TABS.filter(([, , onlyAdmin]) => admin || !onlyAdmin)
+  // no arkflix-server a administração fica em /servidor (API própria)
+  const tabs = TABS.filter(([, , onlyAdmin]) => (admin && !isArk) || !onlyAdmin)
   const tab = tabs.find(([k]) => k === params.get('aba'))?.[0] ?? 'painel'
   return (
     <MusicLayout title="Gerenciar">
@@ -221,13 +220,18 @@ export function ManagePage() {
       </div>
       {tab === 'painel' && (
         <>
-          {admin && (
+          {admin && isArk && (
+            <p className="m-0">
+              A administração deste servidor fica em <Link to="/servidor">Servidor</Link>.
+            </p>
+          )}
+          {admin && !isArk && (
             <NeedsRelogin>
               <ServerPanel />
             </NeedsRelogin>
           )}
-          {admin && <LibrarySection />}
-          {!admin && <p className="m-0 text-soft">Você não é admin deste Navidrome: aqui ficam seus links e marcadores.</p>}
+          {admin && !isArk && <LibrarySection />}
+          {!admin && <p className="m-0 text-soft">Você não é admin deste Navidrome: aqui ficam seus marcadores.</p>}
         </>
       )}
       {tab === 'usuarios' && (
@@ -240,7 +244,6 @@ export function ManagePage() {
           <PlayersSection />
         </NeedsRelogin>
       )}
-      {tab === 'links' && <SharesSection />}
       {tab === 'marcadores' && <BookmarksSection />}
     </MusicLayout>
   )
@@ -320,51 +323,6 @@ function LibrarySection() {
           <p className="m-0 text-[13px] text-soft">A completa relê tudo (tags e capas) e demora mais.</p>
         </div>
       </div>
-    </Section>
-  )
-}
-
-function SharesSection() {
-  const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['music', 'shares'], queryFn: getShares })
-  return (
-    <Section title="Links compartilhados" kicker="Quem tem o link ouve sem login">
-      {q.isError && <ErrorBox error={q.error} />}
-      {q.isLoading ? (
-        <RowSkeletons count={2} />
-      ) : !q.data?.length ? (
-        <Empty title="Nenhum link">Crie pelo botão de compartilhar de um álbum, playlist ou música.</Empty>
-      ) : (
-        <ul className="am-panel list-none !p-2">
-          {q.data.map((sh) => (
-            <li key={sh.id} className="am-row">
-              <Cover art={sh.entry?.[0]?.coverArt} size={96} className="h-11 w-11 shrink-0 rounded-[6px]" />
-              <div className="min-w-0 flex-1">
-                <p className="am-row__title m-0 truncate">{sh.description || sh.entry?.[0]?.title || 'Link'}</p>
-                <p className="m-0 truncate text-[13px] text-soft">
-                  {plural(sh.entry?.length ?? 0, 'música', 'músicas')} · {plural(sh.visitCount ?? 0, 'visita', 'visitas')}
-                  {sh.expires ? ` · expira ${when(sh.expires)}` : ''}
-                </p>
-              </div>
-              <CopyButton text={sh.url} />
-              <button
-                type="button"
-                className="am-icon-btn text-soft hover:!text-[var(--danger)]"
-                aria-label="Apagar link"
-                onClick={() =>
-                  confirmAction('Apagar link?', 'Quem tiver o link perde o acesso.', 'Apagar', async () => {
-                    await deleteShare(sh.id)
-                    void qc.invalidateQueries({ queryKey: ['music', 'shares'] })
-                    toast('Link apagado.')
-                  })
-                }
-              >
-                <Trash className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </Section>
   )
 }

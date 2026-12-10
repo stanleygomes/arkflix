@@ -21,7 +21,7 @@ import {
   type Song,
 } from './api'
 import { playAlbum } from './HomePage'
-import { confirmAction, invalidatePlaylists, openPlaylistForm, Rating, ShareButton } from './manage'
+import { confirmAction, invalidatePlaylists, openPlaylistForm, Rating } from './manage'
 import { toast } from './toast'
 import { MusicLayout } from './MusicLayout'
 import { playList } from './store'
@@ -132,7 +132,6 @@ export function AlbumPage() {
                 <Rating id={album.id} initial={album.userRating} label={title} />
               </div>
             }
-            extra={<ShareButton ids={[album.id]} description={title} />}
           />
           <section className="space-y-2">
             {[...discs].length > 1 ? (
@@ -196,7 +195,6 @@ export function PlaylistPage() {
             songs={songs}
             extra={
               <>
-                <ShareButton ids={[pl.id]} description={pl.name} />
                 {editable && (
                   <>
                     <button type="button" className={iconBtn} title="Editar nome e descrição" aria-label="Editar nome e descrição" onClick={() => openPlaylistForm(pl)}>

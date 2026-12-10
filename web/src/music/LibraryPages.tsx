@@ -3,6 +3,8 @@ import { useWindowVirtualizer } from '@tanstack/react-virtual'
 import { Plus, Search } from 'lucide-react'
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { hideArkItem } from '../lib/ark'
+import { useArk } from '../lib/useArk'
 import {
   albumTitle,
   deleteSongFile,
@@ -153,21 +155,24 @@ export function SongsPage() {
   const q = useQuery({ queryKey: ['music', 'songs'], queryFn: getAllSongs, staleTime: 5 * 60_000 })
   const admin = useQuery({ queryKey: ['music', 'admin'], queryFn: isAdmin, staleTime: 10 * 60_000 }).data ?? false
   const qc = useQueryClient()
+  const ark = useArk()
   const onDelete = useCallback(
     (song: Song) =>
       confirmAction(
-        'Apagar do disco?',
-        `“${song.title}”${song.artist ? ` de ${song.artist}` : ''} some do servidor de vez: o arquivo é apagado, sem lixeira.`,
-        'Apagar',
+        ark.isArk ? 'Esconder da biblioteca?' : 'Apagar do disco?',
+        ark.isArk
+          ? `“${song.title}” sai da biblioteca e vai pra pasta de escondidos. Dá pra restaurar em Servidor.`
+          : `“${song.title}”${song.artist ? ` de ${song.artist}` : ''} some do servidor de vez: o arquivo é apagado, sem lixeira.`,
+        ark.isArk ? 'Esconder' : 'Apagar',
         async () => {
-          await deleteSongFile(song.id)
+          await (ark.isArk ? hideArkItem(song.id) : deleteSongFile(song.id))
           // tira da lista já; o scan rápido tira do Navidrome (playlists, álbum)
           qc.setQueryData<Song[]>(['music', 'songs'], (old) => old?.filter((s) => s.id !== song.id))
           void startScan().catch(() => {})
-          toast(`“${song.title}” apagada.`)
+          toast(`“${song.title}” ${ark.isArk ? 'escondida' : 'apagada'}.`)
         },
       ),
-    [qc],
+    [qc, ark.isArk],
   )
   const [filter, setFilter] = useState('')
   const [sort, setSort] = useState<SongSort>('title')
@@ -218,7 +223,7 @@ export function SongsPage() {
         <RowSkeletons count={10} />
       ) : (
         <SongSelection songs={songs}>
-          <VirtualSongs songs={songs} onDelete={admin ? onDelete : undefined} />
+          <VirtualSongs songs={songs} onDelete={admin && (!ark.isArk || ark.info?.writable) ? onDelete : undefined} />
         </SongSelection>
       )}
       {q.isSuccess && (

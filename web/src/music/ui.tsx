@@ -1,10 +1,10 @@
-import { Ellipsis, Heart, ListEnd, ListPlus, ListStart, MusicIcon, Pause, Play, Share2, Shuffle, SquareCheck, Trash2 } from 'lucide-react'
+import { Ellipsis, Heart, ListEnd, ListPlus, ListStart, MusicIcon, Pause, Play, Shuffle, SquareCheck, Trash2 } from 'lucide-react'
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { SketchArrow } from '../components/Sketch'
 import { albumTitle, coverUrl, formatTime, type Album, type Artist, type Playlist, type Song } from './api'
-import { openAddToPlaylist, Rating, shareSongs, SongSelection, useSelection } from './manage'
+import { openAddToPlaylist, Rating, SongSelection, useSelection } from './manage'
 import { addToQueue, currentSong, isStarred, playList, playNext, toggle, toggleStar, usePlayer } from './store'
 
 // ---------- capa ----------
@@ -206,9 +206,6 @@ function SongMenu({ song, onSelect }: { song: Song; onSelect?: () => void }) {
               <SquareCheck className="h-4 w-4" aria-hidden="true" /> Marcar várias
             </button>
           )}
-          <button role="menuitem" type="button" onClick={() => { void shareSongs([song.id], song.title); setOpen(false) }}>
-            <Share2 className="h-4 w-4" aria-hidden="true" /> Criar link
-          </button>
           <div className="am-menu__rating">
             <span>Nota</span>
             <Rating id={song.id} initial={song.userRating} label={song.title} size="sm" />

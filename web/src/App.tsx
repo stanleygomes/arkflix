@@ -6,6 +6,8 @@ import { PlayerBar } from './music/PlayerBar'
 import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
+const ServerPage = lazy(() => import('./pages/ServerPage').then((m) => ({ default: m.ServerPage })))
+
 const MusicRoutes = lazy(() => import('./music/routes'))
 const GamesRoutes = lazy(() => import('./games/routes'))
 const CinemaRoutes = lazy(() => import('./cinema/routes'))
@@ -34,6 +36,7 @@ export function App() {
             <Route path="/music/*" element={<MusicRoutes />} />
             <Route path="/games/*" element={<GamesRoutes />} />
             <Route path="/cinema/*" element={<CinemaRoutes />} />
+            <Route path="/servidor" element={<ServerPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
