@@ -139,3 +139,13 @@ export function pickRandom(games: Game[], lastId = '', rnd: () => number = Math.
   if (!pool.length) return undefined
   return pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))]
 }
+
+/** Quantos jogos a pessoa pode jogar: os locais e os do servidor (baixados ou não), um número só.
+ * Ocultos ficam de fora e o mesmo jogo (local e no servidor) conta uma vez. */
+export function playableCount(games: Game[]): number {
+  return new Set(games.filter((g) => !g.hidden).map((g) => g.id)).size
+}
+
+export function playableLabel(n: number): string {
+  return n === 0 ? 'Nenhum jogo ainda' : n === 1 ? '1 jogo' : `${n} jogos`
+}

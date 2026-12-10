@@ -9,6 +9,7 @@
   import { api } from '../lib/api'
   import { pushHandler } from '../lib/input'
   import { focusDefault } from '../lib/nav'
+  import { playableCount, playableLabel } from '../lib/library'
   import { play } from '../lib/sound'
   import { app, applyBoot, confirm, currentProfile, go, isKids, resetTo, toast } from '../lib/state.svelte'
 
@@ -21,7 +22,7 @@
 
   type Card = { id: string; title: string; hint: string; icon: 'pad' | 'film' | 'music'; on: boolean; open: () => void }
   const cards = $derived<Card[]>([
-    { id: 'games', title: 'Games', hint: loadingGames ? 'Carregando…' : `${app.games.filter((g) => !g.remote).length} jogos na biblioteca`, icon: 'pad', on: true, open: () => resetTo({ name: 'home' }) },
+    { id: 'games', title: 'Games', hint: loadingGames ? 'Carregando…' : playableLabel(playableCount(app.games)), icon: 'pad', on: true, open: () => resetTo({ name: 'home' }) },
     {
       id: 'cinema',
       title: 'Cinema',
