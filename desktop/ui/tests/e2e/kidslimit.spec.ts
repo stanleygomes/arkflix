@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { axe, expect, test, type App, switchProfile } from './fixtures'
+import { axe, expect, test, type App, switchProfile, toGames } from './fixtures'
 
 const call = async (page: Page, app: App, m: string, args: unknown[] = []) => {
   const res = await page.request.post(`${app.url}/api/call/${m}`, { data: args, headers: { 'X-Arkflix': '1' } })
@@ -18,6 +18,7 @@ const played = (app: App, id: string, game: string, minutes: number) => {
 test('limite do perfil infantil: o adulto define, a criança vê o que resta e, zerado, não joga', async ({ page, app }) => {
   test.slow() // três varreduras de acessibilidade, uma na grade de avatares
   await page.goto(app.url)
+  await toGames(page)
   const games = (await call(page, app, 'Bootstrap')).body.result.games as { id: string; name: string }[]
   const smw = games.find((g) => g.name === 'Super Mario World')!
   await call(page, app, 'SaveMeta', [smw.id, { kidsOk: true, rating: 0, completed: false, broken: false }])
@@ -25,7 +26,9 @@ test('limite do perfil infantil: o adulto define, a criança vê o que resta e, 
 
   // o adulto liga o infantil e escolhe 1 h por dia (as opções só aparecem com o infantil ligado)
   await page.goto(app.url)
+  await toGames(page)
   await page.getByRole('button', { name: /^Jogador 1/ }).click()
+  await toGames(page)
   await switchProfile(page)
   await page.getByRole('button', { name: 'Gerenciar perfis' }).click()
   await page.getByRole('button', { name: 'Editar Nina' }).click()
@@ -45,6 +48,7 @@ test('limite do perfil infantil: o adulto define, a criança vê o que resta e, 
   played(app, nina.id, smw.id, 35)
   await call(page, app, 'SelectProfile', [nina.id, ''])
   await page.goto(app.url)
+  await toGames(page)
   await expect(page.getByRole('button', { name: /^Você: Nina/ })).toBeVisible()
   await page.keyboard.press('m')
   await expect(page.locator('main.you')).toContainText('Hoje: restam 25 min')
@@ -55,6 +59,7 @@ test('limite do perfil infantil: o adulto define, a criança vê o que resta e, 
   // acabou o tempo: Jogar desligado com o motivo, e a API recusa
   played(app, nina.id, smw.id, 61)
   await page.goto(app.url)
+  await toGames(page)
   await page.locator('.shelf [data-game]').first().click()
   await expect(page.getByRole('button', { name: 'Jogar do início' })).toBeDisabled()
   await expect(page.getByRole('status').filter({ hasText: 'Acabou o tempo de hoje. Volta amanhã!' })).toBeVisible()

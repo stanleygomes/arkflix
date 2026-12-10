@@ -445,6 +445,14 @@ export interface Profile {
   main: boolean
   dailyMinutes: number // perfil infantil: minutos por dia (0 = sem limite)
   bedtime: string // "HH:MM" ("" = sem hora de dormir)
+  kind?: string // arkflix, jellyfin, navidrome, romm ("" = perfil local)
+  username?: string
+}
+
+export interface SignInResult {
+  profile: Profile
+  apps: string[] // games, cinema, music
+  created: boolean
 }
 
 /** Tempo de jogo do perfil infantil hoje. */

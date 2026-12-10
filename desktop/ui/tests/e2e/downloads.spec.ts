@@ -1,4 +1,4 @@
-import { axe, expect, open, openItem, settings, test, type App, pickItem } from './fixtures'
+import { axe, expect, open, openItem, settings, test, type App, pickItem, toGames } from './fixtures'
 import type { Page } from '@playwright/test'
 
 // RomM falso lento: o DKC (~130 bytes) leva uns 13 s, dá pra pausar no meio
@@ -72,6 +72,8 @@ test('fila de downloads: um por vez, pausar, continuar e opções', async ({ pag
   expect(saved.downloads).toEqual({ limitKBps: 5120, nightOnly: true })
 
   await page.reload()
+
+  await toGames(page)
   await openItem(page, 'Central')
   await page.getByRole('button', { name: 'Opções de download' }).click()
   await expect(page.getByRole('dialog', { name: 'Opções de download' }).getByRole('radio', { name: '5 MB/s' })).toHaveAttribute('aria-checked', 'true')

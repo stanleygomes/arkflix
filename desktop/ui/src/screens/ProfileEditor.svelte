@@ -113,7 +113,7 @@
       play('accept')
       if (setup) {
         toast(`Olá, ${name}!`, 'ok', 2500)
-        resetTo({ name: 'home' })
+        resetTo({ name: 'hub' })
         return
       }
       toast(existing ? 'Perfil salvo' : `Perfil "${name}" criado`, 'ok', 2500)

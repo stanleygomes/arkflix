@@ -65,7 +65,7 @@
     try {
       const boot = await api.selectProfile(p.id, pin)
       applyBoot(boot)
-      resetTo({ name: 'home' })
+      resetTo({ name: 'hub' })
       play('start')
       toast(`Olá, ${p.name}!`, 'ok', 2500)
     } catch (err) {
@@ -77,7 +77,7 @@
 
 <div class="page">
   <main class="who" aria-labelledby="who-title">
-    <h1 id="who-title">{managing ? 'Gerenciar perfis' : 'Quem vai jogar?'}</h1>
+    <h1 id="who-title">{managing ? 'Gerenciar perfis' : 'Quem está usando?'}</h1>
     <ul class="cards">
       {#each list as p (p.id)}
         <li>
@@ -95,6 +95,7 @@
             <span class="name">
               {#if managing}<span class="sr-only">Editar </span>{/if}{p.name}
             </span>
+            {#if p.username}<span class="who-user">{p.username}</span>{/if}
             {#if p.hasPIN || p.kids}
               <span class="tags">
                 {#if p.hasPIN}<span class="chip"><Icon name="lock" size="0.9em" /> PIN</span>{/if}
@@ -104,6 +105,14 @@
           </button>
         </li>
       {/each}
+      {#if !isKids()}
+        <li>
+          <button class="card add" data-nav onclick={() => go({ name: 'welcome', again: true })}>
+            <span class="art plus" aria-hidden="true"><Icon name="plus" size="2.6rem" /></span>
+            <span class="name">Entrar com outra conta</span>
+          </button>
+        </li>
+      {/if}
       {#if list.length < MAX && !isKids()}
         <li>
           <button class="card add" data-nav onclick={() => go({ name: 'profile' })}>
@@ -230,6 +239,11 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 0.4rem;
+  }
+  .who-user {
+    font-size: 0.85rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
   }
   .actions {
     display: flex;

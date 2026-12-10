@@ -75,9 +75,18 @@ export const test = base.extend<Options & { app: App }>({
 
 export { expect }
 
-/** Abre o app e espera a primeira tela. */
+/** O app abre no Início (hub): quem testa os jogos entra pelo cartão Games. */
+export async function toGames(page: Page) {
+  const card = page.locator('[data-card="games"]')
+  // hub (clica) ou tela do jogo; telas de perfil/login/PIN não têm nenhum dos dois
+  await card.or(page.getByRole('button', { name: /^Você: / })).first().waitFor({ timeout: 2500 }).catch(() => {})
+  if (await card.count()) await card.click()
+}
+
+/** Abre o app (no hub, entra em Games) e espera a primeira tela. */
 export async function open(page: Page, app: App, path = '/') {
   await page.goto(app.url + path)
+  await toGames(page)
   await expect(page.locator('main')).toBeVisible()
   await expect(page.locator('[data-nav]:focus')).toHaveCount(1)
 }

@@ -114,7 +114,8 @@
   const tiles = $derived.by((): Tile[] => {
     if (playing) return []
     const out: Tile[] = [
-      { id: 'home', label: 'Início', icon: 'home', run: () => open(() => resetTo({ name: 'home' })) },
+      { id: 'hub', label: 'Início', icon: 'home', run: () => open(() => resetTo({ name: 'hub' })) },
+      { id: 'home', label: 'Games', icon: 'pad', run: () => open(() => resetTo({ name: 'home' })) },
       { id: 'activity', label: 'Central', icon: 'bell', badge: busy.length ? `${busy.length} baixando` : news ? `${news} novo${news === 1 ? '' : 's'}` : '', run: () => open(() => screen().name !== 'activity' && go({ name: 'activity' })) },
       { id: 'search', label: 'Buscar', icon: 'search', run: () => open(() => screen().name !== 'search' && go({ name: 'search' })) },
       { id: 'you', label: 'Você', icon: 'gear', run: () => open(() => screen().name !== 'you' && go({ name: 'you' })) },

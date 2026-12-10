@@ -1,4 +1,4 @@
-import { axe, expect, open, test, settings, pickItem } from './fixtures'
+import { axe, expect, open, test, settings, pickItem, toGames } from './fixtures'
 
 test('acessibilidade: fonte, alto contraste e animações aplicam na hora e persistem', async ({ page, app }) => {
   await open(page, app)
@@ -21,6 +21,7 @@ test('acessibilidade: fonte, alto contraste e animações aplicam na hora e pers
 
   await expect.poll(() => JSON.parse(app.read(`${app.data}/settings.json`)).a11y.highContrast).toBe(true)
   await page.reload()
+  await toGames(page)
   await expect(page.locator('body')).toHaveClass(/high-contrast/)
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('25.5px') // 17px × 1,5
 })

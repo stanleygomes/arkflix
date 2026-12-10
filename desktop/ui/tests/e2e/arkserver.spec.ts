@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { axe, expect, gameOption, open, test, type App } from './fixtures'
+import { axe, expect, gameOption, open, test, type App, toGames } from './fixtures'
 
 const call = async (page: Page, app: App, m: string, args: unknown[] = []) => {
   const res = await page.request.post(`${app.url}/api/call/${m}`, { data: args, headers: { 'X-Arkflix': '1' } })
@@ -19,6 +19,7 @@ async function link(page: Page, app: App, profile = 'main') {
 
 test('servidor arkflix: listas em filmes e jogos', async ({ page, app }) => {
   await page.goto(app.url)
+  await toGames(page)
   await link(page, app)
   await open(page, app)
 
@@ -85,12 +86,15 @@ test('servidor arkflix: listas em filmes e jogos', async ({ page, app }) => {
 
 test('servidor arkflix: perfil infantil só vê as listas', async ({ page, app }) => {
   await page.goto(app.url)
+  await toGames(page)
   const nina = await call(page, app, 'CreateProfile', ['Nina', 'mushroom', '#d8579a'])
   await call(page, app, 'SetProfileKids', [nina.id, true])
   await link(page, app)
   await link(page, app, nina.id)
   await page.goto(app.url)
+  await toGames(page)
   await page.getByRole('button', { name: /^Nina/ }).click()
+  await toGames(page)
   await expect(page.getByRole('button', { name: /^Você: Nina/ })).toBeVisible()
 
   await page.locator('[data-section="watch"]').click()

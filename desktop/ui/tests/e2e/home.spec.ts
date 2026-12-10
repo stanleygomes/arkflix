@@ -1,4 +1,4 @@
-import { axe, expect, focused, goTab, open, test } from './fixtures'
+import { axe, expect, focused, goTab, open, test, toGames } from './fixtures'
 
 test('tela inicial: consoles com jogos, destaque e acessibilidade', async ({ page, app }) => {
   await open(page, app)
@@ -55,6 +55,7 @@ test('favoritar com F aparece na fileira de favoritos do Início', async ({ page
   await expect(page.locator('.shelf h2', { hasText: 'Favoritos' })).toBeVisible()
   await expect(page.locator(`.shelf [data-game="${first.game}"] .badge`).first()).toBeVisible()
   await page.reload()
+  await toGames(page)
   await expect(page.locator('.shelf h2', { hasText: 'Favoritos' })).toBeVisible()
 })
 

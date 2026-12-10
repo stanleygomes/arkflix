@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { axe, expect, gameOption, test, type App, switchProfile } from './fixtures'
+import { axe, expect, gameOption, test, type App, switchProfile, toGames } from './fixtures'
 
 const call = async (page: Page, app: App, m: string, args: unknown[] = []) => {
   const res = await page.request.post(`${app.url}/api/call/${m}`, { data: args, headers: { 'X-Arkflix': '1' } })
@@ -9,6 +9,7 @@ const call = async (page: Page, app: App, m: string, args: unknown[] = []) => {
 test('modo infantil: só jogo liberado, nada de configurar (nem por atalho) e sair pede PIN', async ({ page, app }) => {
   // o adulto libera um jogo no menu Opções e cria o perfil infantil
   await page.goto(app.url)
+  await toGames(page)
   await page.locator('.shelf [data-game][aria-label^="Super Mario World"]').first().click()
   await gameOption(page, 'Liberar no perfil infantil')
   await expect(page.locator('.toasts')).toContainText('liberado no perfil infantil')
@@ -16,9 +17,11 @@ test('modo infantil: só jogo liberado, nada de configurar (nem por atalho) e sa
   const nina = (await call(page, app, 'CreateProfile', ['Nina', 'mushroom', '#d8579a'])).body.result
   await call(page, app, 'SetProfilePIN', ['main', '', '9090'])
   await page.goto(app.url)
+  await toGames(page)
   await page.getByRole('button', { name: /^Jogador 1/ }).click()
   await page.locator('.dots').waitFor()
   await page.keyboard.type('9090')
+  await toGames(page)
   await switchProfile(page)
   await page.getByRole('button', { name: 'Gerenciar perfis' }).click()
   await page.getByRole('button', { name: 'Editar Nina' }).click()
@@ -30,6 +33,7 @@ test('modo infantil: só jogo liberado, nada de configurar (nem por atalho) e sa
 
   // entra como Nina
   await page.getByRole('button', { name: /^Nina/ }).click()
+  await toGames(page)
   await expect(page.getByRole('button', { name: /^Você: Nina/ })).toBeVisible()
   await expect(page.locator('.shelf [data-game]')).toHaveCount(1)
   await axe(page, 'início infantil')
@@ -42,6 +46,7 @@ test('modo infantil: só jogo liberado, nada de configurar (nem por atalho) e sa
   await axe(page, 'você infantil')
   await page.keyboard.press('Escape')
   await page.goto(`${app.url}/`)
+  await toGames(page)
   await expect(page.locator('.shelf [data-game]')).toHaveCount(1)
 
   // na página do jogo: sem editar, e o botão de cima não apaga save
@@ -71,5 +76,6 @@ test('modo infantil: só jogo liberado, nada de configurar (nem por atalho) e sa
   await page.keyboard.type('1111')
   await expect(page.getByRole('alert')).toContainText('PIN errado')
   await page.keyboard.type('9090')
+  await toGames(page)
   await expect(page.getByRole('button', { name: 'Configurações' })).toBeVisible()
 })

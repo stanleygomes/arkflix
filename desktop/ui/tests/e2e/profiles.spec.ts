@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { axe, expect, open, test, type App, switchProfile } from './fixtures'
+import { axe, expect, open, test, type App, switchProfile, toGames } from './fixtures'
 
 const call = (page: Page, app: App, m: string, args: unknown[] = []) =>
   page.request.post(`${app.url}/api/call/${m}`, { data: args, headers: { 'X-Arkflix': '1' } })
@@ -18,7 +18,7 @@ test('perfis: cria com avatar e PIN, troca, e um não vê favoritos nem saves do
   await expect(smw).toHaveAttribute('aria-label', /favorito/)
 
   await switchProfile(page)
-  await expect(page.getByRole('heading', { name: 'Quem vai jogar?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Quem está usando?' })).toBeVisible()
   await axe(page, 'quem vai jogar')
   await page.getByRole('button', { name: 'Adicionar perfil' }).click()
   await expect(page.getByRole('heading', { name: 'Novo perfil' })).toBeVisible()
@@ -29,7 +29,7 @@ test('perfis: cria com avatar e PIN, troca, e um não vê favoritos nem saves do
   await page.getByRole('radio', { name: 'Rosa' }).click()
   await axe(page, 'editor de perfil')
   await page.getByRole('button', { name: 'Criar perfil' }).click()
-  await expect(page.getByRole('heading', { name: 'Quem vai jogar?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Quem está usando?' })).toBeVisible()
   await expect(page.locator('[data-profile]')).toHaveCount(2)
 
   // PIN pela edição
@@ -54,6 +54,7 @@ test('perfis: cria com avatar e PIN, troca, e um não vê favoritos nem saves do
   await typePIN(page, '0000')
   await expect(page.getByRole('alert')).toContainText('PIN errado')
   for (const d of '4321') await page.getByRole('dialog', { name: 'PIN de Bia' }).getByRole('button', { name: d, exact: true }).click()
+  await toGames(page)
   await expect(page.getByRole('button', { name: /^Você: Bia/ })).toBeVisible()
   await expect(page.locator('.shelf [data-game][aria-label*="favorito"]')).toHaveCount(0)
 
@@ -65,20 +66,23 @@ test('perfis: cria com avatar e PIN, troca, e um não vê favoritos nem saves do
   // volta pro principal: o favorito da Bia não aparece, o dele sim
   await switchProfile(page)
   await page.getByRole('button', { name: /^Jogador 1/ }).click()
+  await toGames(page)
   await expect(page.getByRole('button', { name: /^Você: Jogador\ 1/ })).toBeVisible()
   await page.locator('.shelf [data-game][aria-label^="Super Mario World"]').first().click()
   await expect(page.locator('.states [data-state]')).toHaveCount(2)
 })
 
-test('com mais de um perfil, o app abre em "Quem vai jogar?" e não deixa pular', async ({ page, app }) => {
+test('com mais de um perfil, o app abre em "Quem está usando?" e não deixa pular', async ({ page, app }) => {
   expect((await call(page, app, 'CreateProfile', ['Leo', 'robot', '#44a95a'])).ok()).toBeTruthy()
   await page.goto(app.url)
-  await expect(page.getByRole('heading', { name: 'Quem vai jogar?' })).toBeVisible()
+  await toGames(page)
+  await expect(page.getByRole('heading', { name: 'Quem está usando?' })).toBeVisible()
   await expect(page.locator('[data-profile]:focus')).toHaveCount(1)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('heading', { name: 'Quem vai jogar?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Quem está usando?' })).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
+  await toGames(page)
   await expect(page.getByRole('button', { name: /^Você: Leo/ })).toBeVisible()
 })
 
@@ -87,7 +91,9 @@ test('apagar perfil pede confirmação e o PIN', async ({ page, app }) => {
   const id = res.result.id
   await call(page, app, 'SetProfilePIN', [id, '', '2468'])
   await page.goto(app.url)
+  await toGames(page)
   await page.getByRole('button', { name: /^Jogador 1/ }).click()
+  await toGames(page)
   await switchProfile(page)
   await page.getByRole('button', { name: 'Gerenciar perfis' }).click()
   await page.getByRole('button', { name: 'Editar Tio' }).click()
@@ -97,6 +103,6 @@ test('apagar perfil pede confirmação e o PIN', async ({ page, app }) => {
   await expect(page.getByRole('heading', { name: 'Gerenciar perfis' })).toBeVisible()
   await expect(page.locator('[data-profile]')).toHaveCount(1)
   await page.getByRole('button', { name: 'Pronto' }).click()
-  await expect(page.getByRole('heading', { name: 'Quem vai jogar?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Quem está usando?' })).toBeVisible()
   expect(app.exists(`${app.data}/profiles/${id}`)).toBe(false)
 })

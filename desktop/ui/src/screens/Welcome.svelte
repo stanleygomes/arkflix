@@ -10,16 +10,18 @@
   import { pushHandler } from '../lib/input'
   import { focusDefault } from '../lib/nav'
   import { play } from '../lib/sound'
-  import { app, resetTo } from '../lib/state.svelte'
+  import { app, applyBoot, back, resetTo, toast } from '../lib/state.svelte'
 
-  type Kind = 'games' | 'cinema' | 'music'
-  const KINDS: Record<Kind, { label: string; server: string; hint: string; host: string; icon: 'pad' | 'film' | 'music' }> = {
-    games: { label: 'Games', server: 'RomM', hint: 'Games e saves na nuvem, com o login do seu servidor.', host: 'https://servidor.exemplo.com/games', icon: 'pad' },
-    cinema: { label: 'Cinema', server: 'Jellyfin', hint: 'Cinema, com o login do seu servidor.', host: 'https://servidor.exemplo.com/cinema', icon: 'film' },
-    music: { label: 'Music', server: 'Subsonic', hint: 'Music, com o login do seu servidor.', host: 'https://servidor.exemplo.com/music', icon: 'music' },
+  type Kind = 'arkflix' | 'jellyfin' | 'navidrome' | 'romm'
+  const KINDS: Record<Kind, { label: string; hint: string; host: string; icon: 'film' | 'pad' | 'music' | 'cloud' }> = {
+    arkflix: { label: 'Arkflix', hint: 'Um login só abre Games, Cinema e Music.', host: 'https://servidor.exemplo.com', icon: 'cloud' },
+    jellyfin: { label: 'Jellyfin', hint: 'Só o Cinema, com o login do seu Jellyfin.', host: 'https://servidor.exemplo.com', icon: 'film' },
+    navidrome: { label: 'Navidrome', hint: 'Só o Music, com o login do seu Navidrome.', host: 'https://servidor.exemplo.com', icon: 'music' },
+    romm: { label: 'RomM', hint: 'Só o Games e os saves, com o login do seu RomM.', host: 'https://servidor.exemplo.com', icon: 'pad' },
   }
-  let kind = $state<Kind>('games')
+  let kind = $state<Kind>('arkflix')
   const k = $derived(KINDS[kind])
+  const again = $derived(app.stack[app.stack.length - 1]?.name === 'welcome' && (app.stack[app.stack.length - 1] as { again?: boolean }).again === true)
 
   let host = $state('')
   let user = $state('')
@@ -31,17 +33,17 @@
     tick().then(focusDefault)
   })
 
-  // aqui não tem "voltar": só entrar
+  // na primeira vez não tem "voltar"; ao adicionar outra conta, B volta pro "Quem está usando?"
   $effect(() =>
     pushHandler((a) => {
       if (app.prompt) return false
+      if (a === 'back' && again) {
+        back()
+        return true
+      }
       return a === 'back' || a === 'menu' || a === 'search' || a === 'random' || a === 'fav' || a === 'details' || a === 'prevTab' || a === 'nextTab'
     }),
   )
-
-  function next(suggest = '') {
-    resetTo({ name: 'profile', id: 'main', setup: true, suggest })
-  }
 
   async function login() {
     if (!host || !user || !pass) {
@@ -52,20 +54,12 @@
     busy = true
     error = ''
     try {
-      let who: string
-      if (kind === 'games') {
-        who = (await api.connectRemote(host.trim(), user.trim(), pass)).user
-      } else if (kind === 'music') {
-        app.music = await api.connectMusic('main', host.trim(), user.trim(), pass)
-        who = app.music.user
-      } else {
-        app.watch = await api.connectWatch('main', host.trim(), user.trim(), pass)
-        who = app.watch.user
-      }
+      const r = await api.signIn(kind, host.trim(), user.trim(), pass)
       pass = ''
+      applyBoot(await api.bootstrap())
       play('accept')
-      const name = who.charAt(0).toUpperCase() + who.slice(1)
-      next(name)
+      resetTo({ name: 'hub' })
+      toast(`Olá, ${r.profile.name}!`, 'ok', 2500)
     } catch (err) {
       error = (err as Error).message
       play('error')
@@ -83,7 +77,7 @@
       <p class="logo">Arkflix</p>
       <p class="tagline">Sua mídia preservada. A bordo, a salvo.</p>
     </header>
-    <h1 id="welcome-title">Entre na sua conta</h1>
+    <h1 id="welcome-title">{again ? 'Entrar com outra conta' : 'Entre na sua conta'}</h1>
     <p class="lead">{k.hint}</p>
 
     <div class="kinds" role="radiogroup" aria-label="Entrar em">
@@ -189,7 +183,7 @@
   /* botões de tipo: os mesmos do web (separados, ativo em tinta) */
   .kinds {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 0.5rem;
   }
   .kind {

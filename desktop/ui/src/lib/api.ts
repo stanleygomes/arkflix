@@ -47,6 +47,7 @@ import type {
   ArkList,
   MusicInfo,
   CastDevice,
+  SignInResult,
   CastState,
   MusicServer,
   MusicHome,
@@ -135,6 +136,8 @@ export function on<T>(name: string, fn: (data: T) => void): () => void {
 export const api = {
   bootstrap: () => call<Boot>('Bootstrap'),
   profiles: () => call<ProfileState>('Profiles'),
+  signIn: (kind: string, host: string, user: string, pass: string) => call<SignInResult>('SignIn', kind, host, user, pass),
+  signOut: (pin = '') => call<void>('SignOut', pin),
   selectProfile: (id: string, pin: string) => call<Boot>('SelectProfile', id, pin),
   createProfile: (name: string, avatar: string, color: string) => call<Profile>('CreateProfile', name, avatar, color),
   updateProfile: (id: string, name: string, avatar: string, color: string) => call<Profile>('UpdateProfile', id, name, avatar, color),

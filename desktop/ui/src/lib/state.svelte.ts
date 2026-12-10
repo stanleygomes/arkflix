@@ -12,7 +12,8 @@ export type Screen =
   | { name: 'settings'; tab?: SettingsTab }
   | { name: 'profiles' }
   | { name: 'profile'; id?: string; setup?: boolean; suggest?: string }
-  | { name: 'welcome' }
+  | { name: 'welcome'; again?: boolean }
+  | { name: 'hub' }
   | { name: 'you'; item?: string }
   | { name: 'activity' }
   | { name: 'watch' }
@@ -81,7 +82,7 @@ export const app = $state({
   retroPad: [] as RetroPadButton[],
   pads: [] as Pad[],
   family: 'keyboard' as Family,
-  stack: [{ name: 'home' }] as Screen[],
+  stack: [{ name: 'hub' }] as Screen[],
   playing: null as GameEvent | null,
   toasts: [] as Toast[],
   notices: [] as Notice[],

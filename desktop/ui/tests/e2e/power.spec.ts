@@ -1,4 +1,4 @@
-import { axe, expect, test } from './fixtures'
+import { axe, expect, test, toGames } from './fixtures'
 
 // Simula o app desktop: um "Wails" falso que repassa cada método pro servidor
 // de teste e registra os de janela (que no navegador não existem).
@@ -48,6 +48,7 @@ const calls = (page: import('@playwright/test').Page) => page.evaluate(() => (wi
 test('menu de energia: minimizar, sair da tela cheia e fechar com confirmação', async ({ page, app }) => {
   await asDesktop(page)
   await page.goto(app.url)
+  await toGames(page)
   // energia fica fixa na barra do topo, sempre à mão
   const power = page.getByRole('button', { name: 'Energia', exact: true })
   await power.click()
@@ -72,6 +73,7 @@ test('menu de energia: minimizar, sair da tela cheia e fechar com confirmação'
 
 test('no navegador não há menu de energia', async ({ page, app }) => {
   await page.goto(app.url)
+  await toGames(page)
   await expect(page.locator('main')).toBeVisible()
   await expect(page.getByRole('button', { name: /^Energia/ })).toHaveCount(0)
 })

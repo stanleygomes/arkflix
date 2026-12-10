@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { axe, expect, open, test, type App } from './fixtures'
+import { axe, expect, open, test, type App, toGames } from './fixtures'
 
 const call = async (page: Page, app: App, m: string, args: unknown[] = []) => {
   const res = await page.request.post(`${app.url}/api/call/${m}`, { data: args, headers: { 'X-Arkflix': '1' } })
@@ -121,6 +121,7 @@ test('músicas: o jogo pausa a música e ela volta quando o jogo fecha', async (
   await open(page, app)
   await link(page, app)
   await page.reload()
+  await toGames(page)
   await page.locator('[data-section="music"]').click()
   await page.locator('[data-item="album:al3"]').first().click()
   await page.getByRole('button', { name: 'Tocar', exact: true }).click()
@@ -146,6 +147,7 @@ test('músicas: playlists (criar, pôr álbum, tirar faixa, renomear e apagar)',
   await open(page, app)
   await link(page, app)
   await page.reload()
+  await toGames(page)
   await page.locator('[data-section="music"]').click()
   await page.locator('[data-music-tab="playlists"]').click()
   await expect(page.locator('[data-item="playlist:pl1"]')).toHaveAttribute('aria-label', 'Pra Viagem, 2 faixas')
@@ -210,6 +212,7 @@ test('músicas: baixar pro PC, selo "No PC" e apagar a cópia', async ({ page, a
   await open(page, app)
   await link(page, app)
   await page.reload()
+  await toGames(page)
   await page.locator('[data-section="music"]').click()
   await page.locator('[data-music-tab="local"]').click()
   await expect(page.getByRole('heading', { name: 'Nada no PC' })).toBeVisible()
@@ -248,11 +251,14 @@ test('músicas: baixar pro PC, selo "No PC" e apagar a cópia', async ({ page, a
 
 test('músicas: perfil infantil ouve com a conta do adulto, mas não mexe', async ({ page, app }) => {
   await page.goto(app.url)
+  await toGames(page)
   const nina = (await call(page, app, 'CreateProfile', ['Nina', 'mushroom', '#d8579a'])).result
   await link(page, app, nina.id, 'ana')
   expect((await call(page, app, 'SetProfileKids', [nina.id, true])).ok).toBeTruthy()
   await page.goto(app.url)
+  await toGames(page)
   await page.getByRole('button', { name: /^Nina/ }).click()
+  await toGames(page)
   await expect(page.getByRole('button', { name: /^Você: Nina/ })).toBeVisible()
   await page.locator('[data-section="music"]').click()
   await expect(page.locator('section.shelf', { hasText: 'Adicionados' })).toBeVisible()

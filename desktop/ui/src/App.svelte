@@ -37,6 +37,7 @@
   import { refreshArk } from './lib/ark'
   import Title from './screens/Title.svelte'
   import Player from './screens/Player.svelte'
+  import Hub from './screens/Hub.svelte'
   import Music from './screens/Music.svelte'
   import MusicAlbum from './screens/MusicAlbum.svelte'
   import MusicArtist from './screens/MusicArtist.svelte'
@@ -188,6 +189,8 @@
       <Profiles />
     {:else if current.name === 'profile'}
       <ProfileEditor id={current.id} setup={current.setup} suggest={current.suggest} />
+    {:else if current.name === 'hub'}
+      <Hub />
     {:else if current.name === 'welcome'}
       <Welcome />
     {:else if current.name === 'you'}

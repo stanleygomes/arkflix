@@ -1,5 +1,5 @@
 // Recursos de console: emuladores pelo app, Bluetooth, conquistas e atualização.
-import { axe, expect, open, openItem, test } from './fixtures'
+import { axe, expect, open, openItem, test, toGames } from './fixtures'
 
 test('emuladores: mostra o que tem e instala/atualiza pelo app', async ({ page, app }) => {
   await open(page, app)
@@ -65,6 +65,7 @@ test.describe('com versão nova', () => {
     await expect(page.getByRole('alertdialog', { name: 'Atualizando pra v99.0.0' })).toBeVisible({ timeout: 15000 })
     // no navegador "reabrir" é recarregar: volta pra interface
     await expect(page.getByRole('alertdialog', { name: /Atualizando/ })).toHaveCount(0, { timeout: 10000 })
+    await toGames(page)
     await expect(page.locator('#hero-title')).toBeVisible()
   })
 })
