@@ -135,8 +135,8 @@ export function switchProfile() {
   restartAtHome()
 }
 
-export function addProfile(name: string): Profile {
-  const r = createProfile(state, name)
+export function addProfile(name: string, color?: string): Profile {
+  const r = createProfile(state, name, color)
   commit(r.state)
   return r.profile
 }

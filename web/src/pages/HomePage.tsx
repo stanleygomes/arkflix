@@ -3,10 +3,10 @@ import { Clapperboard, Disc3, Download, Gamepad2, Plus } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Brand, LoginScreen } from '../components/LoginScreen'
-import { Avatar } from '../components/Avatar'
+import { ProfileGrid } from '../components/ProfileGrid'
 import { Shell } from '../components/Shell'
 import { APP_LABEL, APP_PATH, landingPath, safeNext, type AppId, type SignInResult } from '../lib/accounts'
-import { chooseProfile, useProfiles, whoAnswered } from '../lib/profileStore'
+import { useProfiles, whoAnswered } from '../lib/profileStore'
 import { appsOf } from '../lib/profiles'
 import { useArk } from '../lib/useArk'
 import {
@@ -55,35 +55,10 @@ function LoginPage() {
   )
 }
 
-/** "Quem está usando?": grade de avatares, como a Netflix. */
 function WhoPage() {
-  const { state } = useProfiles()
   return (
     <Shell wide bare>
-      <div className="pt-14 sm:pt-20 text-center">
-        <h1 className="m-0 font-display text-[40px] sm:text-[52px] font-medium tracking-tight">Quem está usando?</h1>
-        <ul className="m-0 mt-10 flex list-none flex-wrap justify-center gap-6 p-0 sm:gap-8">
-          {state.profiles.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                onClick={() => chooseProfile(p.id)}
-                className="group flex w-[120px] flex-col items-center gap-3 rounded-[14px] border-0 bg-transparent p-2 text-text cursor-pointer"
-              >
-                <span className="rounded-full ring-2 ring-transparent transition group-hover:ring-ink group-focus-visible:ring-ink">
-                  <Avatar name={p.name} color={p.color} size={104} />
-                </span>
-                <span className="max-w-full truncate text-[16px] font-medium text-soft group-hover:text-text">{p.name}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-10 mb-0">
-          <Link to="/perfis" className="inline-flex min-h-[44px] items-center rounded-[10px] border border-outline px-5 text-[15px] font-medium text-text no-underline hover:border-control">
-            Gerenciar perfis
-          </Link>
-        </p>
-      </div>
+      <ProfileGrid />
     </Shell>
   )
 }

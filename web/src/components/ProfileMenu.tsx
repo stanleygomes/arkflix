@@ -72,7 +72,7 @@ export function ProfileMenu() {
           <Link to="/contas/nova" role="menuitem" className={ITEM} onClick={close}>
             Adicionar conta
           </Link>
-          <Link to="/perfis" role="menuitem" className={ITEM} onClick={close}>
+          <Link to="/perfis?gerenciar=1" role="menuitem" className={ITEM} onClick={close}>
             Gerenciar perfis
           </Link>
           <button

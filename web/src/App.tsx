@@ -11,6 +11,7 @@ const ServerPage = lazy(() => import('./pages/ServerPage').then((m) => ({ defaul
 const ContasPage = lazy(() => import('./pages/ContasPage').then((m) => ({ default: m.ContasPage })))
 const NovaContaPage = lazy(() => import('./pages/NovaContaPage').then((m) => ({ default: m.NovaContaPage })))
 const PerfisPage = lazy(() => import('./pages/PerfisPage').then((m) => ({ default: m.PerfisPage })))
+const EditarPerfilPage = lazy(() => import('./pages/EditarPerfilPage').then((m) => ({ default: m.EditarPerfilPage })))
 
 const MusicRoutes = lazy(() => import('./music/routes'))
 const GamesRoutes = lazy(() => import('./games/routes'))
@@ -43,6 +44,8 @@ export function App() {
             <Route path="/contas" element={<ContasPage />} />
             <Route path="/contas/nova" element={<NovaContaPage />} />
             <Route path="/perfis" element={<PerfisPage />} />
+            <Route path="/perfis/novo" element={<EditarPerfilPage />} />
+            <Route path="/perfis/:id" element={<EditarPerfilPage />} />
             <Route path="/servidor" element={<ServerPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
