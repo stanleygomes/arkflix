@@ -11,6 +11,7 @@ import {
   getNextUp,
   getResume,
   logoUrl,
+  posterUrl,
   progressOf,
   runtime,
   type Item,
@@ -37,7 +38,11 @@ function Hero({ items }: { items: Item[] }) {
   return (
     <section className="cx-hero" aria-roledescription="carrossel" aria-label="Em destaque" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       {items.map((it, k) => (
-        <img key={it.Id} src={backdropUrl(it, 1600) ?? ''} alt="" aria-hidden="true" className={`cx-hero__bg ${k === i ? 'is-on' : ''}`} loading={k === 0 ? 'eager' : 'lazy'} />
+        // celular: pôster em pé (o fundo largo cortado no vertical fica ruim)
+        <picture key={it.Id}>
+          {posterUrl(it, 720) && <source media="(max-width: 639px)" srcSet={posterUrl(it, 720) ?? ''} />}
+          <img src={backdropUrl(it, 1600) ?? ''} alt="" aria-hidden="true" className={`cx-hero__bg ${k === i ? 'is-on' : ''}`} loading={k === 0 ? 'eager' : 'lazy'} />
+        </picture>
       ))}
       <div className="cx-hero__shade" aria-hidden="true" />
       <div className="cx-hero__body" key={item.Id}>
@@ -45,7 +50,7 @@ function Hero({ items }: { items: Item[] }) {
           <span>{item.Type === 'Series' ? 'Série em cartaz' : 'Em cartaz'}</span>
         </p>
         {logo ? <img src={logo} alt={item.Name} className="cx-hero__logo" /> : <h2 className="cx-hero__title">{item.Name}</h2>}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-sm:hidden">
           {item.ProductionYear && <Ticket tone="dark">{item.ProductionYear}</Ticket>}
           {item.RunTimeTicks ? <Ticket tone="dark">{runtime(item.RunTimeTicks)}</Ticket> : null}
           {item.OfficialRating && <Ticket tone="dark">{item.OfficialRating}</Ticket>}
@@ -93,7 +98,8 @@ export function CinemaHomePage() {
 
   return (
     <CinemaLayout title="Início">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      {/* no celular vai direto pro conteúdo: sem saudação nem contagens */}
+      <header className="flex flex-wrap items-end justify-between gap-4 max-sm:hidden">
         <div className="space-y-2">
           <p className="cx-marquee m-0">
             <span>{hello}</span>

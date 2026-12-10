@@ -463,6 +463,56 @@
     width: 28px;
     background: #f3d28a;
   }
+  /* celular: destaque em pé, com o pôster, no jeito dos apps de streaming */
+  @media (max-width: 639px) {
+    /* pôster inteiro em cima; botões numa faixa escura embaixo dele */
+    .cx-hero {
+      min-height: 0;
+      aspect-ratio: 2 / 3.55;
+      border-radius: 16px;
+    }
+    .cx-hero::before,
+    .cx-hero::after {
+      display: none;
+    }
+    .cx-hero__bg {
+      height: calc(100% - 92px);
+      object-position: center top;
+    }
+    .cx-hero__shade {
+      background: linear-gradient(0deg, var(--cx-night) 0, var(--cx-night) 92px, transparent 140px);
+    }
+    .cx-hero__body {
+      width: 100%;
+      max-width: none;
+      gap: 10px;
+      padding: 0 18px 38px;
+      justify-items: center;
+      text-align: center;
+    }
+    .cx-hero__body > .cx-marquee,
+    .cx-hero__overview {
+      display: none;
+    }
+    /* o pôster já traz o nome: logo/título só pra leitor de tela */
+    .cx-hero__logo,
+    .cx-hero__title {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .cx-hero__body > .flex {
+      justify-content: center;
+    }
+    .cx-hero__dots {
+      right: 0;
+      left: 0;
+      bottom: 16px;
+      justify-content: center;
+    }
+  }
   .cx-btn-light {
     background: #fff4dc;
     border-color: #fff4dc;
