@@ -16,6 +16,7 @@ import {
   type Rom,
   type RomStatus,
 } from './api'
+import { firstName } from '../lib/profiles'
 import { GamesLayout, PageTitle, useGamesSession } from './GamesLayout'
 import { BatchBar, refreshGames } from './manage'
 import { BoxArt, ConsoleTag, consoleColor, Empty, ErrorBox, GameCard, GameGrid, GameSelection, GridSkeleton, Hearts, PlatformCard, Score, toast } from './ui'
@@ -82,7 +83,7 @@ export function GamesHomePage() {
         <div className="space-y-2">
           <p className="ag-pixel ag-kicker m-0">PLAYER 1 READY</p>
           <h1 className="font-display text-[40px] sm:text-[52px] font-medium leading-[1.02] tracking-tight m-0">
-            Bora jogar, <span className="giz giz--sublinhado">{session?.username}</span>
+            Bora jogar, <span className="giz giz--sublinhado">{firstName(session?.username)}</span>
           </h1>
         </div>
         <div className="ag-scoreboard" aria-label="Placar da biblioteca">

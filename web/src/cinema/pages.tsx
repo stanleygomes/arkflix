@@ -15,6 +15,7 @@ import {
   runtime,
   type Item,
 } from './api'
+import { firstName } from '../lib/profiles'
 import { CinemaLayout, PageTitle, useCinemaSession } from './CinemaLayout'
 import { BatchBar } from './manage'
 import { Empty, ErrorBox, Grid, GridSkeleton, ItemSelection, PosterCard, Row, Ticket, WideCard } from './ui'
@@ -98,7 +99,7 @@ export function CinemaHomePage() {
             <span>{hello}</span>
           </p>
           <h1 className="font-display text-[40px] sm:text-[52px] font-medium leading-[1.02] tracking-tight m-0">
-            Pipoca pronta, <span className="giz giz--sublinhado">{session?.username}</span>?
+            Pipoca pronta, <span className="giz giz--sublinhado">{firstName(session?.username)}</span>?
           </h1>
         </div>
         {counts.data && (
