@@ -61,7 +61,7 @@ windows)
   (cd "$work" && zip -q -9 "$dist/$name-windows-x86_64.zip" arkflix.exe)
   checksum "$name-windows-x86_64.zip"
   if command -v makensis >/dev/null; then
-    makensis -V2 -DVERSION="${version#v}" -DSRC="$work" -DOUT="$dist/$name-windows-x86_64-setup.exe" \
+    makensis -V2 -DVERSION="$(sed -E "s/^v//; s/-.*//" <<<"$version")" -DSRC="$work" -DOUT="$dist/$name-windows-x86_64-setup.exe" \
       "$root/packaging/windows/installer.nsi"
     checksum "$name-windows-x86_64-setup.exe"
     # o setup novo tira a instalação antiga (installer.nsi)
