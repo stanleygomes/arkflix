@@ -218,3 +218,13 @@ func TestProxy(t *testing.T) {
 	}
 	resp.Body.Close()
 }
+
+// Endereço sem o serviço (404 em tudo): erro honesto, não "senha errada".
+func TestLogin404NaoEhSenhaErrada(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	_, err := subsonic.Login(context.Background(), srv.URL, "u", "p", "")
+	if err == nil || !strings.Contains(err.Error(), "Não achei um servidor") || strings.Contains(err.Error(), "senha") {
+		t.Fatalf("erro: %v", err)
+	}
+}

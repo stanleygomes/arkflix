@@ -204,6 +204,7 @@ export async function loginSubsonic(serverInput: string, username: string, passw
   } catch {
     throw new MusicError('Não deu pra falar com esse servidor. Confira o endereço.', 0)
   }
+  if (res.status === 404) throw new MusicError('Não achei um servidor Navidrome nesse endereço.', 404)
   if (!res.ok) throw new MusicError(`Servidor de música indisponível (HTTP ${res.status}).`, res.status)
   const body = (await res.json().catch(() => null)) as { 'subsonic-response'?: { status?: string; error?: { code?: number } } } | null
   const payload = body?.['subsonic-response']

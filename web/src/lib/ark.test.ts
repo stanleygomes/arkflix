@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { arkRoot, forgetProbes, probeArk, serviceUrl } from './ark'
+import { arkRoot, forgetProbes, probeArk, resolveService, serviceUrl } from './ark'
 
 afterEach(() => {
   forgetProbes()
@@ -32,5 +32,26 @@ describe('ark', () => {
     expect(await probeArk('https://jellyfin.exemplo.com')).toBeNull()
     await probeArk('https://ark.exemplo.com')
     expect(f).toHaveBeenCalledTimes(2) // a segunda chamada da mesma raiz vem do cache
+  })
+})
+
+describe('resolveService', () => {
+  const info = { product: 'arkflix-server', name: 'a', version: '1', writable: false, features: [] }
+  const stub = () =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => (url === 'https://ark.exemplo.com/api/v1/info' ? new Response(JSON.stringify(info)) : new Response('', { status: 404 }))),
+    )
+
+  it('raiz de um arkflix-server ganha o prefixo', async () => {
+    stub()
+    expect(await resolveService('https://ark.exemplo.com', '/games')).toBe('https://ark.exemplo.com/games')
+    expect(await resolveService('ark.exemplo.com/', '/cinema')).toBe('https://ark.exemplo.com/cinema')
+  })
+
+  it('endereço com caminho e servidor de terceiros ficam como vieram', async () => {
+    stub()
+    expect(await resolveService('https://ark.exemplo.com/games', '/games')).toBe('https://ark.exemplo.com/games')
+    expect(await resolveService('https://romm.exemplo.com', '/games')).toBe('https://romm.exemplo.com')
   })
 })

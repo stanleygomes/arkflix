@@ -499,3 +499,23 @@ func TestArkServerClient(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A raiz do arkflix-server não serve as APIs de terceiros (404) mas anuncia o
+// /api/v1/info: é por ele que o app descobre o prefixo de cada serviço.
+func TestRaizSemPrefixo(t *testing.T) {
+	s := start(t)
+	ctx := context.Background()
+	info, err := arkserver.GetInfo(ctx, nil, s.base)
+	if err != nil || info.Product != arkserver.Product {
+		t.Fatalf("info na raiz: %+v %v", info, err)
+	}
+	if _, err := romm.Login(ctx, s.base, "stanley", "senha123", "pc"); err == nil || !strings.Contains(err.Error(), "Não achei um servidor RomM") {
+		t.Fatalf("romm na raiz: %v", err)
+	}
+	if _, err := jellyfin.Login(ctx, s.base, "stanley", "senha123", jellyfin.Account{DeviceID: "d"}); err == nil || !strings.Contains(err.Error(), "Não achei um servidor Jellyfin") {
+		t.Fatalf("jellyfin na raiz: %v", err)
+	}
+	if _, err := subsonic.Login(ctx, s.base, "stanley", "senha123", ""); err == nil || !strings.Contains(err.Error(), "Não achei um servidor Navidrome") {
+		t.Fatalf("subsonic na raiz: %v", err)
+	}
+}

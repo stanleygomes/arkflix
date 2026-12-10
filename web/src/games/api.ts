@@ -242,6 +242,7 @@ async function tokenRequest(server: string, body: Record<string, string>): Promi
     )
   }
   if (res.status === 401 || res.status === 403 || res.status === 400) throw new GamesError('Usuário ou senha incorretos.', res.status)
+  if (res.status === 404) throw new GamesError('Não achei um servidor RomM nesse endereço.', 404)
   if (!res.ok) throw new GamesError(`O RomM respondeu HTTP ${res.status}.`, res.status)
   return (await res.json()) as TokenResponse
 }

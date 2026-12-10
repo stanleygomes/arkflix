@@ -290,6 +290,7 @@ export async function login(serverInput: string, username: string, password: str
     throw new CinemaError('Não deu pra falar com esse servidor. Confira o endereço.', 0)
   }
   if (res.status === 401 || res.status === 403) throw new CinemaError('Usuário ou senha incorretos.', res.status)
+  if (res.status === 404) throw new CinemaError('Não achei um servidor Jellyfin nesse endereço.', 404)
   if (!res.ok) throw new CinemaError(`O Jellyfin respondeu HTTP ${res.status}.`, res.status)
   const data = (await res.json()) as { AccessToken: string; User: { Id: string; Name: string; Policy?: { IsAdministrator?: boolean } } }
   const session: CinemaSession = {

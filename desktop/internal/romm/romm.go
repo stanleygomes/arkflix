@@ -27,7 +27,9 @@ var Scopes = []string{"me.read", "roms.read", "platforms.read", "assets.read", "
 
 var (
 	ErrAuth = errors.New("o servidor recusou o acesso: conecte de novo nas configurações")
-	ErrHost = errors.New("endereço do servidor inválido")
+	// ErrNotFound: o endereço não tem um RomM (404).
+	ErrNotFound = errors.New("Não achei um servidor RomM nesse endereço")
+	ErrHost     = errors.New("endereço do servidor inválido")
 )
 
 // Account é o que fica guardado depois do login (nunca a senha).
@@ -150,6 +152,9 @@ func (c *Client) doHeader(ctx context.Context, method, p string, body io.Reader,
 	if resp.StatusCode >= 300 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
 		resp.Body.Close()
+		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed {
+			return nil, ErrNotFound
+		}
 		return nil, fmt.Errorf("servidor respondeu %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
 	}
 	return resp, nil
@@ -178,6 +183,9 @@ func Login(ctx context.Context, base, user, pass, device string) (Account, error
 	if err != nil {
 		if errors.Is(err, ErrAuth) {
 			return Account{}, errors.New("usuário ou senha errados")
+		}
+		if errors.Is(err, ErrNotFound) {
+			return Account{}, ErrNotFound
 		}
 		return Account{}, err
 	}

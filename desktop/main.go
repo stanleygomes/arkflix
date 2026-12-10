@@ -41,15 +41,15 @@ var dist embed.FS
 type flags struct {
 	windowed   bool // alias antigo: a janela já é o padrão, sem efeito
 	fullscreen bool
-	web      string
-	smoke    bool
-	data     string
-	bin      string
-	cores    string
-	fixture  string
-	test     bool
-	assets   string
-	input    string
+	web        string
+	smoke      bool
+	data       string
+	bin        string
+	cores      string
+	fixture    string
+	test       bool
+	assets     string
+	input      string
 }
 
 func parseFlags() flags {

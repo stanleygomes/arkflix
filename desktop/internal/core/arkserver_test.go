@@ -150,3 +150,39 @@ func TestArkLists(t *testing.T) {
 }
 
 func second[T any](_ T, err error) error { return err }
+
+// Raiz de um arkflix-server (sem /games, /cinema, /music): o app acha o
+// prefixo e guarda o endereço já com ele; sem servidor ali, erro honesto.
+func TestRaizDoArkServerGanhaOPrefixo(t *testing.T) {
+	h := setup(t)
+	srv := httptest.NewServer(fixture.NewFakeArkServer())
+	t.Cleanup(srv.Close)
+	w, err := h.svc.ConnectWatch(profiles.Main, srv.URL, "stanley", "senha123")
+	if err != nil || !strings.HasSuffix(w.Base, "/cinema") {
+		t.Fatalf("cinema: %+v %v", w, err)
+	}
+	r, err := h.svc.ConnectRemote(srv.URL, "stanley", "senha123")
+	if err != nil || !strings.HasSuffix(r.Base, "/games") {
+		t.Fatalf("games: %+v %v", r, err)
+	}
+	m, err := h.svc.ConnectMusic(profiles.Main, srv.URL, "stanley", "senha123", "")
+	if err != nil || !strings.HasSuffix(m.Base, "/music") {
+		t.Fatalf("music: %+v %v", m, err)
+	}
+	// endereço que já leva o serviço não duplica
+	if w, err = h.svc.ConnectWatch(profiles.Main, srv.URL+"/cinema", "stanley", "senha123"); err != nil || strings.HasSuffix(w.Base, "/cinema/cinema") {
+		t.Fatalf("duplicou: %+v %v", w, err)
+	}
+
+	empty := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(empty.Close)
+	for name, call := range map[string]func() error{
+		"games":  func() error { _, err := h.svc.ConnectRemote(empty.URL, "u", "p"); return err },
+		"cinema": func() error { _, err := h.svc.ConnectWatch(profiles.Main, empty.URL, "u", "p"); return err },
+		"music":  func() error { _, err := h.svc.ConnectMusic(profiles.Main, empty.URL, "u", "p", ""); return err },
+	} {
+		if err := call(); err == nil || !strings.Contains(err.Error(), "Não achei um servidor") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

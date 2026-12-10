@@ -4,7 +4,7 @@
 import { getSession as gamesSession, login as gamesLogin, logout as gamesLogout } from '../games/api'
 import { getSession as cinemaSession, login as cinemaLogin, logout as cinemaLogout } from '../cinema/api'
 import { getSession as musicSession, login as musicLogin, logout as musicLogout } from '../music/api'
-import { forgetProbes, serviceUrl } from './ark'
+import { forgetProbes, resolveService, serviceUrl } from './ark'
 
 export type AppId = 'music' | 'games' | 'cinema'
 export type ServerKind = 'arkflix' | 'jellyfin' | 'navidrome' | 'romm'
@@ -65,7 +65,12 @@ export interface Logins {
   cinema: LoginFn
 }
 
-const NATIVE: Logins = { music: musicLogin, games: gamesLogin, cinema: cinemaLogin }
+// Servidor de terceiros, ou um arkflix-server digitado só pela raiz (aí o prefixo entra sozinho).
+const NATIVE: Logins = {
+  music: async (s, u, p) => musicLogin(await resolveService(s, '/music'), u, p),
+  games: async (s, u, p) => gamesLogin(await resolveService(s, '/games'), u, p),
+  cinema: async (s, u, p) => cinemaLogin(await resolveService(s, '/cinema'), u, p),
+}
 // O arkflix-server atende cada API no seu prefixo: o usuário digita só o endereço.
 const ARKFLIX: Logins = {
   music: (server, u, p) => musicLogin(serviceUrl(server, '/music'), u, p),

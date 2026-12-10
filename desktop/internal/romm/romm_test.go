@@ -2,6 +2,7 @@ package romm_test
 
 import (
 	"context"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -175,5 +176,15 @@ func TestDownloadResumeMultiAndLimit(t *testing.T) {
 	start = time.Now()
 	if _, err := c.Download(ctx, dkc, filepath.Join(t.TempDir(), "snes"), nil); err != nil || time.Since(start) > time.Second {
 		t.Fatalf("sem limite: %v %v", time.Since(start), err)
+	}
+}
+
+// Endereço sem o serviço (404 em tudo): erro honesto, não "senha errada".
+func TestLogin404NaoEhSenhaErrada(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	_, err := romm.Login(context.Background(), srv.URL, "u", "p", "pc")
+	if err == nil || !strings.Contains(err.Error(), "Não achei um servidor") || strings.Contains(err.Error(), "senha") {
+		t.Fatalf("erro: %v", err)
 	}
 }

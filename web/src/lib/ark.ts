@@ -20,6 +20,24 @@ export function serviceUrl(server: string, prefix: (typeof SERVICE_PREFIXES)[num
   return arkRoot(server) + prefix
 }
 
+/**
+ * Endereço de um serviço de terceiros (RomM, Jellyfin, Navidrome): se o que o
+ * usuário digitou é a raiz de um arkflix-server, o serviço mora no prefixo.
+ * Endereço com caminho, ou servidor que não é arkflix, segue como veio.
+ */
+export async function resolveService(server: string, prefix: (typeof SERVICE_PREFIXES)[number]): Promise<string> {
+  const raw = server.trim()
+  if (!raw) return server
+  let url: URL
+  try {
+    url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`)
+  } catch {
+    return server
+  }
+  if (url.pathname.replace(/\/+$/, '') !== '') return server
+  return (await probeArk(url.origin)) ? url.origin + prefix : server
+}
+
 export interface ArkInfo {
   product: string
   name: string

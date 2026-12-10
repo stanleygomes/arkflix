@@ -24,7 +24,9 @@ const Client = "arkflix"
 
 var (
 	ErrAuth = errors.New("o Jellyfin recusou o acesso: vincule a conta de novo no perfil")
-	ErrHost = errors.New("endereço do servidor inválido")
+	// ErrNotFound: o endereço não tem um Jellyfin (404).
+	ErrNotFound = errors.New("Não achei um servidor Jellyfin nesse endereço")
+	ErrHost     = errors.New("endereço do servidor inválido")
 )
 
 // Ticks: o Jellyfin conta o tempo em unidades de 100 ns.
@@ -129,6 +131,9 @@ func (c *API) do(ctx context.Context, method, p string, body any) (*http.Respons
 	if resp.StatusCode >= 300 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
 		resp.Body.Close()
+		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed {
+			return nil, ErrNotFound
+		}
 		return nil, fmt.Errorf("servidor respondeu %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
 	}
 	return resp, nil

@@ -32,7 +32,9 @@ const Version = "1.16.1"
 
 var (
 	ErrAuth = errors.New("o servidor de músicas recusou o acesso: vincule a conta de novo no perfil")
-	ErrHost = jellyfin.ErrHost
+	// ErrNotFound: o endereço não tem um Navidrome/Subsonic (404).
+	ErrNotFound = errors.New("Não achei um servidor Navidrome nesse endereço")
+	ErrHost     = jellyfin.ErrHost
 )
 
 // Account é o que fica guardado depois do login (nunca a senha).
@@ -133,6 +135,9 @@ func (c *API) call(ctx context.Context, method string, q url.Values, out any) er
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		return ErrAuth
+	}
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed {
+		return ErrNotFound
 	}
 	if resp.StatusCode >= 300 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
