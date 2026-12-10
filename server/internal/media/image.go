@@ -101,8 +101,18 @@ func cacheKey(src string, mtime time.Time, o ImageOpts) string {
 	return hex.EncodeToString(h[:])
 }
 
+// renderSlots limita quantas imagens se decodificam ao mesmo tempo: uma grade
+// de 20 pôsteres grandes de uma vez estoura a memória do contêiner.
+var renderSlots = make(chan struct{}, 2)
+
 // render decodifica, redimensiona e grava no cache (troca atômica).
 func (m *Media) render(ctx context.Context, src, file string, o ImageOpts, dst string) error {
+	select {
+	case renderSlots <- struct{}{}:
+		defer func() { <-renderSlots }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 	img, err := m.decode(ctx, src, file)
 	if err != nil {
 		return err
