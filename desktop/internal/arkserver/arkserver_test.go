@@ -5,10 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/stanleygomes/arkflix/desktop/internal/arkserver"
@@ -60,83 +57,6 @@ func TestAuth(t *testing.T) {
 	if _, err := bad.Me(ctx); !errors.Is(err, arkserver.ErrAuth) {
 		t.Fatalf("token errado: %v", err)
 	}
-	f.SetAdmin(false)
-	_, err := c.Status(ctx)
-	var e *arkserver.Error
-	if !errors.As(err, &e) || e.Status != http.StatusForbidden || e.Message != "só administradores" {
-		t.Fatalf("usuário comum no admin: %v", err)
-	}
-}
-
-func TestAdmin(t *testing.T) {
-	_, c := fake(t)
-	ctx := context.Background()
-	st, err := c.Status(ctx)
-	if err != nil || len(st.Libraries) != 4 || st.Libraries[1].Episodes != 420 || st.Libraries[2].Online || st.Metadata.Pending != 12 || len(st.Sessions) != 1 {
-		t.Fatalf("status: %+v %v", st, err)
-	}
-	if err := c.Scan(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if st, _ := c.Status(ctx); !st.Scan.Running {
-		t.Fatal("scan devia estar rodando")
-	}
-	if p, err := c.Platforms(ctx); err != nil || len(p) != 3 || p[0].Slug != "snes" {
-		t.Fatalf("consoles: %+v %v", p, err)
-	}
-	u, err := c.CreateUser(ctx, "bia", "segredo1", true)
-	if err != nil || u.Name != "bia" || !u.Admin {
-		t.Fatalf("criar: %+v %v", u, err)
-	}
-	if _, err := c.CreateUser(ctx, "Bia", "segredo1", false); err == nil || !strings.Contains(err.Error(), "já existe") {
-		t.Fatalf("repetido: %v", err)
-	}
-	no := false
-	if u, err = c.UpdateUser(ctx, u.ID, arkserver.UserPatch{Admin: &no}); err != nil || u.Admin {
-		t.Fatalf("tirar admin: %+v %v", u, err)
-	}
-	if err := c.DeleteUser(ctx, u.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.DeleteUser(ctx, "u1"); err == nil || !strings.Contains(err.Error(), "si mesmo") {
-		t.Fatalf("apagar a si mesmo: %v", err)
-	}
-	if users, _ := c.Users(ctx); len(users) != 2 {
-		t.Fatalf("usuários: %+v", users)
-	}
-}
-
-func TestUpload(t *testing.T) {
-	f, c := fake(t)
-	dir := t.TempDir()
-	a, b := filepath.Join(dir, "Chrono Trigger.sfc"), filepath.Join(dir, "Earthbound.sfc")
-	os.WriteFile(a, []byte("0123456789"), 0o644)
-	os.WriteFile(b, []byte("abc"), 0o644)
-	var last, total int64
-	saved, err := c.Upload(context.Background(), map[string]string{"kind": "rom", "platform": "snes"}, []string{a, b}, func(d, t int64) { last, total = d, t })
-	if err != nil || len(saved) != 2 {
-		t.Fatalf("envio: %v %v", saved, err)
-	}
-	if last != 13 || total != 13 {
-		t.Fatalf("progresso: %d de %d", last, total)
-	}
-	want := []string{"rom:platform=snes:Chrono Trigger.sfc:10", "rom:platform=snes:Earthbound.sfc:3"}
-	if got := f.Uploads(); !slices.Equal(got, want) {
-		t.Fatalf("recebido: %v", got)
-	}
-	f.SetWritable(false)
-	if _, err := c.Upload(context.Background(), map[string]string{"kind": "rom", "platform": "snes"}, []string{a}, nil); err == nil || !strings.Contains(err.Error(), "só leitura") {
-		t.Fatalf("só leitura: %v", err)
-	}
-	if _, err := c.Upload(context.Background(), map[string]string{"kind": "rom"}, []string{dir}, nil); err == nil {
-		t.Fatal("pasta não é arquivo")
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	f.SetWritable(true)
-	if _, err := c.Upload(ctx, map[string]string{"kind": "rom", "platform": "snes"}, []string{a}, nil); !errors.Is(err, context.Canceled) {
-		t.Fatalf("cancelado: %v", err)
-	}
 }
 
 func TestLists(t *testing.T) {
@@ -171,8 +91,5 @@ func TestLists(t *testing.T) {
 	}
 	if _, err := c.List(ctx, n.ID); err == nil {
 		t.Fatal("lista apagada")
-	}
-	if err := c.Hide(ctx, "m3"); err != nil || !slices.Equal(f.Hidden(), []string{"m3"}) {
-		t.Fatalf("esconder: %v %v", err, f.Hidden())
 	}
 }

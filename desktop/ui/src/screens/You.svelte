@@ -18,10 +18,6 @@
   import ServerPanel from './settings/ServerPanel.svelte'
   import StoragePanel from './settings/StoragePanel.svelte'
   import UpdatesPanel from './settings/UpdatesPanel.svelte'
-  import ArkStatusPanel from './settings/ArkStatusPanel.svelte'
-  import ArkUsersPanel from './settings/ArkUsersPanel.svelte'
-  import ArkUploadPanel from './settings/ArkUploadPanel.svelte'
-  import MusicAdminPanel from './settings/MusicAdminPanel.svelte'
   import { refreshMusicServer } from '../lib/music.svelte'
   import { refreshArk } from '../lib/ark'
   import Activity from './Activity.svelte'
@@ -141,32 +137,6 @@
           { id: 'emulators', label: 'Emuladores e BIOS', panel: EmulatorsPanel },
         ],
       },
-      ...(app.ark?.admin
-        ? [
-            {
-              id: 'arkserver',
-              label: 'Servidor arkflix',
-              icon: 'cloud' as IconName,
-              value: `${app.ark.name} · ${app.ark.writable ? 'gravável' : 'só leitura'}`,
-              subs: [
-                { id: 'arkstatus', label: 'Estado', panel: ArkStatusPanel },
-                { id: 'arkusers', label: 'Usuários', panel: ArkUsersPanel },
-                ...(app.ark.writable ? [{ id: 'arkupload', label: 'Enviar arquivos', panel: ArkUploadPanel }] : []),
-              ],
-            },
-          ]
-        : []),
-      ...(app.musicServer?.admin
-        ? [
-            {
-              id: 'music',
-              label: 'Músicas',
-              icon: 'music' as IconName,
-              value: `${app.musicServer.server || 'Subsonic'} · admin`,
-              subs: [{ id: 'musicadmin', label: 'Servidor de músicas', panel: MusicAdminPanel }],
-            },
-          ]
-        : []),
       {
         id: 'system',
         label: 'Sistema',

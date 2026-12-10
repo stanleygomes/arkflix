@@ -432,16 +432,6 @@ func TestSubsonicClient(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// admin: scan e usuários
-	if _, err := c.StartScan(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if st, err := c.Scan(ctx); err != nil || st.LastScan == "" {
-		t.Fatalf("scan: %+v %v", st, err)
-	}
-	if users, err := c.Users(ctx); err != nil || len(users) != 1 {
-		t.Fatalf("usuários: %+v %v", users, err)
-	}
 	if strings.Contains(fmt.Sprintf("%+v", acc), "senha123") {
 		t.Fatal("a conta guardada tem a senha")
 	}
@@ -462,31 +452,6 @@ func TestArkServerClient(t *testing.T) {
 	me, err := c.Me(ctx)
 	if err != nil || !me.Admin || me.Name != "stanley" {
 		t.Fatalf("me: %+v %v", me, err)
-	}
-	st, err := c.Status(ctx)
-	if err != nil || len(st.Libraries) != 4 || !st.Writable {
-		t.Fatalf("status: %+v %v", st, err)
-	}
-	if err := c.Scan(ctx); err != nil {
-		t.Fatal(err)
-	}
-	plats, err := c.Platforms(ctx)
-	if err != nil || len(plats) != 2 {
-		t.Fatalf("consoles: %+v %v", plats, err)
-	}
-	users, err := c.Users(ctx)
-	if err != nil || len(users) != 1 {
-		t.Fatalf("usuários: %+v %v", users, err)
-	}
-	bia, err := c.CreateUser(ctx, "bia", "senha-bia", false)
-	if err != nil || bia.Admin {
-		t.Fatalf("criar: %+v %v", bia, err)
-	}
-	if _, err := c.UpdateUser(ctx, bia.ID, arkserver.UserPatch{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.DeleteUser(ctx, bia.ID); err != nil {
-		t.Fatal(err)
 	}
 
 	// listas: filme pelo id do Jellyfin e jogo pelo id do RomM
@@ -525,17 +490,6 @@ func TestArkServerClient(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// envio e esconder: o arquivo vai pra pasta certa e some do acervo
-	dir := t.TempDir()
-	rom := filepath.Join(dir, "Novo Jogo (USA).sfc")
-	os.WriteFile(rom, []byte("rom nova"), 0o644)
-	saved, err := c.Upload(ctx, map[string]string{"kind": "rom", "platform": "snes"}, []string{rom}, func(int64, int64) {})
-	if err != nil || len(saved) != 1 || !strings.Contains(saved[0], "roms/snes/Novo Jogo (USA).sfc") {
-		t.Fatalf("envio: %v %v", saved, err)
-	}
-	if err := c.Hide(ctx, fmt.Sprintf("rom:%d", roms[0].ID)); err != nil {
-		t.Fatal(err)
-	}
 	if err := c.DeleteList(ctx, l.ID); err != nil {
 		t.Fatal(err)
 	}

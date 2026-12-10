@@ -33,11 +33,6 @@ export function arkEditable(): boolean {
   return !!app.ark?.lists && !app.profile?.profiles.find((p) => p.id === app.profile?.current)?.kids
 }
 
-/** Admin com o servidor gravável: esconder e enviar arquivos. */
-export function arkWritable(): boolean {
-  return !!app.ark?.admin && app.ark.writable
-}
-
 /** Data do servidor (RFC 3339) em "há 5 min"; data zero do Go = "nunca". */
 export function since(iso: string): string {
   const ms = Date.parse(iso)

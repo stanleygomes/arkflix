@@ -9,7 +9,6 @@ export type Screen =
   | { name: 'import' }
   | { name: 'search' }
   | { name: 'library'; source: string }
-  | { name: 'edit'; id: string }
   | { name: 'stats' }
   | { name: 'settings'; tab?: SettingsTab }
   | { name: 'profiles' }
@@ -123,7 +122,7 @@ export function screen(): Screen {
 }
 
 // telas que o perfil infantil não abre (a trava de verdade fica no Go)
-const ADULT_ONLY = new Set<Screen['name']>(['settings', 'import', 'edit', 'profile'])
+const ADULT_ONLY = new Set<Screen['name']>(['settings', 'import', 'profile'])
 
 export function go(s: Screen) {
   if (isKids() && ADULT_ONLY.has(s.name)) {

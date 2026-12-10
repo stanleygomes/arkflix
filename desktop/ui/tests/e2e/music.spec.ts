@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { axe, expect, open, test, you, type App } from './fixtures'
+import { axe, expect, open, test, type App } from './fixtures'
 
 const call = async (page: Page, app: App, m: string, args: unknown[] = []) => {
   const res = await page.request.post(`${app.url}/api/call/${m}`, { data: args, headers: { 'X-Arkflix': '1' } })
@@ -273,39 +273,4 @@ test('músicas: perfil infantil ouve com a conta do adulto, mas não mexe', asyn
   // a API também trava
   expect((await call(page, app, 'MusicCreatePlaylist', ['x', []])).ok).toBe(false)
   expect((await call(page, app, 'MusicDownload', ['album', 'al1'])).ok).toBe(false)
-  expect((await call(page, app, 'MusicScan')).ok).toBe(false)
-})
-
-test('músicas: admin escaneia e vê os usuários (só leitura no Navidrome)', async ({ page, app }) => {
-  await open(page, app)
-  await link(page, app)
-  await page.reload()
-  await you(page)
-  await page.locator('main.you [data-item]').filter({ has: page.getByText('Músicas', { exact: true }) }).focus()
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Músicas', level: 1 })).toBeVisible()
-  await expect(page.locator('main.you table tbody tr')).toHaveCount(2)
-  await expect(page.getByText('Só leitura: o Navidrome')).toBeVisible()
-  await expect(page.getByText(/Último scan .*: 5 faixas/)).toBeVisible()
-  await axe(page, 'admin de músicas')
-  await page.getByRole('button', { name: 'Escanear músicas' }).click()
-  await expect(page.locator('main.you').getByText('Escaneando as músicas')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Escanear músicas' })).toBeEnabled({ timeout: 15_000 })
-})
-
-test('músicas: no arkflix-server, o admin usa o painel do servidor', async ({ page, app }) => {
-  await open(page, app)
-  const base = `${app.url}/fake-arkflix`
-  expect((await call(page, app, 'ConnectWatch', ['main', base, 'stanley', 'senha123'])).ok).toBeTruthy()
-  await link(page, app, 'main', 'stanley', base)
-  await page.reload()
-  await you(page)
-  await page.locator('main.you [data-item]').filter({ has: page.getByText('Músicas', { exact: true }) }).focus()
-  await page.keyboard.press('Enter')
-  await expect(page.getByText('Este servidor é um arkflix-server')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Abrir os usuários do servidor' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Enviar arquivos' })).toBeVisible()
-  await axe(page, 'admin de músicas no arkflix-server')
-  await page.getByRole('button', { name: 'Abrir os usuários do servidor' }).click()
-  await expect(page.getByRole('heading', { name: 'Usuários', level: 1 })).toBeVisible()
 })

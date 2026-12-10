@@ -12,11 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -66,63 +63,6 @@ type User struct {
 	Admin     bool      `json:"admin"`
 	CreatedAt time.Time `json:"createdAt"`
 	LastLogin time.Time `json:"lastLogin"`
-}
-
-// Library é uma biblioteca no /status.
-type Library struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Path      string `json:"path"`
-	Count     int    `json:"count"`
-	Episodes  int    `json:"episodes,omitempty"`
-	Albums    int    `json:"albums,omitempty"`
-	Artists   int    `json:"artists,omitempty"`
-	Platforms int    `json:"platforms,omitempty"`
-	Online    bool   `json:"online"`
-}
-
-// Scan é o estado da varredura.
-type Scan struct {
-	Running    bool      `json:"running"`
-	StartedAt  time.Time `json:"startedAt"`
-	FinishedAt time.Time `json:"finishedAt"`
-	Count      int       `json:"count"`
-	Error      string    `json:"error"`
-}
-
-// Metadata é o estado da busca de metadados.
-type Metadata struct {
-	Enabled bool   `json:"enabled"`
-	TMDB    bool   `json:"tmdb"`
-	Running bool   `json:"running"`
-	Pending int    `json:"pending"`
-	Error   string `json:"error"`
-}
-
-// Session é um aparelho usando o servidor.
-type Session struct {
-	User     string    `json:"user"`
-	Client   string    `json:"client"`
-	Device   string    `json:"device"`
-	LastSeen time.Time `json:"lastSeen"`
-}
-
-// Status é o /status (admin).
-type Status struct {
-	Version   string    `json:"version"`
-	Writable  bool      `json:"writable"`
-	StartedAt time.Time `json:"startedAt"`
-	Libraries []Library `json:"libraries"`
-	Scan      Scan      `json:"scan"`
-	Metadata  Metadata  `json:"metadata"`
-	Sessions  []Session `json:"sessions"`
-}
-
-// Platform é um console da biblioteca de jogos do servidor.
-type Platform struct {
-	Slug  string `json:"slug"`
-	Name  string `json:"name"`
-	Count int    `json:"count"`
 }
 
 // Item é um item de lista.
@@ -260,122 +200,6 @@ func esc(id string) string { return url.PathEscape(id) }
 func (c *Client) Me(ctx context.Context) (User, error) {
 	var u User
 	return u, c.call(ctx, http.MethodGet, "/me", nil, &u)
-}
-
-// Status é o estado do servidor (admin).
-func (c *Client) Status(ctx context.Context) (Status, error) {
-	var st Status
-	return st, c.call(ctx, http.MethodGet, "/status", nil, &st)
-}
-
-// Scan dispara a varredura em segundo plano (admin).
-func (c *Client) Scan(ctx context.Context) error {
-	return c.call(ctx, http.MethodPost, "/scan", nil, nil)
-}
-
-// Platforms são os consoles da biblioteca de jogos (admin). Servidor sem a
-// rota: erro com Status 404.
-func (c *Client) Platforms(ctx context.Context) ([]Platform, error) {
-	var out []Platform
-	return out, c.call(ctx, http.MethodGet, "/platforms", nil, &out)
-}
-
-// Users lista os usuários (admin).
-func (c *Client) Users(ctx context.Context) ([]User, error) {
-	var out []User
-	return out, c.call(ctx, http.MethodGet, "/users", nil, &out)
-}
-
-// CreateUser cria um usuário (admin).
-func (c *Client) CreateUser(ctx context.Context, name, password string, admin bool) (User, error) {
-	var u User
-	return u, c.call(ctx, http.MethodPost, "/users", map[string]any{"name": name, "password": password, "admin": admin}, &u)
-}
-
-// UserPatch muda a senha e/ou o admin (nil = não mexe).
-type UserPatch struct {
-	Password *string `json:"password,omitempty"`
-	Admin    *bool   `json:"admin,omitempty"`
-}
-
-// UpdateUser muda um usuário (admin).
-func (c *Client) UpdateUser(ctx context.Context, id string, p UserPatch) (User, error) {
-	var u User
-	return u, c.call(ctx, http.MethodPatch, "/users/"+esc(id), p, &u)
-}
-
-// DeleteUser apaga um usuário (admin).
-func (c *Client) DeleteUser(ctx context.Context, id string) error {
-	return c.call(ctx, http.MethodDelete, "/users/"+esc(id), nil, nil)
-}
-
-// Hide tira o item do acervo (admin, servidor gravável).
-func (c *Client) Hide(ctx context.Context, id string) error {
-	return c.call(ctx, http.MethodPost, "/items/"+esc(id)+"/hide", nil, nil)
-}
-
-// Upload envia arquivos pro servidor (admin, servidor gravável). fields são
-// os campos de destino (kind, title, series...). progress recebe os bytes
-// enviados e o total.
-func (c *Client) Upload(ctx context.Context, fields map[string]string, files []string, progress func(done, total int64)) ([]string, error) {
-	var total int64
-	for _, f := range files {
-		info, err := os.Stat(f)
-		if err != nil {
-			return nil, err
-		}
-		if !info.Mode().IsRegular() {
-			return nil, fmt.Errorf("%s não é um arquivo", filepath.Base(f))
-		}
-		total += info.Size()
-	}
-	pr, pw := io.Pipe()
-	w := multipart.NewWriter(pw)
-	go func() {
-		pw.CloseWithError(writeParts(w, fields, files, &counter{total: total, fn: progress}))
-	}()
-	var out struct {
-		Saved []string `json:"saved"`
-	}
-	err := c.send(ctx, http.MethodPost, "/upload", pr, w.FormDataContentType(), &out)
-	pr.CloseWithError(errors.New("envio terminou"))
-	return out.Saved, err
-}
-
-func writeParts(w *multipart.Writer, fields map[string]string, files []string, cnt *counter) error {
-	for k, v := range fields {
-		if err := w.WriteField(k, v); err != nil {
-			return err
-		}
-	}
-	for _, f := range files {
-		in, err := os.Open(f)
-		if err != nil {
-			return err
-		}
-		fw, err := w.CreateFormFile("file", filepath.Base(f))
-		if err == nil {
-			_, err = io.Copy(io.MultiWriter(fw, cnt), in)
-		}
-		in.Close()
-		if err != nil {
-			return err
-		}
-	}
-	return w.Close()
-}
-
-type counter struct {
-	done, total int64
-	fn          func(done, total int64)
-}
-
-func (c *counter) Write(p []byte) (int, error) {
-	c.done += int64(len(p))
-	if c.fn != nil {
-		c.fn(c.done, c.total)
-	}
-	return len(p), nil
 }
 
 // Lists são as listas do usuário (sem os itens).

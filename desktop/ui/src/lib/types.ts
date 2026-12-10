@@ -798,8 +798,3 @@ export interface MusicUser {
   playlistRole: boolean
 }
 
-export interface MusicAdminInfo {
-  scan: { scanning: boolean; count: number; folderCount: number; lastScan: string }
-  users: MusicUser[]
-  error?: string
-}

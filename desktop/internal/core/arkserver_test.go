@@ -5,12 +5,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stanleygomes/arkflix/desktop/internal/core"
 	"github.com/stanleygomes/arkflix/desktop/internal/fixture"
@@ -40,106 +37,16 @@ func arkSetup(t *testing.T) (harness, *fixture.FakeArkServer) {
 	return h, fake
 }
 
-func TestArkDetectAndAdmin(t *testing.T) {
-	core.SetArkScanPoll(50 * time.Millisecond)
+func TestArkDetect(t *testing.T) {
 	h, fake := arkSetup(t)
 	info := h.svc.ArkServer()
-	if !info.Found || !info.Admin || !info.Writable || !info.Lists || !info.Videos || !info.Games || info.Source != "jellyfin" || info.User != "stanley" || info.Name != "arkflix de Teste" {
+	if !info.Found || !info.Lists || !info.Videos || !info.Games || info.Source != "jellyfin" || info.User != "stanley" || info.Name != "arkflix de Teste" {
 		t.Fatalf("detecção: %+v", info)
 	}
-	st, err := h.svc.ArkStatus()
-	if err != nil || len(st.Libraries) != 4 {
-		t.Fatalf("status: %+v %v", st, err)
-	}
-	if err := h.svc.ArkScan(); err != nil {
-		t.Fatal(err)
-	}
-	if ev := h.rec.waitTask(t, "arkscan"); ev.State != "done" || ev.Message != "1501 itens no servidor" {
-		t.Fatalf("scan: %+v", ev)
-	}
-
-	u, err := h.svc.ArkCreateUser(" bia ", "segredo1", false)
-	if err != nil || u.Name != "bia" {
-		t.Fatalf("criar: %+v %v", u, err)
-	}
-	if _, err := h.svc.ArkCreateUser("ze", "", false); err == nil {
-		t.Fatal("sem senha")
-	}
-	if u, err = h.svc.ArkSetAdmin(u.ID, true); err != nil || !u.Admin {
-		t.Fatalf("admin: %+v %v", u, err)
-	}
-	if _, err := h.svc.ArkSetPassword(u.ID, "outra123"); err != nil {
-		t.Fatal(err)
-	}
-	if err := h.svc.ArkDeleteUser("u1"); err == nil || !strings.Contains(err.Error(), "si mesmo") {
-		t.Fatalf("mensagem do servidor: %v", err)
-	}
-	if err := h.svc.ArkDeleteUser(u.ID); err != nil {
-		t.Fatal(err)
-	}
-	if users, _ := h.svc.ArkUsers(); len(users) != 2 {
-		t.Fatalf("usuários: %+v", users)
-	}
-	if p, err := h.svc.ArkPlatforms(); err != nil || len(p) != 3 || p[1].Name != "PlayStation" {
-		t.Fatalf("consoles: %+v %v", p, err)
-	}
-
-	// usuário deixou de ser admin: o painel some
+	// usuário deixou de ser admin: o servidor segue ligado, as listas também
 	fake.Ark.SetAdmin(false)
-	if info := h.svc.ArkServer(); info.Admin {
-		t.Fatal("comum não é admin")
-	}
-	if _, err := h.svc.ArkStatus(); err == nil {
-		t.Fatal("status só pra admin")
-	}
-}
-
-func TestArkUploadAndHide(t *testing.T) {
-	h, fake := arkSetup(t)
-	file := filepath.Join(t.TempDir(), "Chrono Trigger.sfc")
-	os.WriteFile(file, []byte("SNES-CT"), 0o644)
-	if err := h.svc.ArkUpload("rom", map[string]string{}, []string{file}); err == nil || !strings.Contains(err.Error(), "console") {
-		t.Fatalf("faltou o console: %v", err)
-	}
-	if err := h.svc.ArkUpload("episode", map[string]string{"series": "Série", "season": "um"}, []string{file}); err == nil || !strings.Contains(err.Error(), "número") {
-		t.Fatalf("temporada não numérica: %v", err)
-	}
-	if err := h.svc.ArkUpload("rom", map[string]string{"platform": "snes"}, []string{file + ".nao"}); err == nil {
-		t.Fatal("arquivo que não existe")
-	}
-	if err := h.svc.ArkUpload("rom", map[string]string{"platform": "snes", "series": "ignorado"}, []string{file}); err != nil {
-		t.Fatal(err)
-	}
-	if ev := h.rec.waitTask(t, "arkupload"); ev.State != "done" || ev.Message != "1 arquivo no servidor" {
-		t.Fatalf("envio: %+v", ev)
-	}
-	if got := fake.Ark.Uploads(); !slices.Equal(got, []string{"rom:platform=snes:Chrono Trigger.sfc:7"}) {
-		t.Fatalf("recebido: %v", got)
-	}
-
-	if err := h.svc.ArkHide("watch", "m3"); err != nil {
-		t.Fatal(err)
-	}
-	dkc := h.game(t, "Donkey Kong Country")
-	if !dkc.OnServer {
-		t.Fatal("jogo do servidor")
-	}
-	if err := h.svc.ArkHide("game", dkc.ID); err != nil {
-		t.Fatal(err)
-	}
-	if got := fake.Ark.Hidden(); !slices.Equal(got, []string{"m3", "rom:1"}) {
-		t.Fatalf("escondidos: %v", got)
-	}
-	if err := h.svc.ArkHide("game", h.game(t, "Mega Man X").ID); err == nil {
-		t.Fatal("jogo que só está aqui não tem como esconder no servidor")
-	}
-
-	fake.Ark.SetWritable(false)
-	if err := h.svc.ArkUpload("rom", map[string]string{"platform": "snes"}, []string{file}); err == nil || !strings.Contains(err.Error(), "só leitura") {
-		t.Fatalf("só leitura: %v", err)
-	}
-	if err := h.svc.ArkHide("watch", "m2"); err == nil {
-		t.Fatal("só leitura não esconde")
+	if info := h.svc.ArkServer(); info.Admin || !info.Lists {
+		t.Fatalf("comum: %+v", info)
 	}
 }
 
@@ -232,12 +139,9 @@ func TestArkLists(t *testing.T) {
 		t.Fatalf("jogo não liberado some: %+v", got)
 	}
 	for name, err := range map[string]error{
-		"status": second(h.svc.ArkStatus()),
 		"criar":  second(h.svc.ArkCreateList("x")),
 		"pôr":    h.svc.ArkSetInList(n.ID, "game", smw.ID, false),
 		"apagar": h.svc.ArkDeleteList(n.ID),
-		"enviar": h.svc.ArkUpload("rom", map[string]string{"platform": "snes"}, []string{"/etc/hostname"}),
-		"hide":   h.svc.ArkHide("game", smw.ID),
 	} {
 		if !errors.Is(err, core.ErrKids) {
 			t.Fatalf("%s no infantil: %v", name, err)

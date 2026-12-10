@@ -14,7 +14,7 @@
   import Icon from './Icon.svelte'
   import { toggleFavorite } from '../lib/actions'
   import { downloadGame } from '../lib/downloads.svelte'
-  import { arkEditable, arkWritable } from '../lib/ark'
+  import { arkEditable } from '../lib/ark'
 
   let {
     gameId,
@@ -47,26 +47,6 @@
   // jogo do RomM do arkflix-server: listas de lá e esconder (admin, gravável)
   const onArk = $derived(!!g?.onServer && !!app.ark?.games)
   const canServerList = $derived(onArk && !!onserverlists && arkEditable())
-  const canHide = $derived(onArk && arkWritable())
-
-  async function hideOnServer() {
-    if (!g) return
-    const ok = await confirm(
-      `Esconder "${g.name}" do servidor? O jogo vai pra pasta de escondidos e some do Catálogo pra todo mundo. A cópia deste PC fica. Pra desfazer, só movendo de volta no servidor.`,
-      'Esconder do servidor',
-      true,
-    )
-    if (!ok) return
-    try {
-      await api.arkHide('game', gameId)
-      toast(`"${g.name}" escondido do servidor`, 'ok', 3000)
-      play('accept')
-      onclose()
-      if (g.remote) back()
-    } catch (err) {
-      toast((err as Error).message, 'error')
-    }
-  }
 
   const inLists = $derived(app.lists.filter((l) => l.games.includes(gameId)).length)
 
@@ -83,11 +63,6 @@
     })
   })
 
-  function edit() {
-    onclose()
-    go({ name: 'edit', id: gameId })
-  }
-
   async function toggleHidden() {
     if (!g) return
     try {
@@ -95,6 +70,19 @@
       putGame(updated)
       play('toggle')
       toast(updated.hidden ? 'Jogo oculto. Pra mostrar de novo: configurações › Biblioteca › Jogos ocultos.' : 'Jogo de volta na biblioteca', 'ok', 4000)
+      onclose()
+    } catch (err) {
+      toast((err as Error).message, 'error')
+    }
+  }
+
+  async function toggleKids() {
+    if (!g) return
+    try {
+      const info = await api.metaDetails(gameId)
+      const on = !info.edit.kidsOk
+      await api.saveMeta(gameId, { ...info.edit, kidsOk: on })
+      toast(on ? `"${g.name}" liberado no perfil infantil` : `"${g.name}" fora do perfil infantil`, 'ok', 3000)
       onclose()
     } catch (err) {
       toast((err as Error).message, 'error')
@@ -157,16 +145,17 @@
         <button class="item" data-nav aria-haspopup="dialog" onclick={onserverlists}><Icon name="cloud" /> Listas do servidor</button>
       {/if}
       {#if !isKids()}
-        <button class="item" data-nav onclick={edit}><Icon name="pencil" /> Editar informações</button>
         {#if configurable}
           <button class="item" data-nav aria-haspopup="dialog" onclick={onconfig}><Icon name="gear" /> Configurar este jogo</button>
+        {/if}
+        {#if !isKids()}
+          <button class="item" data-nav onclick={toggleKids}>
+            <Icon name={g?.kidsOk ? 'close' : 'check'} /> {g?.kidsOk ? 'Tirar do perfil infantil' : 'Liberar no perfil infantil'}
+          </button>
         {/if}
         <button class="item" data-nav onclick={toggleHidden}>
           <Icon name={g?.hidden ? 'check' : 'close'} /> {g?.hidden ? 'Mostrar na biblioteca' : 'Ocultar da biblioteca'}
         </button>
-        {#if canHide}
-          <button class="item" data-nav onclick={hideOnServer}><Icon name="close" /> Esconder do servidor</button>
-        {/if}
         {#if g?.local && !g.remote}
           <hr aria-hidden="true" />
           <button class="item danger" data-nav onclick={remove}><Icon name="trash" /> Apagar do PC</button>

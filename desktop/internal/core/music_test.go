@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stanleygomes/arkflix/desktop/internal/core"
 	"github.com/stanleygomes/arkflix/desktop/internal/fixture"
@@ -79,7 +78,6 @@ func TestMusicLink(t *testing.T) {
 	for name, fn := range map[string]func() error{
 		"criar playlist":  func() error { _, err := h.svc.MusicCreatePlaylist("x", nil); return err },
 		"apagar playlist": func() error { return h.svc.MusicDeletePlaylist("pl1") },
-		"scan":            h.svc.MusicScan,
 		"baixar":          func() error { return h.svc.MusicDownload("album", "al1") },
 		"desvincular":     func() error { return h.svc.DisconnectMusic(kid.ID) },
 	} {
@@ -219,21 +217,6 @@ func TestMusicPlaylists(t *testing.T) {
 	}
 	if err := h.svc.MusicDeletePlaylist(p.ID); err != nil || fake.PlaylistSongs(p.ID) != nil {
 		t.Fatalf("apagar: %v", err)
-	}
-}
-
-func TestMusicAdmin(t *testing.T) {
-	core.SetMusicScanPoll(10 * time.Millisecond)
-	h, _, _ := musicSetup(t)
-	adm, err := h.svc.MusicAdmin()
-	if err != nil || len(adm.Users) != 2 || adm.Scan.Count != 5 {
-		t.Fatalf("admin: %+v %v", adm, err)
-	}
-	if err := h.svc.MusicScan(); err != nil {
-		t.Fatal(err)
-	}
-	if ev := h.rec.waitTask(t, "musicscan"); ev.State != "done" || !strings.Contains(ev.Message, "5 faixas") {
-		t.Fatalf("scan: %+v", ev)
 	}
 }
 

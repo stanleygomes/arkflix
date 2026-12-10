@@ -7,12 +7,11 @@ const call = async (page: Page, app: App, m: string, args: unknown[] = []) => {
 }
 
 test('modo infantil: só jogo liberado, nada de configurar (nem por atalho) e sair pede PIN', async ({ page, app }) => {
-  // o adulto libera um jogo no editor e cria o perfil infantil
+  // o adulto libera um jogo no menu Opções e cria o perfil infantil
   await page.goto(app.url)
   await page.locator('.shelf [data-game][aria-label^="Super Mario World"]').first().click()
-  await gameOption(page, 'Editar informações')
-  await page.getByRole('switch', { name: /Liberado no perfil infantil/ }).click()
-  await expect(page.getByRole('switch', { name: /Liberado no perfil infantil/ })).toHaveAttribute('aria-checked', 'true')
+  await gameOption(page, 'Liberar no perfil infantil')
+  await expect(page.locator('.toasts')).toContainText('liberado no perfil infantil')
 
   const nina = (await call(page, app, 'CreateProfile', ['Nina', 'mushroom', '#d8579a'])).body.result
   await call(page, app, 'SetProfilePIN', ['main', '', '9090'])
