@@ -6,39 +6,49 @@ import { Episodes } from './Episodes'
 import { castMute, castPlayPause, castRetry, castSeek, castSibling, castSkip, castStop, castTrack, castVolume } from './sdk'
 import { follow, setSheet, settle, useSheet, type SheetState } from './sheet'
 
-/** Gesto vertical com inércia: o elemento segue o dedo e, ao soltar, o estado decide. */
+/** Gesto vertical com inércia: o elemento segue o dedo e, ao soltar, o estado decide.
+ *  Só vira arrasto depois de 8 px (um toque num botão continua sendo clique). */
 function useDrag(from: SheetState, el: React.RefObject<HTMLElement | null>, height: () => number) {
-  const start = useRef<{ y: number; t: number; lastY: number; lastT: number; vy: number } | null>(null)
+  const st = useRef<{ y: number; lastY: number; lastT: number; vy: number; on: boolean } | null>(null)
+  const reset = () => {
+    if (el.current) {
+      el.current.style.transition = ''
+      el.current.style.transform = ''
+    }
+  }
   return {
     onPointerDown(e: RPointerEvent) {
-      if ((e.target as HTMLElement).closest('button, input, select, a')) return
-      ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-      start.current = { y: e.clientY, t: e.timeStamp, lastY: e.clientY, lastT: e.timeStamp, vy: 0 }
-      if (el.current) el.current.style.transition = 'none'
+      if ((e.target as HTMLElement).closest('input, select')) return
+      st.current = { y: e.clientY, lastY: e.clientY, lastT: e.timeStamp, vy: 0, on: false }
     },
     onPointerMove(e: RPointerEvent) {
-      const s = start.current
+      const s = st.current
       if (!s || !el.current) return
+      if (!s.on) {
+        if (Math.abs(e.clientY - s.y) < 8) return
+        s.on = true
+        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+        el.current.style.transition = 'none'
+      }
       const dt = e.timeStamp - s.lastT
       if (dt > 0) s.vy = (e.clientY - s.lastY) / dt
       s.lastY = e.clientY
       s.lastT = e.timeStamp
-      el.current.style.transform = `translateY(${follow(from, e.clientY - s.y, height())}px)${from === 'min' ? '' : ''}`
+      el.current.style.transform = `translateY(${follow(from, e.clientY - s.y, height())}px)`
     },
     onPointerUp(e: RPointerEvent) {
-      const s = start.current
-      start.current = null
-      if (!s || !el.current) return
-      el.current.style.transition = ''
-      el.current.style.transform = ''
+      const s = st.current
+      st.current = null
+      if (!s?.on) return
+      reset()
+      const stop = (ev: Event) => ev.stopPropagation()
+      window.addEventListener('click', stop, { capture: true, once: true }) // o arrasto não é clique
+      setTimeout(() => window.removeEventListener('click', stop, true), 50)
       setSheet(settle(from, e.clientY - s.y, s.vy, height()))
     },
     onPointerCancel() {
-      start.current = null
-      if (el.current) {
-        el.current.style.transition = ''
-        el.current.style.transform = ''
-      }
+      st.current = null
+      reset()
     },
   }
 }
