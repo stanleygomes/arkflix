@@ -14,15 +14,11 @@ test.describe('primeira vez', () => {
     await form.getByRole('button', { name: 'Entrar' }).click()
     await expect(page.getByRole('alert')).toContainText('Preencha')
 
-    const fill = async (field: RegExp, value: string) => {
-      await form.getByRole('button', { name: field }).click()
-      await page.locator('#prompt-input').fill(value)
-      await page.keyboard.press('Enter')
-    }
+    const fill = (field: RegExp, value: string) => form.getByLabel(field).fill(value)
     await fill(/^Servidor/, `${app.url}/fake-romm`)
     await fill(/^Usuário/, 'stanley')
     await fill(/^Senha/, 'errada')
-    await expect(form.getByRole('button', { name: /^Senha/ })).toContainText('••••••')
+    await expect(form.getByLabel(/^Senha/)).toHaveAttribute('type', 'password')
     await form.getByRole('button', { name: 'Entrar' }).click()
     await expect(page.getByRole('alert')).toContainText('senha')
     await fill(/^Senha/, 'senha123')
@@ -45,14 +41,10 @@ test.describe('primeira vez', () => {
     await kinds.getByRole('radio', { name: /^Cinema/ }).click()
     await expect(kinds.getByRole('radio', { name: /^Cinema/ })).toHaveAttribute('aria-checked', 'true')
     const form = page.getByRole('form', { name: 'Entrar em Cinema' })
-    await expect(form.getByRole('button', { name: /^Servidor/ })).toContainText('/cinema')
+    await expect(form.getByLabel(/^Servidor/)).toHaveAttribute('placeholder', /\/cinema$/)
     await axe(page, 'boas-vindas com Jellyfin')
 
-    const fill = async (field: RegExp, value: string) => {
-      await form.getByRole('button', { name: field }).click()
-      await page.locator('#prompt-input').fill(value)
-      await page.keyboard.press('Enter')
-    }
+    const fill = (field: RegExp, value: string) => form.getByLabel(field).fill(value)
     await fill(/^Servidor/, `${app.url}/fake-jellyfin`)
     await fill(/^Usuário/, 'stanley')
     await fill(/^Senha/, 'errada')
@@ -76,14 +68,10 @@ test.describe('primeira vez', () => {
     await kinds.getByRole('radio', { name: /^Music/ }).click()
     await expect(kinds.getByRole('radio', { name: /^Music/ })).toHaveAttribute('aria-checked', 'true')
     const form = page.getByRole('form', { name: 'Entrar em Music' })
-    await expect(form.getByRole('button', { name: /^Servidor/ })).toContainText('/music')
+    await expect(form.getByLabel(/^Servidor/)).toHaveAttribute('placeholder', /\/music$/)
     await axe(page, 'boas-vindas com Navidrome')
 
-    const fill = async (field: RegExp, value: string) => {
-      await form.getByRole('button', { name: field }).click()
-      await page.locator('#prompt-input').fill(value)
-      await page.keyboard.press('Enter')
-    }
+    const fill = (field: RegExp, value: string) => form.getByLabel(field).fill(value)
     await fill(/^Servidor/, `${app.url}/fake-navidrome`)
     await fill(/^Usuário/, 'stanley')
     await fill(/^Senha/, 'senha123')
@@ -98,14 +86,28 @@ test.describe('primeira vez', () => {
     expect(app.exists(`${app.data}/romm.json`)).toBe(false)
   })
 
+  test('tela de boas-vindas: endereço do arkflix-server sem o prefixo acha o /games e erro honesto', async ({ page, app }) => {
+    await page.goto(app.url)
+    const form = page.getByRole('form', { name: 'Entrar em Games' })
+    await form.getByLabel(/^Servidor/).fill(`${app.url}/nao-existe`)
+    await form.getByLabel(/^Usuário/).fill('stanley')
+    await form.getByLabel(/^Senha/).fill('senha123')
+    await form.getByRole('button', { name: 'Entrar' }).click()
+    await expect(page.getByRole('alert')).toContainText('Não achei um servidor RomM')
+    await expect(page.getByRole('alert')).not.toContainText('senha')
+
+    await form.getByLabel(/^Servidor/).fill(`${app.url}/fake-arkflix`) // a raiz, sem /games
+    await form.getByRole('button', { name: 'Entrar' }).click()
+    await expect(page.getByRole('heading', { name: 'Boas-vindas! Monte seu perfil' })).toBeVisible()
+    expect(app.read(`${app.data}/romm.json`)).toContain('/fake-arkflix/games')
+  })
+
   test('app novo abre na configuração do perfil: nome e personagem', async ({ page, app }) => {
     await page.goto(app.url)
     const form = page.getByRole('form', { name: 'Entrar em Games' })
-    for (const [field, value] of [[/^Servidor/, `${app.url}/fake-romm`], [/^Usuário/, 'stanley'], [/^Senha/, 'senha123']] as const) {
-      await form.getByRole('button', { name: field }).click()
-      await page.locator('#prompt-input').fill(value)
-      await page.keyboard.press('Enter')
-    }
+    await form.getByLabel(/^Servidor/).fill(`${app.url}/fake-romm`)
+    await form.getByLabel(/^Usuário/).fill('stanley')
+    await form.getByLabel(/^Senha/).fill('senha123')
     await form.getByRole('button', { name: 'Entrar' }).click()
     await expect(page.getByRole('heading', { name: 'Boas-vindas! Monte seu perfil' })).toBeVisible()
     const start = page.getByRole('button', { name: 'Começar' })

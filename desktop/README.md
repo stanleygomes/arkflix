@@ -176,6 +176,12 @@ sai da tela cheia ou fecha o app (com confirmação), também pelo controle.
 `--fullscreen` (ou `make run ARGS=--fullscreen`) abre em tela cheia, bom pra TV.
 `--windowed` segue aceito, sem efeito.
 
+Campos de texto (login, busca, nomes) se digitam direto no teclado físico; não há
+teclado na tela. O controle segue navegando por tudo o mais (`data-nav`). No login,
+o endereço pode ser só a raiz do servidor: se for um arkflix-server, o app acha o
+`/games`, `/cinema` ou `/music` sozinho; sem servidor ali, avisa "Não achei um
+servidor ..." (só senha recusada vira "usuário ou senha errados").
+
 O app procura jogos em `~/Games/roms/<console>/` (`snes/`, `psx/`, `ps2/`...) e
 traz ROMs de qualquer outra pasta pela tela de importação. As BIOS ficam nas
 pastas dos Flatpaks (veja [Emuladores](#emuladores)); Configurações ›

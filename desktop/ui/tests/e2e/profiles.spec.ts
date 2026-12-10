@@ -49,7 +49,7 @@ test('perfis: cria com avatar e PIN, troca, e um não vê favoritos nem saves do
   await page.getByRole('button', { name: 'Voltar' }).click()
   await page.getByRole('button', { name: 'Pronto' }).click()
 
-  // entra na Bia: PIN errado, depois certo (no teclado da tela)
+  // entra na Bia: PIN errado, depois certo (teclado numérico do PIN)
   await page.getByRole('button', { name: /^Bia/ }).click()
   await typePIN(page, '0000')
   await expect(page.getByRole('alert')).toContainText('PIN errado')

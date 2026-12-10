@@ -13,13 +13,8 @@ async function linkByForm(page: Page, app: App) {
   await page.getByRole('button', { name: 'Vincular conta de músicas' }).click()
   const acc = page.locator('[data-account="music"]')
   await expect(acc).toBeVisible()
-  await acc.getByRole('button', { name: /^Servidor de músicas/ }).click()
-  await page.getByRole('dialog', { name: 'Endereço do Navidrome' }).getByLabel('Endereço do Navidrome').fill(`${app.url}/fake-navidrome`)
-  await page.keyboard.press('Enter')
-  await acc.getByRole('button', { name: /^Conta de músicas/ }).click()
-  await page.getByRole('dialog', { name: 'Usuário do Navidrome' }).getByLabel('Usuário do Navidrome').fill('stanley')
-  await page.keyboard.press('Enter')
-  await acc.getByRole('button', { name: 'Conectar músicas' }).click()
+  await acc.getByLabel('Servidor de músicas').fill(`${app.url}/fake-navidrome`)
+  await acc.getByLabel('Conta de músicas').fill('stanley')
   return acc
 }
 
@@ -39,13 +34,13 @@ test('músicas: vincula a conta, navega, toca e a barrinha segue entre as telas'
   await page.locator('[data-section="games"]').click()
 
   const acc = await linkByForm(page, app)
-  const pass = page.getByRole('dialog', { name: 'Senha do Navidrome' }).getByLabel('Senha do Navidrome')
+  const pass = acc.getByLabel('Senha das músicas')
   await expect(pass).toHaveAttribute('type', 'password')
   await pass.fill('errada')
-  await page.keyboard.press('Enter')
+  await acc.getByRole('button', { name: 'Conectar músicas' }).click()
   await expect(page.getByRole('alert')).toContainText('senha')
   await pass.fill('senha123')
-  await page.keyboard.press('Enter')
+  await acc.getByRole('button', { name: 'Conectar músicas' }).click()
   await expect(acc).toContainText('como stanley (navidrome)')
   const saved = app.read(`${app.data}/subsonic.json`)
   expect(saved).toContain('"salt"')

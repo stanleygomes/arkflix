@@ -47,20 +47,6 @@ test('listas: criar pela página do jogo, ver a fileira, renomear e apagar', asy
   expect(JSON.parse(app.read(`${app.data}/lists.json`))).toEqual([])
 })
 
-test('nova lista só com o controle (teclado na tela)', async ({ page, app }) => {
-  await open(page, app)
-  await page.locator('.shelf [data-game][aria-label^="Mega Man X"]').click()
-  await gameOption(page, /^Listas/)
-  await page.getByRole('button', { name: 'Nova lista' }).click()
-  for (const key of ['a', 'c', 'a', 'o']) {
-    await page.locator(`.osk [data-key="${key}"]`).focus()
-    await app.pad('south')
-  }
-  await page.getByRole('dialog', { name: 'Nova lista' }).getByRole('button', { name: 'Criar lista' }).focus()
-  await app.pad('south')
-  await expect(page.getByRole('dialog', { name: 'Listas' }).getByRole('checkbox', { name: /acao/ })).toHaveAttribute('aria-checked', 'true')
-})
-
 test('lista automática: salva os filtros, aparece no Início e não aceita jogo na mão', async ({ page, app }) => {
   await open(page, app)
   await goTab(page, 'snes')

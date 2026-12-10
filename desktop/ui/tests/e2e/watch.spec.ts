@@ -8,13 +8,8 @@ async function link(page: Page, app: App) {
   await page.getByRole('button', { name: 'Vincular conta do Jellyfin' }).click()
   const accounts = page.locator('fieldset.accounts')
   await expect(accounts).toBeVisible()
-  await accounts.getByRole('button', { name: /^Endereço/ }).click()
-  await page.getByRole('dialog', { name: 'Endereço do Jellyfin' }).getByLabel('Endereço do Jellyfin').fill(`${app.url}/fake-jellyfin`)
-  await page.keyboard.press('Enter')
-  await accounts.getByRole('button', { name: /^Usuário/ }).click()
-  await page.getByRole('dialog', { name: 'Usuário do Jellyfin' }).getByLabel('Usuário do Jellyfin').fill('stanley')
-  await page.keyboard.press('Enter')
-  await accounts.getByRole('button', { name: 'Vincular' }).click()
+  await accounts.getByLabel('Endereço').fill(`${app.url}/fake-jellyfin`)
+  await accounts.getByLabel('Usuário').fill('stanley')
   return accounts
 }
 
@@ -26,13 +21,13 @@ test('filmes e séries: vincula a conta, navega, toca e lembra onde parou', asyn
   await page.locator('[data-section="games"]').click()
 
   const accounts = await link(page, app)
-  const pass = page.getByRole('dialog', { name: 'Senha do Jellyfin' }).getByLabel('Senha do Jellyfin')
+  const pass = accounts.getByLabel('Senha', { exact: true })
   await expect(pass).toHaveAttribute('type', 'password')
   await pass.fill('errada')
-  await page.keyboard.press('Enter')
+  await accounts.getByRole('button', { name: 'Vincular' }).click()
   await expect(page.getByRole('alert')).toContainText('senha')
   await pass.fill('senha123')
-  await page.keyboard.press('Enter')
+  await accounts.getByRole('button', { name: 'Vincular' }).click()
   await expect(accounts).toContainText('Conectado a Jellyfin de Teste como stanley')
   const saved = app.read(`${app.data}/jellyfin.json`)
   expect(saved).toContain('tok-stanley')
@@ -109,8 +104,8 @@ test('filmes e séries: vincula a conta, navega, toca e lembra onde parou', asyn
 test('filmes e séries: player no controle (pausa, pula e sai)', async ({ page, app }) => {
   await open(page, app)
   await link(page, app)
-  await page.getByRole('dialog', { name: 'Senha do Jellyfin' }).getByLabel('Senha do Jellyfin').fill('senha123')
-  await page.keyboard.press('Enter')
+  await page.locator('fieldset.accounts').getByLabel('Senha', { exact: true }).fill('senha123')
+  await page.locator('fieldset.accounts').getByRole('button', { name: 'Vincular' }).click()
   await expect(page.locator('fieldset.accounts')).toContainText('Conectado')
   await page.keyboard.press('Escape')
 

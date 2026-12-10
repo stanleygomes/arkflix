@@ -7,12 +7,14 @@
   import { refreshArk } from '../../lib/ark'
   import { ago } from '../../lib/format'
   import { play } from '../../lib/sound'
-  import { app, confirm, prompt, toast } from '../../lib/state.svelte'
+  import { app, confirm, toast } from '../../lib/state.svelte'
   import type { RemoteInfo } from '../../lib/types'
 
   let info = $state<RemoteInfo | null>(null)
   let host = $state('')
   let user = $state('')
+  let pass = $state('')
+  let error = $state('')
   let busy = $state(false)
 
   async function load() {
@@ -34,36 +36,26 @@
     if (untrack(() => info?.connected)) load()
   })
 
-  async function ask(title: string, value: string, max = 120) {
-    let got = ''
-    const ok = await prompt(title, value, 'Usar', async (v) => {
-      if (!v.trim()) return 'Não pode ficar vazio'
-      got = v.trim()
-      return null
-    }, { max })
-    return ok === null ? null : got
-  }
-
-  async function connect() {
-    if (!host || !user) {
-      toast('Informe o endereço e o usuário', 'info')
+  async function connect(e?: Event) {
+    e?.preventDefault()
+    if (!host.trim() || !user.trim() || !pass) {
+      error = 'Preencha endereço, usuário e senha'
+      play('error')
       return
     }
     busy = true
-    await prompt('Senha do RomM', '', 'Entrar', async (pass) => {
-      if (!pass) return 'Digite a senha'
-      try {
-        info = await api.connectRemote(host, user, pass)
-        return null
-      } catch (err) {
-        return (err as Error).message
-      }
-    }, { max: 200, secret: true })
-    busy = false
-    if (info?.connected) {
+    error = ''
+    try {
+      info = await api.connectRemote(host.trim(), user.trim(), pass)
+      pass = ''
       refreshArk()
       play('accept')
       toast(`Conectado a ${info.base}`, 'ok')
+    } catch (err) {
+      error = (err as Error).message
+      play('error')
+    } finally {
+      busy = false
     }
   }
 
@@ -117,19 +109,36 @@
       Entre no seu RomM pra ver os jogos de lá na biblioteca, baixar pra jogar aqui e sincronizar os saves. A senha só é
       usada pra entrar: o app guarda um token próprio, que você pode apagar no RomM.
     </p>
-    <button class="field" data-nav data-nav-default onclick={async () => (host = (await ask('Endereço do servidor', host)) ?? host)}>
-      <span class="field-label">Endereço</span> <span class="value" class:empty={!host}>{host || 'https://servidor.exemplo.com/games'}</span>
-    </button>
-    <button class="field" data-nav onclick={async () => (user = (await ask('Usuário do RomM', user, 60)) ?? user)}>
-      <span class="field-label">Usuário</span> <span class="value" class:empty={!user}>{user || 'escolher'}</span>
-    </button>
-    <div class="actions">
-      <button class="btn primary" data-nav disabled={busy || !host || !user} onclick={connect}><Icon name="cloud" /> Entrar</button>
-    </div>
+    <form class="form" onsubmit={connect} aria-label="Entrar no servidor RomM">
+      <label class="field">
+        <span class="field-label">Endereço</span>
+        <input type="text" data-nav data-nav-default bind:value={host} placeholder="https://servidor.exemplo.com/games" autocomplete="url" spellcheck="false" />
+      </label>
+      <label class="field">
+        <span class="field-label">Usuário</span>
+        <input type="text" data-nav bind:value={user} placeholder="Usuário" autocomplete="username" spellcheck="false" />
+      </label>
+      <label class="field">
+        <span class="field-label">Senha</span>
+        <input type="password" data-nav bind:value={pass} placeholder="Senha" autocomplete="current-password" />
+      </label>
+      {#if error}<p class="error" role="alert">{error}</p>{/if}
+      <div class="actions">
+        <button type="submit" class="btn primary" data-nav disabled={busy}><Icon name="cloud" /> Entrar</button>
+      </div>
+    </form>
   {/if}
 </div>
 
 <style>
+  .form {
+    display: grid;
+    gap: 0.9rem;
+  }
+  .error {
+    color: var(--danger);
+    font-weight: 700;
+  }
   .panel-body {
     display: flex;
     flex-direction: column;
@@ -174,29 +183,6 @@
     font-size: 0.78rem;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-  }
-  .value {
-    display: block;
-    min-height: 2.9rem;
-    padding: 0.6rem 0.75rem;
-    font-weight: 700;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    background: var(--balloon);
-    border: var(--edge) solid var(--outline);
-    border-radius: var(--radii-sm);
-    box-shadow: var(--hard-sm);
-  }
-  .field:hover .value,
-  .field:focus-visible .value {
-    border-color: var(--focus);
-    box-shadow: 4px 4px 0 var(--focus);
-  }
-  .value.empty {
-    color: var(--muted);
-    font-style: italic;
-    font-weight: 400;
   }
   .actions {
     display: flex;

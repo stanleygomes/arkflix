@@ -1,17 +1,15 @@
 <script lang="ts">
-  // Diálogo de texto: campo + teclado na tela. Voltar cancela.
+  // Diálogo de texto, digitado no teclado. Voltar cancela.
   import { panelIn, panelOut, shade } from '../lib/motion'
   import { tick } from 'svelte'
   import { pushHandler } from '../lib/input'
   import { focusDefault } from '../lib/nav'
   import { play } from '../lib/sound'
   import { app } from '../lib/state.svelte'
-  import Keyboard from './Keyboard.svelte'
 
   const p = $derived(app.prompt)
   let previous: HTMLElement | null = null
   let busy = $state(false)
-  const typing = $derived(app.family === 'keyboard')
 
   function close(v: string | null) {
     const cur = app.prompt
@@ -59,7 +57,7 @@
         <textarea
           id="prompt-input"
           data-nav
-          data-nav-default={typing ? '' : undefined}
+          data-nav-default
           bind:value={p.value}
           rows="6"
           maxlength={p.max}
@@ -72,7 +70,7 @@
         type={p.secret ? 'password' : 'text'}
         maxlength={p.max}
         data-nav
-        data-nav-default={typing ? '' : undefined}
+        data-nav-default
         bind:value={p.value}
         autocomplete="off"
         spellcheck="false"
@@ -87,7 +85,6 @@
       />
       {/if}
       {#if p.error}<p id="prompt-error" class="error" role="alert">{p.error}</p>{/if}
-      <Keyboard bind:value={p.value} autofocus={!typing} max={p.max} />
       </div>
       <div class="actions">
         <button class="btn" data-nav onclick={() => close(null)}>Cancelar</button>
@@ -99,7 +96,7 @@
 
 <style>
   /* Diálogo sóbrio (noemi-ui) com campo: cabeçalho em Bevan, corpo com o
-     campo e o teclado da tela, rodapé com linha e botões à direita. */
+     campo, rodapé com linha e botões à direita. */
   .backdrop {
     position: fixed;
     inset: 0;

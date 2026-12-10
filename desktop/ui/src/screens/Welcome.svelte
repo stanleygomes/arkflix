@@ -10,7 +10,7 @@
   import { pushHandler } from '../lib/input'
   import { focusDefault } from '../lib/nav'
   import { play } from '../lib/sound'
-  import { app, prompt, resetTo } from '../lib/state.svelte'
+  import { app, resetTo } from '../lib/state.svelte'
 
   type Kind = 'games' | 'cinema' | 'music'
   const KINDS: Record<Kind, { label: string; server: string; hint: string; host: string; icon: 'pad' | 'film' | 'music' }> = {
@@ -39,16 +39,6 @@
     }),
   )
 
-  async function ask(title: string, value: string, secret = false): Promise<string | null> {
-    let got: string | null = null
-    await prompt(title, value, 'OK', async (v) => {
-      got = secret ? v : v.trim()
-      return null
-    }, { max: secret ? 200 : 120, secret })
-    tick().then(focusDefault)
-    return got
-  }
-
   function next(suggest = '') {
     resetTo({ name: 'profile', id: 'main', setup: true, suggest })
   }
@@ -64,12 +54,12 @@
     try {
       let who: string
       if (kind === 'games') {
-        who = (await api.connectRemote(host, user, pass)).user
+        who = (await api.connectRemote(host.trim(), user.trim(), pass)).user
       } else if (kind === 'music') {
-        app.music = await api.connectMusic('main', host, user, pass)
+        app.music = await api.connectMusic('main', host.trim(), user.trim(), pass)
         who = app.music.user
       } else {
-        app.watch = await api.connectWatch('main', host, user, pass)
+        app.watch = await api.connectWatch('main', host.trim(), user.trim(), pass)
         who = app.watch.user
       }
       pass = ''
@@ -119,18 +109,18 @@
         login()
       }}
     >
-      <button type="button" class="field" data-nav data-nav-default onclick={async () => (host = (await ask('Endereço do servidor', host)) ?? host)}>
+      <label class="field">
         <span class="field-label">Servidor</span>
-        <span class="value" class:empty={!host}>{host || k.host}</span>
-      </button>
-      <button type="button" class="field" data-nav onclick={async () => (user = (await ask('Usuário', user)) ?? user)}>
+        <input type="text" data-nav data-nav-default bind:value={host} placeholder={k.host} autocomplete="url" spellcheck="false" />
+      </label>
+      <label class="field">
         <span class="field-label">Usuário</span>
-        <span class="value" class:empty={!user}>{user || 'Usuário'}</span>
-      </button>
-      <button type="button" class="field" data-nav onclick={async () => (pass = (await ask('Senha', '', true)) ?? pass)}>
+        <input type="text" data-nav bind:value={user} placeholder="Usuário" autocomplete="username" spellcheck="false" />
+      </label>
+      <label class="field">
         <span class="field-label">Senha</span>
-        <span class="value" class:empty={!pass}>{pass ? '•'.repeat(Math.min(pass.length, 12)) : 'Senha'}</span>
-      </button>
+        <input type="password" data-nav bind:value={pass} placeholder="Senha" autocomplete="current-password" />
+      </label>
       {#if error}<p class="error" role="alert"><span class="bang" aria-hidden="true">!</span>{error}</p>{/if}
       <button type="submit" class="btn primary wide" data-nav disabled={busy}>
         {busy ? 'Entrando…' : 'Entrar'}
@@ -178,14 +168,6 @@
     font-weight: 700;
     letter-spacing: -0.01em;
     font-size: clamp(1.9rem, 5vw, 2.4rem);
-  }
-  /* o anel de foco fica só no campo (o botão inteiro não ganha contorno) */
-  .field[data-nav]:focus-visible {
-    outline: none;
-  }
-  .field:focus-visible .value {
-    border-color: var(--focus);
-    box-shadow: 0 0 0 3px var(--focus);
   }
   .lead {
     color: var(--muted);
@@ -266,29 +248,6 @@
     font-size: 0.78rem;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-  }
-  .value {
-    display: block;
-    min-height: 2.9rem;
-    padding: 0.6rem 0.75rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    background: var(--balloon);
-    border: var(--edge) solid var(--outline);
-    border-radius: var(--radii-sm);
-    box-shadow: var(--hard-sm);
-    transition:
-      border-color var(--t) var(--ease),
-      box-shadow var(--t) var(--ease);
-  }
-  .field:hover .value {
-    border-color: var(--focus);
-    box-shadow: 4px 4px 0 var(--focus);
-  }
-  .value.empty {
-    color: var(--muted);
-    font-style: italic;
   }
   .wide {
     width: 100%;

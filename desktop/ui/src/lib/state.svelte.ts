@@ -198,7 +198,7 @@ export function glyphFamily(): Family {
   return app.family === 'generic' ? 'xbox' : app.family
 }
 
-/** Pede um texto (com teclado na tela). submit valida/salva: devolve erro ou null. */
+/** Pede um texto (digitado no teclado). submit valida/salva: devolve erro ou null. */
 export function prompt(
   title: string,
   value: string,

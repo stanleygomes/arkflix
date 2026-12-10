@@ -5,7 +5,7 @@
   // login: o app guarda um token (ou, no Subsonic, o par salgado t/s).
   import { api } from '../lib/api'
   import { play } from '../lib/sound'
-  import { app, confirm, go, prompt, toast } from '../lib/state.svelte'
+  import { app, confirm, go, toast } from '../lib/state.svelte'
   import type { Accounts } from '../lib/types'
   import Icon from './Icon.svelte'
 
@@ -14,9 +14,13 @@
   let acc = $state<Accounts | null>(null)
   let host = $state('')
   let user = $state('')
+  let pass = $state('')
+  let jError = $state('')
+  let mError = $state('')
   let busy = $state(false)
   let mHost = $state('')
   let mUser = $state('')
+  let mPass = $state('')
 
   async function load() {
     try {
@@ -31,16 +35,6 @@
     load()
   })
 
-  async function ask(title: string, value: string, max = 120) {
-    let got = ''
-    const ok = await prompt(title, value, 'Usar', async (v) => {
-      if (!v.trim()) return 'Não pode ficar vazio'
-      got = v.trim()
-      return null
-    }, { max })
-    return ok === null ? null : got
-  }
-
   // o perfil em uso ganha a conta na hora (a aba Filmes e séries já abre)
   async function syncCurrent() {
     if (profile === app.profile?.current) {
@@ -50,28 +44,26 @@
     }
   }
 
-  async function linkMusic() {
-    if (!mHost || !mUser) {
-      toast('Informe o endereço e o usuário', 'info')
+  async function linkMusic(e?: Event) {
+    e?.preventDefault()
+    if (!mHost.trim() || !mUser.trim() || !mPass) {
+      mError = 'Preencha endereço, usuário e senha'
       return
     }
     busy = true
-    let linked = false
-    await prompt('Senha do Navidrome', '', 'Conectar', async (pass) => {
-      try {
-        await api.connectMusic(profile, mHost, mUser, pass)
-        linked = true
-        return null
-      } catch (err) {
-        return (err as Error).message
-      }
-    }, { max: 200, secret: true })
-    busy = false
-    if (linked) {
+    mError = ''
+    try {
+      await api.connectMusic(profile, mHost.trim(), mUser.trim(), mPass)
+      mPass = ''
       play('accept')
       await load()
       await syncCurrent()
       toast(`Músicas conectadas: ${acc?.music.base}`, 'ok')
+    } catch (err) {
+      mError = (err as Error).message
+      play('error')
+    } finally {
+      busy = false
     }
   }
 
@@ -88,28 +80,26 @@
     }
   }
 
-  async function link() {
-    if (!host || !user) {
-      toast('Informe o endereço e o usuário', 'info')
+  async function link(e?: Event) {
+    e?.preventDefault()
+    if (!host.trim() || !user.trim() || !pass) {
+      jError = 'Preencha endereço, usuário e senha'
       return
     }
     busy = true
-    let linked = false
-    await prompt('Senha do Jellyfin', '', 'Vincular', async (pass) => {
-      try {
-        await api.connectWatch(profile, host, user, pass)
-        linked = true
-        return null
-      } catch (err) {
-        return (err as Error).message
-      }
-    }, { max: 200, secret: true })
-    busy = false
-    if (linked) {
+    jError = ''
+    try {
+      await api.connectWatch(profile, host.trim(), user.trim(), pass)
+      pass = ''
       play('accept')
       await load()
       await syncCurrent()
       toast(`Jellyfin vinculado: ${acc?.jellyfin.server || acc?.jellyfin.base}`, 'ok')
+    } catch (err) {
+      jError = (err as Error).message
+      play('error')
+    } finally {
+      busy = false
     }
   }
 
@@ -152,15 +142,24 @@
         </div>
       {:else}
         <p class="muted">Cada perfil usa a própria conta. Pro perfil infantil, use uma conta com controle dos pais no Jellyfin.</p>
-        <button class="field" data-nav onclick={async () => (host = (await ask('Endereço do Jellyfin', host)) ?? host)}>
-          <span class="field-label">Endereço</span> <span class="value" class:empty={!host}>{host || 'https://servidor.exemplo.com/cinema'}</span>
-        </button>
-        <button class="field" data-nav onclick={async () => (user = (await ask('Usuário do Jellyfin', user, 60)) ?? user)}>
-          <span class="field-label">Usuário</span> <span class="value" class:empty={!user}>{user || 'escolher'}</span>
-        </button>
-        <div class="row">
-          <button class="btn primary" data-nav disabled={busy || !host || !user} onclick={link}><Icon name="film" /> Vincular</button>
-        </div>
+        <form class="form" onsubmit={link} aria-label="Vincular o Jellyfin">
+          <label class="field">
+            <span class="field-label">Endereço</span>
+            <input type="text" data-nav bind:value={host} placeholder="https://servidor.exemplo.com/cinema" autocomplete="url" spellcheck="false" />
+          </label>
+          <label class="field">
+            <span class="field-label">Usuário</span>
+            <input type="text" data-nav bind:value={user} placeholder="Usuário" autocomplete="username" spellcheck="false" />
+          </label>
+          <label class="field">
+            <span class="field-label">Senha</span>
+            <input type="password" data-nav bind:value={pass} placeholder="Senha" autocomplete="current-password" />
+          </label>
+          {#if jError}<p class="error" role="alert">{jError}</p>{/if}
+          <div class="row">
+            <button type="submit" class="btn primary" data-nav disabled={busy}><Icon name="film" /> Vincular</button>
+          </div>
+        </form>
       {/if}
     </div>
 
@@ -176,15 +175,24 @@
         </div>
       {:else}
         <p class="muted">Navidrome ou outro servidor Subsonic (o arkflix-server também serve). Cada perfil usa a própria conta; o infantil só ouve.</p>
-        <button class="field" data-nav onclick={async () => (mHost = (await ask('Endereço do Navidrome', mHost)) ?? mHost)}>
-          <span class="field-label">Servidor de músicas</span> <span class="value" class:empty={!mHost}>{mHost || 'https://servidor.exemplo.com/music'}</span>
-        </button>
-        <button class="field" data-nav onclick={async () => (mUser = (await ask('Usuário do Navidrome', mUser, 60)) ?? mUser)}>
-          <span class="field-label">Conta de músicas</span> <span class="value" class:empty={!mUser}>{mUser || 'escolher'}</span>
-        </button>
-        <div class="row">
-          <button class="btn primary" data-nav disabled={busy || !mHost || !mUser} onclick={linkMusic}><Icon name="music" /> Conectar músicas</button>
-        </div>
+        <form class="form" onsubmit={linkMusic} aria-label="Conectar as músicas">
+          <label class="field">
+            <span class="field-label">Servidor de músicas</span>
+            <input type="text" data-nav bind:value={mHost} placeholder="https://servidor.exemplo.com/music" autocomplete="url" spellcheck="false" />
+          </label>
+          <label class="field">
+            <span class="field-label">Conta de músicas</span>
+            <input type="text" data-nav bind:value={mUser} placeholder="Usuário" autocomplete="username" spellcheck="false" />
+          </label>
+          <label class="field">
+            <span class="field-label">Senha das músicas</span>
+            <input type="password" data-nav bind:value={mPass} placeholder="Senha" autocomplete="current-password" />
+          </label>
+          {#if mError}<p class="error" role="alert">{mError}</p>{/if}
+          <div class="row">
+            <button type="submit" class="btn primary" data-nav disabled={busy}><Icon name="music" /> Conectar músicas</button>
+          </div>
+        </form>
       {/if}
     </div>
 
@@ -208,6 +216,14 @@
 </fieldset>
 
 <style>
+  .form {
+    display: grid;
+    gap: 0.9rem;
+  }
+  .error {
+    color: var(--danger);
+    font-weight: 700;
+  }
   /* grupo: sem caixa, régua de 3px em cima; cada conta é um cartão sóbrio */
   .accounts {
     display: flex;
@@ -263,29 +279,6 @@
     font-size: 0.78rem;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-  }
-  .value {
-    display: block;
-    min-height: 2.9rem;
-    padding: 0.6rem 0.75rem;
-    font-weight: 700;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    background: var(--balloon);
-    border: var(--edge) solid var(--outline);
-    border-radius: var(--radii-sm);
-    box-shadow: var(--hard-sm);
-  }
-  .field:hover .value,
-  .field:focus-visible .value {
-    border-color: var(--focus);
-    box-shadow: 4px 4px 0 var(--focus);
-  }
-  .value.empty {
-    color: var(--muted);
-    font-style: italic;
-    font-weight: 400;
   }
   .row {
     display: flex;

@@ -1,7 +1,6 @@
 <script lang="ts">
   import GameGrid from '../components/GameGrid.svelte'
   import HelpBar from '../components/HelpBar.svelte'
-  import Keyboard from '../components/Keyboard.svelte'
   import TopBar from '../components/TopBar.svelte'
   import { focusedGameId, toggleFavorite } from '../lib/actions'
   import { pushHandler } from '../lib/input'
@@ -64,9 +63,6 @@
     if (s.power) app.power = true
     else if (s.go) go(s.go)
   }
-  // quem usa teclado físico começa no campo; quem usa controle, no teclado na tela
-  const typing = app.family === 'keyboard'
-
   // F/Y favorita o resultado em foco (nos campos de texto o F digita)
   $effect(() =>
     pushHandler((a) => {
@@ -94,7 +90,7 @@
         id="search-input"
         type="text"
         data-nav
-        data-nav-default={typing ? '' : undefined}
+        data-nav-default
         bind:value={query}
         placeholder={app.watch?.connected || app.music?.connected ? `Jogo${app.watch?.connected ? ', filme, série' : ''}${app.music?.connected ? ', música' : ''} ou configuração` : 'Jogo, console ou configuração'}
         autocomplete="off"
@@ -107,7 +103,6 @@
           }
         }}
       />
-      <Keyboard bind:value={query} onsubmit={toResults} submitLabel="Ver resultados" autofocus={!typing} />
     </section>
     <section class="results" aria-live="polite" aria-labelledby="results-count">
       <p id="results-count" class="count">
