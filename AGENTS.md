@@ -97,7 +97,11 @@ animado dos anos 30. Decisões já tomadas:
 
 ## Git: commit + push sempre
 
-Toda iteração que mudar arquivo termina com commit e push. Sem perguntar.
+Toda iteração que mudar arquivo termina com commit e push **direto no
+`master`**. Sem perguntar, sem branch, sem PR (decisão do dono, 10/12/2026).
+Trabalho em etapas também vai pro `master`. Só a etapa que deixa a mudança
+pronta leva `feat`/`fix`/`perf`, que gera release. As etapas antes dela usam
+`refactor`, `test` ou `chore`, que não geram release.
 
 - Antes de responder: `git status`, `git add` só do que você mudou, commit,
   `git push` no `master`. Nada de `git add -A` às cegas.
