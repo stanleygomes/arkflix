@@ -1,32 +1,53 @@
-/* Visual: noemi-ui (skill da Noemi): neobrutalismo sóbrio com tempero de
-   desenho animado dos anos 30. Tema escuro de cinema antigo, três acentos
-   (vermelho = erro, mostarda = ação/destaque, verde-azulado = ok/info),
-   borda reta de 3px, cantos pequenos e irregulares, sombra dura sem blur.
-   Componentes de desenho (contorno à mão: .sketched) no máximo 2 tipos por
-   tela. Nada anima em loop: o app fica parado (WebKit gasta CPU à toa).
-   CRT só em momentos curtos (components/Crt.svelte); glitch só por evento. */
+/* Visual: noemi-ui (spec: a galeria do noemi-ui). Papel carvão (tema escuro
+   fixo), terracota como destaque e musgo de apoio, Fraunces nos títulos,
+   Inter no texto e IBM Plex Mono no técnico; borda de 1px, sombra só no que
+   flutua. Três acentos, um sentido cada: terracota = ação/destaque, musgo =
+   ok/info, vermelho = erro. Nada anima em loop: o app fica parado (WebKit
+   gasta CPU à toa); animação só em degraus curtos e ligada a evento. */
 
-@import '@fontsource/limelight/400.css';
-@import '@fontsource/bevan/400.css';
-@import '@fontsource/alegreya/400.css';
-@import '@fontsource/alegreya/400-italic.css';
-@import '@fontsource/alegreya/700.css';
-@import '@fontsource/special-elite/400.css';
-@import '@fontsource/courier-prime/400.css';
-@import '@fontsource/courier-prime/700.css';
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./fonts/inter-latin-wght-normal.woff2') format('woff2-variations'), url('./fonts/inter-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fraunces Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./fonts/fraunces-latin-opsz-normal.woff2') format('woff2-variations'), url('./fonts/fraunces-latin-opsz-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
+}
 
 :root {
-  /* tokens da noemi-ui, versão escura (cinema antigo) */
-  --n-bg: #17110c;
-  --n-card: #241a13;
-  --n-balloon: #2e2219;
-  --n-text: #f1e4c6;
-  --n-text-soft: #b9a588;
-  --n-outline: #e9daba;
-  --n-red: #e0574a;
-  --n-mustard: #e8b34a;
-  --n-teal: #5fa8a1;
-  --n-on-mustard: #24170f;
+  /* tokens do noemi-ui, versão escura (papel carvão) */
+  --n-bg: #1c1b18;
+  --n-card: #252420;
+  --n-balloon: #2b2a25;
+  --n-text: #ede9e4;
+  --n-text-soft: #a8a397;
+  --n-outline: #3a3832;
+  --n-control: #7a766b;
+  --n-red: #f2877a;
+  --n-mustard: #e08a64;
+  --n-teal: #a3bb86;
+  --n-on-mustard: #1c1b18;
+  --n-ink: #ede9e4;
+  --n-on-ink: #1c1b18;
+  --n-muted-bg: #33312c;
 
   /* nomes que o app inteiro já usa, apontando pros tokens */
   --bg: var(--n-bg);
@@ -38,26 +59,30 @@
   --text: var(--n-text);
   --muted: var(--n-text-soft);
   --outline: var(--n-outline);
+  --control: var(--n-control);
+  --ink: var(--n-ink);
+  --on-ink: var(--n-on-ink);
   --on-accent: var(--n-on-mustard);
-  --focus: var(--n-teal);
-  --shadow: var(--n-outline);
+  --focus: var(--n-mustard);
+  --shadow: rgb(0 0 0 / 0.45);
 
   --font-scale: 1;
-  --font-title: 'Limelight', serif;
-  --font-display: 'Limelight', serif;
-  --font-label: 'Bevan', serif;
-  --font-sub: 'Bevan', serif;
-  --font-body: 'Alegreya', serif;
-  --font-hud: 'Special Elite', monospace;
-  --font-mono: 'Courier Prime', monospace;
+  --font-title: 'Fraunces Variable', 'Fraunces', Georgia, serif;
+  --font-display: 'Fraunces Variable', 'Fraunces', Georgia, serif;
+  --font-label: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-sub: 'Fraunces Variable', 'Fraunces', Georgia, serif;
+  --font-body: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-hud: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
-  --edge: 3px;
-  --radii-sm: 8px 10px 7px 9px / 9px 7px 10px 8px;
-  --radii: 16px 20px 14px 18px / 18px 14px 20px 16px;
-  --hard: 4px 4px 0 var(--outline);
-  --hard-sm: 3px 3px 0 var(--outline);
-  --hard-up: 6px 6px 0 var(--outline);
-  --hard-cartoon: 6px 7px 0 var(--outline);
+  --edge: 1px;
+  --radii-sm: 10px;
+  --radii: 14px;
+  /* sombra só no que flutua (menus, diálogos, item em foco) */
+  --hard: none;
+  --hard-sm: none;
+  --hard-up: 0 10px 25px rgb(0 0 0 / 0.35);
+  --hard-cartoon: none;
   /* compatibilidade com os componentes antigos */
   --press: var(--outline);
   --press-2: var(--outline);
@@ -89,49 +114,40 @@ body {
   font-family: var(--font-body);
   line-height: 1.55;
   color: var(--text);
-  /* duas manchas de aquarela bem leves: mostarda em cima à esquerda,
-     verde-azulado embaixo à direita */
-  background:
-    radial-gradient(ellipse at 0% 0%, rgb(232 179 74 / 0.13), transparent 55%),
-    radial-gradient(ellipse at 100% 100%, rgb(95 168 161 / 0.12), transparent 55%),
-    var(--bg);
+  background: var(--bg);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
-/* títulos de cartaz: Limelight em mostarda, contorno e sombra dura */
+/* títulos: Fraunces, cor de texto, sem contorno nem sombra */
 h1,
 .title {
   font-family: var(--font-title);
-  font-weight: 400;
-  line-height: 1.05;
-  letter-spacing: 0.01em;
-  color: var(--accent);
-  -webkit-text-stroke: 1.5px var(--n-on-mustard);
-  paint-order: stroke fill;
-  /* aberração cromática leve e parada, de cópia de filme velha (só nos
-     títulos grandes): vermelho e verde-azulado a 1px. Por sombra de texto,
-     não por filtro SVG: no WebKit do app o filtro num título desenhava uma
-     caixa escura a partir do canto da tela. */
-  text-shadow:
-    -1.5px 0 rgb(224 87 74 / 0.6),
-    1.5px 0 rgb(95 168 161 / 0.6),
-    3px 3px 0 var(--outline);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--text);
   margin: 0;
 }
 h2,
 h3,
-.sub,
-.pixel:not(h1) {
-  font-family: var(--font-label);
-  font-weight: 400;
+.sub {
+  font-family: var(--font-sub);
+  font-weight: 600;
   line-height: 1.2;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.01em;
   margin: 0;
 }
-/* .pixel ficou de nome antigo: hoje é o rótulo em Bevan */
+.pixel:not(h1) {
+  font-family: var(--font-label);
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0;
+}
+/* .pixel ficou de nome antigo: hoje é o rótulo em Inter */
 .label {
   font-family: var(--font-label);
+  font-weight: 600;
   font-size: 0.78rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -139,7 +155,7 @@ h3,
 .hud,
 .meta {
   font-family: var(--font-hud);
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
 }
 .mono,
 code,
@@ -168,83 +184,76 @@ p {
   border: 0;
 }
 
-/* Botão sóbrio: retângulo de cantos irregulares, borda reta e sombra dura.
-   Sobe no hover/foco, afunda na sombra ao apertar. */
+/* Botão do noemi-ui: borda de 1px, cantos de 10px, sem sombra. Ação
+   principal em tinta (.primary), alvo grande: é app de TV, de controle na mão. */
 .btn {
   font-family: var(--font-label);
-  font-weight: 400;
-  font-size: 0.85rem;
+  font-weight: 600;
+  font-size: 0.9rem;
   line-height: 1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   color: var(--text);
   background: var(--surface);
-  border: var(--edge) solid var(--outline);
+  border: var(--edge) solid var(--control);
   border-radius: var(--radii-sm);
   padding: 0.75rem 1.25rem;
-  box-shadow: var(--hard);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  /* alvo grande: é app de TV, de controle na mão */
   min-height: 3.2rem;
-  transition:
-    transform var(--t) var(--ease),
-    box-shadow var(--t) var(--ease),
-    background var(--t) var(--ease);
 }
 .btn:hover,
 .btn[data-nav]:focus-visible {
-  transform: translate(-2px, -2px);
-  box-shadow: var(--hard-up);
+  background: var(--n-muted-bg);
 }
 .btn:active {
-  transform: translate(4px, 4px);
-  box-shadow: none;
+  background: var(--outline);
 }
 .btn.primary {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+}
+.btn.primary:hover,
+.btn.primary[data-nav]:focus-visible {
+  background: color-mix(in srgb, var(--ink) 86%, var(--bg));
 }
 .btn.danger {
   background: var(--danger);
+  border-color: var(--danger);
   color: var(--bg);
 }
 .btn.flat {
-  box-shadow: none;
+  background: transparent;
+  border-color: transparent;
 }
 .btn.flat:not([aria-pressed='true'], [aria-checked='true']):hover {
-  transform: none;
-  background: color-mix(in srgb, var(--outline) 8%, var(--surface));
+  background: var(--n-muted-bg);
 }
 .btn.small {
   padding: 0.45rem 0.8rem;
   min-height: 2.6rem;
-  font-size: 0.75rem;
-}
-.btn.small:not(.flat) {
-  box-shadow: var(--hard-sm);
+  font-size: 0.8rem;
 }
 .btn[aria-pressed='true'],
-.btn[aria-checked='true'] {
-  transform: translate(4px, 4px);
-  box-shadow: none;
+.btn[aria-checked='true'],
+.btn[aria-pressed='true']:is(:hover, :active, :focus, :focus-visible),
+.btn[aria-checked='true']:is(:hover, :active, :focus, :focus-visible) {
   background: var(--accent-2);
+  border-color: var(--accent-2);
   color: var(--bg);
 }
 .btn:disabled,
 .btn[aria-disabled='true'] {
-  transform: none;
-  box-shadow: none;
   background: var(--surface);
   color: var(--muted);
-  border-color: var(--muted);
+  border-color: var(--outline);
   cursor: not-allowed;
 }
 
-/* Foco: o que mais importa num app de controle. Anel verde-azulado de 3px e
-   o item sobe com a sombra maior (dá pra ver do sofá). */
+/* Foco: o que mais importa num app de controle. Anel terracota de 3px (dá
+   pra ver do sofá). */
 [data-nav] {
   outline: none;
   position: relative;
@@ -255,7 +264,7 @@ p {
   outline-offset: 3px;
   z-index: 2;
 }
-/* cursor de programa de cinema: ▶ ao lado do item em foco, parado */
+/* cursor: ▶ ao lado do item em foco, parado */
 [data-nav].cursor:focus::before {
   content: '▶' / '';
   position: absolute;
@@ -276,9 +285,8 @@ select {
   font-size: 1rem;
   color: var(--text);
   background: var(--balloon);
-  border: var(--edge) solid var(--outline);
+  border: var(--edge) solid var(--control);
   border-radius: var(--radii-sm);
-  box-shadow: var(--hard-sm);
   padding: 0.6rem 0.75rem;
   width: 100%;
   min-height: 2.75rem;
@@ -293,14 +301,14 @@ select {
 :is(input[type='text'], input[type='password'], input[type='search'], input[type='number'], textarea, select):focus {
   outline: none;
   border-color: var(--focus);
-  box-shadow: 4px 4px 0 var(--focus);
+  box-shadow: 0 0 0 4px rgb(224 138 100 / 0.35);
 }
 [aria-invalid='true'] {
   border-color: var(--danger) !important;
-  box-shadow: 3px 3px 0 var(--danger) !important;
+  box-shadow: 0 0 0 4px rgb(242 135 122 / 0.3) !important;
 }
 
-/* Cartão/painel sóbrio: fundo de cartão, borda reta, sombra dura. */
+/* Cartão/painel: fundo de cartão e borda de 1px. */
 .panel {
   background: var(--surface);
   border: var(--edge) solid var(--outline);
@@ -309,67 +317,55 @@ select {
   padding: 1.25rem;
 }
 
-/* Etiqueta (badge): datilografada, sem sombra. */
+/* Etiqueta (badge) do noemi-ui. */
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  min-height: 1.4rem;
-  font-family: var(--font-hud);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 0.25rem 0.5rem 0.1rem;
-  border: 2px solid var(--outline);
-  border-radius: 4px;
+  min-height: 1.5rem;
+  font-family: var(--font-label);
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--outline);
+  border-radius: 6px;
   color: var(--text);
-  background: var(--surface);
+  background: var(--n-muted-bg);
 }
 .chip.ok {
   background: var(--accent-2);
+  border-color: var(--accent-2);
   color: var(--bg);
 }
 .chip.warn {
   background: var(--accent);
+  border-color: var(--accent);
   color: var(--on-accent);
 }
 .chip.error {
   background: var(--danger);
+  border-color: var(--danger);
   color: var(--bg);
 }
 
-/* 🎬 Contorno à mão (componentes de desenho): a borda vai num ::before com
-   o filtro #sketch (components/Sketch.svelte), nunca no texto. */
+/* Moldura de destaque (cartaz, retrato, ingresso): cartão com borda de 1px.
+   O nome .sketched ficou de quando o contorno era à mão. */
 .sketched {
-  position: relative;
-  border-color: transparent !important;
   border-radius: var(--radii);
-  box-shadow: var(--hard-cartoon);
-}
-.sketched::before {
-  content: '';
-  position: absolute;
-  inset: calc(var(--edge) * -1);
   border: var(--edge) solid var(--outline);
-  border-radius: inherit;
-  filter: url(#sketch);
-  pointer-events: none;
 }
 
-/* 🎬 Carimbo: inclinado, borda dupla, letras em Bevan. Um por tela. */
+/* Selo (novidade, favorito, estreia): etiqueta pequena em terracota. */
 .stamp {
   display: inline-block;
   font-family: var(--font-label);
-  font-size: 0.85rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--danger);
-  border: var(--edge) double var(--danger);
-  border-radius: var(--radii-sm);
-  padding: 0.3rem 0.7rem;
-  transform: rotate(-4deg);
+  font-weight: 600;
+  font-size: 0.78rem;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 0.15rem 0.5rem;
 }
-/* carimbo de novidade: mostarda (o vermelho é só pra erro) */
 .stamp.new {
   color: var(--accent);
   border-color: var(--accent);
@@ -388,14 +384,6 @@ body.high-contrast {
   --focus: #ffd400;
   --on-accent: #000000;
   background: var(--bg);
-}
-body.high-contrast h1,
-body.high-contrast .title {
-  -webkit-text-stroke: 0;
-  text-shadow: none;
-}
-body.high-contrast .sketched::before {
-  filter: none;
 }
 body.high-contrast [data-nav]:focus {
   outline-width: 6px;
@@ -447,13 +435,13 @@ html.reduce-motion {
   background: var(--bg);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--muted);
+  background: var(--control);
   border: 3px solid var(--bg);
   border-radius: 6px;
 }
 
-/* barra de progresso sóbria: trilho de cartão, preenchimento verde-azulado
-   que anda em degraus */
+/* barra de progresso: trilho de cartão, preenchimento em musgo que anda em
+   degraus */
 .energy {
   display: block;
   width: min(22rem, 100%);
@@ -468,82 +456,4 @@ html.reduce-motion {
   height: 100%;
   background: var(--accent-2);
   transition: width 250ms steps(5);
-}
-
-/* glitch analógico (lib/glitch.ts): só ligado a evento (erro, troca de
-   perfil, fim de jogo), nunca de ambiente */
-html[data-glitch] .layer {
-  will-change: transform, filter;
-}
-html[data-glitch='static'] .layer {
-  animation: sig-static 0.26s steps(4) both;
-}
-html[data-glitch='jitter'] .layer {
-  animation: sig-jitter 0.26s steps(4) both;
-}
-html[data-glitch='degauss'] .layer {
-  animation: sig-degauss 1s steps(10) both;
-}
-html[data-glitch='hold'] .layer {
-  animation: sig-hold 0.7s steps(9) both;
-}
-@keyframes sig-static {
-  0% {
-    filter: brightness(0.55) contrast(1.2);
-    transform: translateX(2px);
-  }
-  50% {
-    filter: brightness(0.7);
-    transform: translateX(-1px);
-  }
-  100% {
-    filter: none;
-    transform: none;
-  }
-}
-@keyframes sig-jitter {
-  25% {
-    transform: translate(2px, -1px);
-  }
-  50% {
-    transform: translate(-1px, 1px);
-  }
-  75% {
-    transform: translate(1px, 0);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes sig-degauss {
-  0% {
-    filter: hue-rotate(60deg) saturate(1.4);
-    transform: skewX(3deg);
-  }
-  30% {
-    filter: hue-rotate(-35deg) saturate(1.2);
-    transform: skewX(-2deg);
-  }
-  60% {
-    filter: hue-rotate(15deg);
-    transform: skewX(0.8deg);
-  }
-  100% {
-    filter: none;
-    transform: none;
-  }
-}
-@keyframes sig-hold {
-  0% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-14vh);
-  }
-  51% {
-    transform: translateY(12vh);
-  }
-  100% {
-    transform: translateY(0);
-  }
 }

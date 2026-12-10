@@ -16,7 +16,6 @@
   import { current, focusEl } from '../lib/nav'
   import { pauseMusic, play } from '../lib/sound'
   import { app, back } from '../lib/state.svelte'
-  import { tubeMoment } from '../lib/tube.svelte'
   import type { WatchStream } from '../lib/types'
   import { clock, displayName, episodeTag, resumeAt } from '../lib/watch'
 
@@ -36,7 +35,6 @@
 
   let hls: Hls | null = null
   let reported = false // o servidor já sabe que começou (esta sessão)
-  let lit = false // o tubo já ligou neste filme (só na abertura, não ao trocar o áudio)
   let hideTimer = 0
   let tickTimer = 0
   let countTimer = 0
@@ -79,11 +77,6 @@
       const s = await api.watchPlay(id, audio, at)
       stream = s
       subtitle = -1
-      if (!lit) {
-        lit = true
-        // começa o filme: o momento curto do tubo ligando, com o nome
-        tubeMoment('on', displayName(s.item))
-      }
       await tick()
       const from = at >= 0 ? at : resumeAt(s.start, s.duration)
       attach(s, from)
@@ -420,8 +413,7 @@
 </main>
 
 <style>
-  /* Sem tubo e sem linhas aqui: o CRT só aparece no momento de abrir
-     (tubeMoment). O filme e os controles ficam limpos. */
+  /* O filme e os controles ficam limpos, sem efeito por cima. */
   .player {
     position: fixed;
     inset: 0;

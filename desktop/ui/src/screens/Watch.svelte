@@ -627,7 +627,6 @@
     background:
       radial-gradient(circle 11px at 0 50%, transparent 8px, var(--n-on-mustard) 8.5px 11px, transparent 11.5px),
       radial-gradient(circle 11px at 100% 50%, transparent 8px, var(--n-on-mustard) 8.5px 11px, transparent 11.5px);
-    filter: url(#sketch);
     pointer-events: none;
   }
 

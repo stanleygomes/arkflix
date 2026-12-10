@@ -91,29 +91,20 @@ dono mora em outro repo.
 
 ## Visual
 
-Segue a skill `noemi-ui` (Noemi): neobrutalismo sóbrio com tempero de desenho
-animado dos anos 30. Decisões já tomadas:
+Segue o noemi-ui (spec na galeria do noemi-ui). Decisões já tomadas:
 
-- **Tema escuro de cinema antigo, fixo** (tokens em `app.css`, `--n-*`).
-  Três acentos e um sentido cada: mostarda = ação/destaque, verde-azulado =
-  ok/info/foco, vermelho = erro. **Sem cor por console** (`applyPalette` só
-  limpa); o console aparece como etiqueta/nome, nunca pintando a tela.
-- Fontes locais (`@fontsource`): Limelight (títulos), Bevan (rótulos e
-  botões), Alegreya (texto), Special Elite (meta, etiquetas), Courier Prime
-  (código). Nada de fonte pixel, neon ou synthwave.
-- Sóbrio por padrão (borda reta 3px, `--radii-sm`, sombra dura `--hard`); no
-  máximo 2 tipos de componente de desenho (`.sketched`, `.stamp`...) por tela.
-- **CRT só em momento** (`lib/tube.svelte.ts`): abrir o app, começar filme,
-  fechar jogo (~1,6 s, depois some). **Glitch só por evento**: erro =
-  estática, trocar perfil = desmagnetizar. Nada de ambiente.
-- **Aberração cromática** (filtros `#chroma`/`#chroma-strong` em
-  `components/Sketch.svelte`): leve e parada nos `h1`, forte no momento de
-  CRT; nunca no texto corrido. **Textura de filme** (`components/Film.svelte`):
-  grão pintado uma vez + vinheta, parada. Alto contraste desliga os dois.
+- **Tema escuro fixo, papel carvão** (tokens em `app.css`, `--n-*`). Três
+  acentos, um sentido cada: terracota = ação/destaque/foco, musgo = ok/info,
+  vermelho = erro. **Sem cor por console**: o console aparece como etiqueta.
+- Fontes locais em `ui/src/fonts/`: Fraunces (títulos), Inter (texto e
+  botões), IBM Plex Mono (técnico). Nada de fonte pixel, neon ou synthwave.
+- Borda de 1px, `--radii-sm`, sombra só no que flutua. Sem CRT, glitch,
+  aberração cromática, textura de filme nem íris: nada disso existe mais.
 - **Nada anima em loop** (WebKit repinta e gasta CPU): animação em degraus
-  (`steps`), curta, ligada a um evento. Troca de tela = swap; recomeço = íris.
+  (`steps`), curta, ligada a um evento. Troca de tela = swap.
 - Sons de navegação ficam. Alto contraste troca os tokens; "reduzir
   animações" desliga tudo.
+- O app só consome o servidor: a administração mora no web (`web/`).
 
 ## Git: commit + push sempre
 

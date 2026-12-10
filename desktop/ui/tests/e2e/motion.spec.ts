@@ -70,13 +70,12 @@ test('animações: telas, abas, capa em foco, título, estrela e PLAYER 1 START'
   await expect(page.getByRole('dialog', { name: /Jogando/ })).toBeHidden({ timeout: 8000 })
 })
 
-test('trocar de perfil abre a tela nova numa íris', async ({ page, app }) => {
+test('trocar de perfil não deixa animação rodando', async ({ page, app }) => {
   await open(page, app)
   await switchProfile(page)
   await page.getByRole('button', { name: /^Jogador 1/ }).click()
-  await expect(page.locator('.iris')).toHaveCount(1)
-  await expect(page.locator('.iris')).toHaveCount(0, { timeout: 5000 })
   // depois, nada fica animando (só o que for infinito por engano aparece aqui)
+  await page.waitForTimeout(1500)
   const left = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').map((a) => (a as CSSAnimation).animationName ?? (a.effect as KeyframeEffect)?.target?.className))
   expect(left).toEqual([])
 })

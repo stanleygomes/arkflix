@@ -25,24 +25,16 @@ test('acessibilidade: fonte, alto contraste e animações aplicam na hora e pers
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('25.5px') // 17px × 1,5
 })
 
-test('tipografia da noemi-ui: título em Limelight, texto em Alegreya', async ({ page, app }) => {
+test('tipografia da noemi-ui: título em Fraunces, texto em Inter, nada animando', async ({ page, app }) => {
   await open(page, app)
   await settings(page)
   const h1 = await page.locator('h1').first().evaluate((el) => getComputedStyle(el).fontFamily)
-  expect(h1).toContain('Limelight')
+  expect(h1).toContain('Fraunces')
   const body = await page.locator('body').evaluate((el) => getComputedStyle(el).fontFamily)
-  expect(body).toContain('Alegreya')
-  await expect.poll(() => page.evaluate(() => document.fonts.check('16px Limelight'))).toBe(true)
-  // aberração cromática leve nos títulos e textura de filme parada no app
-  expect(await page.locator('h1').first().evaluate((el) => getComputedStyle(el).textShadow)).toContain('rgba(224, 87, 74')
-  expect(await page.locator('body').evaluate((el) => getComputedStyle(el).filter)).toBe('none')
-  await expect(page.locator('.film canvas')).toHaveCount(1)
-  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0)
-  // alto contraste tira os dois
-  await pickItem(page, 'Acessibilidade e som')
-  await page.getByRole('switch', { name: 'Alto contraste' }).click()
-  await expect(page.locator('.film')).toBeHidden()
+  expect(body).toContain('Inter')
+  await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Fraunces Variable"'))).toBe(true)
   expect(await page.locator('h1').first().evaluate((el) => getComputedStyle(el).textShadow)).toBe('none')
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0)
 })
 
 test('biblioteca: adicionar pasta e salvar procura os jogos de novo', async ({ page, app }) => {

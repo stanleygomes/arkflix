@@ -435,7 +435,7 @@
   }
   /* atual: mostarda 22% e barra de 4px na borda */
   .item[aria-current='page'] {
-    background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
     box-shadow: inset 4px 0 0 var(--accent);
   }
   .item :global(svg) {

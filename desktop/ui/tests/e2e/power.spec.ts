@@ -75,17 +75,3 @@ test('no navegador não há menu de energia', async ({ page, app }) => {
   await expect(page.locator('main')).toBeVisible()
   await expect(page.getByRole('button', { name: /^Energia/ })).toHaveCount(0)
 })
-
-test.describe('com animação', () => {
-  test.use({ reducedMotion: 'no-preference' })
-  test('ligar o app desktop liga a TV por um instante, e um botão pula', async ({ page, app }) => {
-    await asDesktop(page)
-    await page.goto(app.url)
-    await expect(page.locator('.tube.on')).toBeVisible()
-    await page.keyboard.press('Enter')
-    await expect(page.locator('.tube')).toHaveCount(0)
-    await page.goto(app.url)
-    await expect(page.locator('.tube.on')).toBeVisible()
-    await expect(page.locator('.tube')).toHaveCount(0, { timeout: 4000 }) // some sozinha
-  })
-})

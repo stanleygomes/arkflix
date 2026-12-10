@@ -6,7 +6,7 @@
 ![Tela inicial do arkflix: Mario Kart 64 em destaque e a fileira de jogos com capas](../docs/img/inicio.webp)
 
 App desktop de jogos, filmes, séries e músicas para Linux, Windows e macOS
-(Go + Svelte), feito para controle e TV, com visual de cinema antigo. Filmes e
+(Go + Svelte), feito para controle e TV, com o visual do noemi-ui. Filmes e
 séries vêm do seu servidor [Jellyfin](https://jellyfin.org), com player
 embutido; músicas, do [Navidrome](https://www.navidrome.org) (ou outro
 servidor Subsonic). Os jogos abrem no [RetroArch](https://www.retroarch.com)
@@ -182,11 +182,9 @@ Emuladores › BIOS mostra o que falta de cada console e abre a pasta certa.
 ## O app
 
 Interface pensada pra controle, com cara de cinema dos anos 30 (sistema
-noemi-ui): fundo escuro de sala de projeção, borda reta e sombra dura, cartazes,
-ingressos, rolo de filme e carimbos. Títulos na Limelight, rótulos na Bevan,
-texto corrido na Alegreya. A TV de tubo aparece só por um instante, ao ligar o
-app, começar um filme e fechar um jogo; nada fica animando parado. Sons de menu
-e trilha chiptune, tudo desligável.
+noemi-ui): tema escuro de papel carvão, terracota como destaque, borda de 1px,
+títulos em Fraunces, texto em Inter e código em IBM Plex Mono. Nada fica
+animando parado. Sons de menu e trilha chiptune, tudo desligável.
 
 | Tela | O que faz |
 | --- | --- |
@@ -299,20 +297,14 @@ volta depois. "Baixar pro PC" (álbum ou playlist) baixa os arquivos originais
 pra `~/Music/arkflix/<Artista>/<Álbum>/` (playlist: as faixas e um `.m3u8` em
 `Playlists/`), na Central, cancelável e continuando o que ficou pela metade;
 o que está no PC ganha o selo "No PC", toca do disco e abre sem internet.
-Conta admin num perfil adulto ganha Você › Músicas: escanear (acompanhado na
-Central), o último scan e os usuários (no Navidrome só leitura: ele cuida
-deles na interface web dele; no arkflix-server, o painel do Servidor arkflix
-cuida dos usuários e do envio de músicas). O perfil infantil ouve com a conta
-que o adulto vinculou, sem mexer em playlists, downloads nem no servidor.
+O perfil infantil ouve com a conta que o adulto vinculou, sem mexer em
+playlists, downloads nem no servidor. A administração (scan, usuários, envio)
+é feita no web, não no app.
 
 **Servidor arkflix.** Se a conta do Jellyfin do perfil (ou o RomM) for um
 `arkflix-server`, o app percebe sozinho (pelo `/arkflix/api/info`) e usa o
-mesmo token, sem guardar nada novo. Conta admin num perfil adulto ganha o item
-Você › Servidor arkflix: estado (bibliotecas, scan, metadados, quem está
-usando), "Escanear agora", usuários (criar, trocar senha, admin, apagar) e,
-com o servidor gravável, enviar arquivos (filme, episódio, ROM, BIOS, música,
-legenda; em segundo plano, cancelável na Central) e "Esconder do servidor" na
-página do filme, da série e do jogo. As listas são do usuário do servidor:
+mesmo token, sem guardar nada novo. A administração (estado, usuários,
+envio de arquivos) fica no web; o app só consome. As listas são do usuário do servidor:
 aba Listas em Filmes e séries, fileiras no Início dos jogos e "Adicionar à
 lista" nas páginas (o perfil infantil só vê).
 
@@ -355,7 +347,7 @@ desktop/
 │   ├── jellyfin/           cliente do Jellyfin e proxy local de mídia
 │   ├── subsonic/           cliente Subsonic (Navidrome) e proxy local de áudio
 │   ├── romm/               cliente do RomM (jogos e saves no servidor)
-│   ├── arkserver/          cliente da API própria do arkflix-server (admin e listas)
+│   ├── arkserver/          cliente da API própria do arkflix-server (listas)
 │   ├── gamepad/ input/     controle (evdev) e mapeamento pro RetroArch
 │   ├── httpapi/            a mesma API por HTTP + eventos (SSE)
 │   └── fixture/            ambiente falso dos testes
@@ -538,9 +530,8 @@ Smash Bros. Ultimate, via [SmashWiki](https://www.ssbwiki.com); os personagens
 pertencem à Nintendo, Sega, Bandai Namco, Konami, Capcom, Square Enix, SNK e
 Microsoft, e são usados aqui sem fins comerciais.
 
-As fontes do app (Limelight, Bevan, Alegreya e Courier Prime, SIL Open Font
-License; Special Elite, Apache 2.0) vêm dos pacotes `@fontsource` e são servidas
-pelo próprio app.
+As fontes do app (Inter, Fraunces e IBM Plex Mono, SIL Open Font License) ficam
+em `ui/src/fonts/` e são servidas pelo próprio app.
 
 Os arquivos próprios deste repositório ainda não têm uma licença definida.
 

@@ -517,7 +517,7 @@
     inset: 0;
     z-index: -1;
     filter: drop-shadow(3px 0 0 var(--outline)) drop-shadow(-3px 0 0 var(--outline)) drop-shadow(0 3px 0 var(--outline))
-      drop-shadow(0 -3px 0 var(--outline)) url(#sketch) drop-shadow(3px 4px 0 var(--outline));
+      drop-shadow(0 -3px 0 var(--outline)) drop-shadow(3px 4px 0 var(--outline));
     transition: filter var(--t) var(--ease);
   }
   .paper > span {
@@ -539,14 +539,14 @@
   .ticket:hover:not(:disabled) .paper,
   .ticket:focus-visible:not(:disabled) .paper {
     filter: drop-shadow(3px 0 0 var(--outline)) drop-shadow(-3px 0 0 var(--outline)) drop-shadow(0 3px 0 var(--outline))
-      drop-shadow(0 -3px 0 var(--outline)) url(#sketch) drop-shadow(5px 6px 0 var(--outline));
+      drop-shadow(0 -3px 0 var(--outline)) drop-shadow(5px 6px 0 var(--outline));
   }
   .ticket:active:not(:disabled) {
     transform: translate(3px, 4px);
   }
   .ticket:active:not(:disabled) .paper {
     filter: drop-shadow(3px 0 0 var(--outline)) drop-shadow(-3px 0 0 var(--outline)) drop-shadow(0 3px 0 var(--outline))
-      drop-shadow(0 -3px 0 var(--outline)) url(#sketch);
+      drop-shadow(0 -3px 0 var(--outline));
   }
   .ticket:disabled {
     color: var(--muted);
@@ -554,7 +554,7 @@
   }
   .ticket:disabled .paper {
     filter: drop-shadow(3px 0 0 var(--muted)) drop-shadow(-3px 0 0 var(--muted)) drop-shadow(0 3px 0 var(--muted))
-      drop-shadow(0 -3px 0 var(--muted)) url(#sketch);
+      drop-shadow(0 -3px 0 var(--muted));
   }
   .ticket:disabled .paper > span {
     background: var(--surface);

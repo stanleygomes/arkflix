@@ -1,17 +1,11 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
   import Boot from './components/Boot.svelte'
-  import Crt from './components/Crt.svelte'
-  import { glitch } from './lib/glitch'
-  import { tubeMoment } from './lib/tube.svelte'
   import ConfirmDialog from './components/ConfirmDialog.svelte'
   import Guide from './components/Guide.svelte'
   import Playing from './components/Playing.svelte'
   import PromptDialog from './components/PromptDialog.svelte'
   import PinDialog from './components/PinDialog.svelte'
-  import Iris from './components/Iris.svelte'
-  import Sketch from './components/Sketch.svelte'
-  import Film from './components/Film.svelte'
   import { screenIn, screenOut, type ScreenMotion } from './lib/motion'
   import PowerMenu from './components/PowerMenu.svelte'
   import Screensaver from './components/Screensaver.svelte'
@@ -104,7 +98,6 @@
       } else {
         const min = Math.round((e.seconds ?? 0) / 60)
         toast(min > 0 ? `${e.name}: ${min} min jogados` : `${e.name} fechado`, 'ok')
-        tubeMoment('off', 'Fim de jogo') // a TV desliga junto com o jogo
       }
       app.games = await api.refresh()
     })
@@ -129,14 +122,6 @@
     document.documentElement.style.setProperty('--font-scale', String(a.fontScale))
     setReducedMotion(a.reduceMotion)
     configure(a)
-  })
-
-  // trocar de perfil desmagnetiza a imagem
-  let lastProfile: string | undefined
-  $effect(() => {
-    const p = app.profile?.current
-    if (lastProfile !== undefined && p !== lastProfile) glitch('degauss')
-    lastProfile = p ?? ''
   })
 
   // arkflix-server do perfil: de novo ao trocar de perfil ou de conta
@@ -234,14 +219,10 @@
 <ConfirmDialog />
 <PromptDialog />
 <PinDialog />
-<Iris />
 <PowerMenu />
 <Guide />
 <Screensaver />
 <Restarting />
-<Film />
-<Crt />
-<Sketch />
 {#if app.ready}<Boot />{/if}
 
 <style>
