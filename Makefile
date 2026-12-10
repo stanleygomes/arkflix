@@ -24,7 +24,7 @@ BUILDBOT  := https://buildbot.libretro.com/nightly/linux/x86_64/latest
 APT_DEPS := build-essential pkg-config curl unzip flatpak \
   libgtk-3-dev libwebkit2gtk-4.1-dev
 
-.PHONY: server check-server help deps emulators build app-deps app-web app desktop-entry run run-web \
+.PHONY: check-infra server check-server help deps emulators build app-deps app-web app desktop-entry run run-web \
         check check-app check-app-desktop check-emulators clean \
         release-notes release-binaries release-install package
 
@@ -167,3 +167,6 @@ release-install: ## Baixa o app do último release que tiver (RELEASE=vX fixa)
 	tar -C $(BUILD) -xzf $(DIST)/download/*.tar.gz $(RELEASE_FILES)
 	@$(MAKE) --no-print-directory desktop-entry
 	@echo "✅ pronto: make run"
+
+check-infra: ## Falha se o repo público tiver pista de infra real
+	@bin/sem-infra.sh

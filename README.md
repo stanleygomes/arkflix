@@ -27,7 +27,7 @@ arkflix-server ── APIs: /        Jellyfin
 | --- | --- | --- |
 | Servidor (núcleo + 3 APIs) | [`server/`](server/README.md) | em construção; ainda não substitui os três |
 | App desktop (Linux, Windows, macOS) | [`app/`](app/README.md) | funciona com Jellyfin, Navidrome e RomM; jogos locais com emuladores |
-| App web | ainda no repo do solomon (`blog/frontend`) | provisório: vem pra cá |
+| App web | `web/` (a mover pra cá) | em andamento |
 | Página de download | [`site/`](site/) | no ar |
 
 ## Roteiro

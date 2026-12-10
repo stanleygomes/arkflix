@@ -1,7 +1,6 @@
-# Exemplo pra subir junto da stack atual (/opt/media-stack) sem mexer nela:
-# mesmas pastas, só leitura; dados próprios em /var/lib/arkflix-server.
-# O Caddy pode apontar um domínio novo (ou, no phase-out, os três atuais)
-# pra arkflix-server:8097.
+# Exemplo genérico: mesmas pastas de mídia (só leitura) e dados próprios em
+# ./dados. Ajuste os caminhos do host (lado esquerdo dos volumes).
+# Um proxy reverso (Caddy, Nginx...) pode apontar um domínio pra porta 8097.
 services:
   arkflix-server:
     build: .
@@ -15,7 +14,7 @@ services:
       ARKFLIX_SERVER_ADMIN_USER: ${ARKFLIX_SERVER_ADMIN_USER:-}
       ARKFLIX_SERVER_ADMIN_PASSWORD: ${ARKFLIX_SERVER_ADMIN_PASSWORD:-}
     volumes:
-      - /var/lib/arkflix-server:/data
-      - /var/media:/media:ro
+      - ./dados:/data
+      - ./midia:/media:ro
     ports:
       - "127.0.0.1:8097:8097"

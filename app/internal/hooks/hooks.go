@@ -1,6 +1,6 @@
 // Package hooks roda scripts do usuário em eventos do app (abrir e fechar
 // jogo), no mesmo esquema do ES-DE: executáveis em <dir>/<evento>/, em ordem
-// alfabética, em segundo plano. É assim que o backup dos saves do solomon
+// alfabética, em segundo plano. É assim que um backup dos saves
 // dispara ao fechar um jogo, sem o app saber nada de servidor.
 package hooks
 

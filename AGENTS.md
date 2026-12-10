@@ -7,10 +7,18 @@ Leia o [README](README.md) antes (o detalhe mora em `app/README.md` e
 
 Um servidor (`server/`) substitui Jellyfin, Navidrome e RomM: núcleo único +
 as três APIs compatíveis + a API própria. Os apps (desktop em `app/`, web
-ainda no solomon em `blog/frontend/src/{music,games,cinema}`) hoje falam com
+em `web/`) hoje falam com
 os três serviços antigos; o alvo é falarem só com o arkflix-server, e o app
 web vir pra este repo. Projeto pessoal e de portfólio: README e código
 apresentáveis. Mudou o estado de uma peça? Atualize a tabela do README.
+
+## Sem infra neste repo (público)
+
+O repo é público e agnóstico: nunca escreva IP, domínio real, hostname, chave,
+token, `.env` real, caminho de servidor, nome de projeto de hospedagem ou nome
+de outros projetos do dono. Exemplos usam `exemplo.com`/`localhost`. Antes de
+cada push: `make check-infra` (`bin/sem-infra.sh`; só placeholder genérico passa). Cada pessoa sobe o seu servidor; o deploy do
+dono mora em outro repo.
 
 ## Emuladores
 

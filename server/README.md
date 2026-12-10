@@ -7,7 +7,7 @@ Symfonium/play:Sub/Feishin na música, Argosy/muOS e o próprio app arkflix nos
 jogos.
 
 Escopo: **consumir** o que já está no disco. Você continua mandando mídia pras
-pastas (o `noah_dev` faz isso); o servidor escaneia, lista, toca, baixa e
+pastas (como preferir: rsync, cópia na mão); o servidor escaneia, lista, toca, baixa e
 sincroniza saves. O que falta no disco (sinopse, pôster, capa) vem da
 internet (veja Metadados). Com `--writable`, o painel de admin do app também
 envia arquivo e esconde item.
@@ -18,8 +18,8 @@ Ele lê as **mesmas pastas, só leitura**, e escreve só na pasta de dados dele
 (`--data`). `--writable` (ou `ARKFLIX_SERVER_WRITABLE=1`) libera o envio de
 arquivo e o "esconder" (move pra `--hidden`, padrão `<pai dos filmes>/escondidos`):
 ligue só depois do phase-out. Dá pra rodar do lado do Jellyfin/Navidrome/RomM até o phase-out,
-apontando um domínio novo pra porta 8097 (veja `compose.example.yml`). No dia
-da troca, o Caddy aponta os três domínios de hoje pra cá.
+na porta 8097 (veja `compose.example.yml`). No dia da troca, o proxy reverso
+apontando pros três serviços passa a apontar só pra cá.
 
 | Rota | API |
 | --- | --- |
@@ -32,10 +32,10 @@ da troca, o Caddy aponta os três domínios de hoje pra cá.
 ## Pastas (as mesmas de hoje)
 
 ```
---movies /var/media/Movies    Nome (Ano)/Nome (Ano).mkv, poster.jpg, .srt ao lado
---shows  /var/media/Shows     Série/Season 01/Série - S01E02 - Título.mkv
---music  /var/media/musicas   tags (ID3/Vorbis); sem tag, "Artista - Título"
---games  /var/media/jogos     roms/<console>/... e bios/<console>/... (layout do RomM)
+--movies /midia/Movies    Nome (Ano)/Nome (Ano).mkv, poster.jpg, .srt ao lado
+--shows  /midia/Shows     Série/Season 01/Série - S01E02 - Título.mkv
+--music  /midia/musicas   tags (ID3/Vorbis); sem tag, "Artista - Título"
+--games  /midia/jogos     roms/<console>/... e bios/<console>/... (layout do RomM)
 ```
 
 O scan roda ao subir e de hora em hora; só relê arquivo que mudou
@@ -139,11 +139,11 @@ Playlists do Navidrome e coleções do RomM viram listas do dono (as mesmas
 do painel do app, das playlists do Jellyfin/Subsonic e das coleções do
 RomM). Rodar de novo junta pelo nome e só acrescenta o que faltar.
 
-Na VPS (stack em `/opt/media-stack`, com o serviço `arkflix-server` montando
-`/var/lib/arkflix-server` em `/data` e `/var/media` em `/media`):
+Num servidor com Docker Compose (o serviço `arkflix-server` monta o diretório
+de dados em `/data` e a mídia em `/media`; os outros serviços já existentes
+seguem rodando):
 
 ```sh
-cd /opt/media-stack
 ark() { docker compose run --rm "$@"; }
 
 # 0. acervo escaneado (o import casa os itens pelo caminho)
@@ -151,10 +151,8 @@ ark arkflix-server scan
 
 # 1. cópia dos bancos SQLite com o serviço parado (o WAL vai pro .db)
 docker stop navidrome jellyfin
-sudo install -d -o 1000 -g 1000 /var/lib/arkflix-server/import
-sudo cp /var/lib/navidrome/navidrome.db /var/lib/jellyfin/config/data/jellyfin.db \
-  /var/lib/arkflix-server/import/
-sudo chown 1000:1000 /var/lib/arkflix-server/import/*.db
+mkdir -p ./dados/import
+cp /caminho/navidrome.db /caminho/jellyfin.db ./dados/import/
 docker start navidrome jellyfin
 
 # 2. Navidrome primeiro (senha de verdade). /music dele = /media/musicas aqui.
@@ -168,23 +166,22 @@ ark arkflix-server import navidrome --db /data/import/navidrome.db \
 ark arkflix-server import jellyfin --db /data/import/jellyfin.db --dry-run
 ark arkflix-server import jellyfin --db /data/import/jellyfin.db
 
-# 4. RomM: credenciais do romm.env, saves de /var/lib/romm/assets
-set -a; . /opt/media-stack/romm.env; set +a
-ark -v /var/lib/romm/assets:/romm-assets:ro arkflix-server import romm \
-  --dsn "$DB_USER:$DB_PASSWD@tcp(romm-db:3306)/${DB_NAME:-romm}" \
+# 4. RomM: credenciais do seu .env do RomM, saves da pasta de assets dele
+ark -v /caminho/romm/assets:/romm-assets:ro arkflix-server import romm \
+  --dsn "USUARIO:SENHA@tcp(romm-db:3306)/romm" \
   --assets /romm-assets --map /romm/library=/media/jogos --dry-run
 # (repete sem --dry-run)
 
 # 5. limpeza
-sudo rm -r /var/lib/arkflix-server/import
+rm -r ./dados/import
 ```
 
 O `romm-db` precisa estar na mesma rede do contêiner (mesmo compose); se não
 estiver, `--network <rede do romm-db>` no `docker compose run`. Rodando o
 binário direto no host, os caminhos do arkflix são os do host:
-`--map /media=/var/media` no Jellyfin, `--map /music=/var/media/musicas` no
-Navidrome, `--map /romm/library=/var/media/jogos` e `--assets
-/var/lib/romm/assets` no RomM.
+`--map /media=/CAMINHO/midia` no Jellyfin, `--map /music=/CAMINHO/midia/musicas`
+no Navidrome, `--map /romm/library=/CAMINHO/midia/jogos` e `--assets` com a
+pasta de assets do RomM.
 
 ## Desenvolvimento
 
