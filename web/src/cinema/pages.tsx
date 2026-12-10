@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { Info, Play, Search } from 'lucide-react'
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
+import { Info, Play } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   backdropUrl,
@@ -198,14 +198,8 @@ const SORTS: Array<[string, string, 'Ascending' | 'Descending']> = [
   ['DatePlayed', 'Vistos', 'Descending'],
 ]
 
-function norm(s: string) {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-}
-
 export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
   const [params, setParams] = useSearchParams()
-  const [text, setText] = useState('')
-  const q = useDeferredValue(text)
   const sort = SORTS.find(([k]) => k === params.get('ordem')) ?? SORTS[0]
   const genre = params.get('genero') ?? ''
   const seen = params.get('visto') ?? ''
@@ -229,21 +223,13 @@ export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
       }),
   })
   const genres = useQuery({ queryKey: ['cinema', 'genres', type], queryFn: () => getGenres([type]), staleTime: 10 * 60_000 })
-  const list = useMemo(() => {
-    const t = norm(q.trim())
-    const all = items.data?.Items ?? []
-    return t ? all.filter((i) => norm(`${i.Name} ${i.OriginalTitle ?? ''} ${i.ProductionYear ?? ''}`).includes(t)) : all
-  }, [items.data, q])
+  // busca só pela global (lupa do topo / Ctrl+K): aqui ficam os filtros
+  const list = items.data?.Items ?? []
   const label = type === 'Movie' ? 'Filmes' : 'Séries'
 
   return (
     <CinemaLayout title={label}>
-      <PageTitle kicker={type === 'Movie' ? 'Programação' : 'Maratona'} title={label}>
-        <label className="relative block w-full sm:w-[280px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-soft" aria-hidden="true" />
-          <input type="search" className="input w-full !pl-9" placeholder={`Filtrar ${label.toLowerCase()}`} aria-label={`Filtrar ${label.toLowerCase()}`} value={text} onChange={(e) => setText(e.target.value)} />
-        </label>
-      </PageTitle>
+      <PageTitle kicker={type === 'Movie' ? 'Programação' : 'Maratona'} title={label} />
       <div className="flex flex-wrap items-center gap-3">
         <select className="input cx-select" aria-label="Gênero" value={genre} onChange={(e) => set('genero', e.target.value)}>
           <option value="">Todos os gêneros</option>
