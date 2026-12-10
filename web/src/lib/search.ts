@@ -64,6 +64,22 @@ export function matchPages(query: string, apps: string[], limit = 5): Hit[] {
     .map((p) => ({ group: 'telas', key: `p:${p.href}`, title: p.title, sub: p.sub, href: p.href }))
 }
 
+export type Section = 'music' | 'games' | 'cinema'
+
+/** Seção da tela atual (/music, /games, /cinema); fora delas (início, contas) = null. */
+export function sectionOf(pathname: string): Section | null {
+  const m = /^\/(music|games|cinema)(\/|$)/.exec(pathname)
+  return m ? (m[1] as Section) : null
+}
+
+/** Texto da caixa de busca: dentro de uma seção busca só nela. */
+export function searchPlaceholder(section: Section | null): string {
+  if (section === 'cinema') return 'Buscar filmes e séries…'
+  if (section === 'music') return 'Buscar músicas, álbuns e artistas…'
+  if (section === 'games') return 'Buscar jogos…'
+  return 'Buscar em Music, Games, Cinema e telas…'
+}
+
 export function openServices(): Array<'music' | 'games' | 'cinema'> {
   const out: Array<'music' | 'games' | 'cinema'> = []
   if (musicSession()) out.push('music')
@@ -91,11 +107,10 @@ async function cinema(q: string, signal: AbortSignal): Promise<Hit[]> {
   return (r.Items ?? []).slice(0, 5).map((i) => ({ group: 'cinema' as const, key: `c:${i.Id}`, title: i.Name, sub: `${i.Type === 'Series' ? 'Série' : 'Filme'}${i.ProductionYear ? ` · ${i.ProductionYear}` : ''}`, img: posterUrl(i, 96), href: `/cinema/titulo/${i.Id}` }))
 }
 
-/** Busca nos serviços abertos ao mesmo tempo; um que falha não derruba os outros. */
-export async function searchAll(query: string, signal: AbortSignal): Promise<Hit[]> {
+/** Busca nos serviços abertos ao mesmo tempo (ou só em `apps`); um que falha não derruba os outros. */
+export async function searchAll(query: string, signal: AbortSignal, apps: Section[] = openServices()): Promise<Hit[]> {
   const q = query.trim()
   if (!q) return []
-  const apps = openServices()
   const jobs: Array<Promise<Hit[]>> = []
   if (apps.includes('music')) jobs.push(music(q, signal))
   if (apps.includes('games')) jobs.push(games(q, signal))

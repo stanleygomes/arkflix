@@ -23,3 +23,18 @@ describe('pesquisa global', () => {
     expect(g.map((x) => x.id)).toEqual(['telas', 'music', 'cinema'])
   })
 })
+
+describe('busca por seção', async () => {
+  const { sectionOf, searchPlaceholder } = await import('./search')
+  it('acha a seção pela rota', () => {
+    expect(sectionOf('/cinema/filmes')).toBe('cinema')
+    expect(sectionOf('/music/')).toBe('music')
+    expect(sectionOf('/games')).toBe('games')
+    expect(sectionOf('/')).toBeNull()
+    expect(sectionOf('/musicas')).toBeNull()
+  })
+  it('o texto da caixa diz onde busca', () => {
+    expect(searchPlaceholder('cinema')).toBe('Buscar filmes e séries…')
+    expect(searchPlaceholder(null)).toContain('Music, Games, Cinema')
+  })
+})

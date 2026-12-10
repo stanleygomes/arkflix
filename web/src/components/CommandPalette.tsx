@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { LoaderCircle, Search, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { groupHits, matchPages, openServices, searchAll, type Hit } from '../lib/search'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { groupHits, matchPages, openServices, searchAll, searchPlaceholder, sectionOf, type Hit } from '../lib/search'
 
-/** Pesquisa global (Ctrl+K / ⌘K): telas e, ao digitar, música, jogos e filmes ao mesmo tempo. */
+/** Pesquisa global (Ctrl+K / ⌘K). Dentro de Cinema, Music ou Games busca só ali; no início, em tudo. */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [query, setQuery] = useState('')
   const [debounced, setDebounced] = useState('')
@@ -12,6 +12,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const inputRef = useRef<HTMLInputElement>(null)
   const listId = useId()
   const navigate = useNavigate()
+  const section = sectionOf(useLocation().pathname)
 
   useEffect(() => {
     if (!open) return
@@ -27,10 +28,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     return () => clearTimeout(t)
   }, [query])
 
-  const apps = open ? openServices() : []
+  const apps = open ? openServices().filter((a) => !section || a === section) : []
   const remote = useQuery({
     queryKey: ['global-search', debounced, apps.join(',')],
-    queryFn: ({ signal }) => searchAll(debounced, signal),
+    queryFn: ({ signal }) => searchAll(debounced, signal, apps),
     enabled: open && debounced.length > 0,
     staleTime: 60_000,
   })
@@ -99,7 +100,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               setQuery(e.target.value)
               setActive(0)
             }}
-            placeholder="Buscar em Music, Games, Cinema e telas…"
+            placeholder={searchPlaceholder(section)}
             aria-label="Pesquisar"
             autoComplete="off"
             spellCheck={false}
