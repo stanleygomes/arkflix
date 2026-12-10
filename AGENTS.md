@@ -1,8 +1,20 @@
 # arkflix: instruções pra agentes
 
-Leia o [README](README.md) antes. Resumo do que importa:
+Leia o [README](README.md) antes (o detalhe mora em `app/README.md` e
+`server/README.md`; o da raiz fica curto, sem textão).
 
-- Só o app é código deste repo. Os emuladores são os Flatpaks do Flathub
+## Rumo do produto
+
+Um servidor (`server/`) substitui Jellyfin, Navidrome e RomM: núcleo único +
+as três APIs compatíveis + a API própria. Os apps (desktop em `app/`, web
+ainda no solomon em `blog/frontend/src/{music,games,cinema}`) hoje falam com
+os três serviços antigos; o alvo é falarem só com o arkflix-server, e o app
+web vir pra este repo. Projeto pessoal e de portfólio: README e código
+apresentáveis. Mudou o estado de uma peça? Atualize a tabela do README.
+
+## Emuladores
+
+- Os emuladores não são código deste repo: são os Flatpaks do Flathub
   (RetroArch, PPSSPP, PCSX2) e os cores vêm do buildbot do libretro
   (`make emulators`). Não volte a compilar emulador aqui.
 - Build em `build/`, fora do git.
