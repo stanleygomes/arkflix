@@ -5,13 +5,13 @@ test.describe('primeira vez', () => {
 
   test('tela de boas-vindas: entra no RomM e o nome do perfil vem de lá', async ({ page, app }) => {
     await page.goto(app.url)
-    await expect(page.getByRole('heading', { name: 'Bem-vindo!' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Entre na sua conta' })).toBeVisible()
     await page.keyboard.press('Escape') // sem "voltar" aqui
-    await expect(page.getByRole('heading', { name: 'Bem-vindo!' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Entre na sua conta' })).toBeVisible()
     await axe(page, 'boas-vindas')
 
-    const form = page.getByRole('form', { name: 'Entrar no servidor RomM' })
-    await form.getByRole('button', { name: 'Entrar com o servidor' }).click()
+    const form = page.getByRole('form', { name: 'Entrar em Games' })
+    await form.getByRole('button', { name: 'Entrar' }).click()
     await expect(page.getByRole('alert')).toContainText('Preencha')
 
     const fill = async (field: RegExp, value: string) => {
@@ -23,10 +23,10 @@ test.describe('primeira vez', () => {
     await fill(/^Usuário/, 'stanley')
     await fill(/^Senha/, 'errada')
     await expect(form.getByRole('button', { name: /^Senha/ })).toContainText('••••••')
-    await form.getByRole('button', { name: 'Entrar com o servidor' }).click()
+    await form.getByRole('button', { name: 'Entrar' }).click()
     await expect(page.getByRole('alert')).toContainText('senha')
     await fill(/^Senha/, 'senha123')
-    await form.getByRole('button', { name: 'Entrar com o servidor' }).click()
+    await form.getByRole('button', { name: 'Entrar' }).click()
 
     await expect(page.getByRole('heading', { name: 'Boas-vindas! Monte seu perfil' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Nome/ })).toContainText('Stanley')
@@ -41,11 +41,11 @@ test.describe('primeira vez', () => {
   test('tela de boas-vindas: escolhe o Jellyfin e já entra em filmes e séries', async ({ page, app }) => {
     await page.goto(app.url)
     const kinds = page.getByRole('radiogroup', { name: 'Entrar em' })
-    await expect(kinds.getByRole('radio', { name: /^Jogos/ })).toHaveAttribute('aria-checked', 'true')
-    await kinds.getByRole('radio', { name: /^Filmes e séries/ }).click()
-    await expect(kinds.getByRole('radio', { name: /^Filmes e séries/ })).toHaveAttribute('aria-checked', 'true')
-    const form = page.getByRole('form', { name: 'Entrar no Jellyfin' })
-    await expect(form.getByRole('button', { name: /^Servidor/ })).toContainText('jellyfin')
+    await expect(kinds.getByRole('radio', { name: /^Games/ })).toHaveAttribute('aria-checked', 'true')
+    await kinds.getByRole('radio', { name: /^Cinema/ }).click()
+    await expect(kinds.getByRole('radio', { name: /^Cinema/ })).toHaveAttribute('aria-checked', 'true')
+    const form = page.getByRole('form', { name: 'Entrar em Cinema' })
+    await expect(form.getByRole('button', { name: /^Servidor/ })).toContainText('/cinema')
     await axe(page, 'boas-vindas com Jellyfin')
 
     const fill = async (field: RegExp, value: string) => {
@@ -56,10 +56,10 @@ test.describe('primeira vez', () => {
     await fill(/^Servidor/, `${app.url}/fake-jellyfin`)
     await fill(/^Usuário/, 'stanley')
     await fill(/^Senha/, 'errada')
-    await form.getByRole('button', { name: 'Entrar com o servidor' }).click()
+    await form.getByRole('button', { name: 'Entrar' }).click()
     await expect(page.getByRole('alert')).toContainText('senha')
     await fill(/^Senha/, 'senha123')
-    await form.getByRole('button', { name: 'Entrar com o servidor' }).click()
+    await form.getByRole('button', { name: 'Entrar' }).click()
 
     await expect(page.getByRole('heading', { name: 'Boas-vindas! Monte seu perfil' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Nome/ })).toContainText('Stanley')
@@ -73,10 +73,10 @@ test.describe('primeira vez', () => {
   test('tela de boas-vindas: escolhe o Navidrome e já entra nas músicas', async ({ page, app }) => {
     await page.goto(app.url)
     const kinds = page.getByRole('radiogroup', { name: 'Entrar em' })
-    await kinds.getByRole('radio', { name: /^Músicas/ }).click()
-    await expect(kinds.getByRole('radio', { name: /^Músicas/ })).toHaveAttribute('aria-checked', 'true')
-    const form = page.getByRole('form', { name: 'Entrar no Navidrome' })
-    await expect(form.getByRole('button', { name: /^Servidor/ })).toContainText('navidrome')
+    await kinds.getByRole('radio', { name: /^Music/ }).click()
+    await expect(kinds.getByRole('radio', { name: /^Music/ })).toHaveAttribute('aria-checked', 'true')
+    const form = page.getByRole('form', { name: 'Entrar em Music' })
+    await expect(form.getByRole('button', { name: /^Servidor/ })).toContainText('/music')
     await axe(page, 'boas-vindas com Navidrome')
 
     const fill = async (field: RegExp, value: string) => {
@@ -87,7 +87,7 @@ test.describe('primeira vez', () => {
     await fill(/^Servidor/, `${app.url}/fake-navidrome`)
     await fill(/^Usuário/, 'stanley')
     await fill(/^Senha/, 'senha123')
-    await form.getByRole('button', { name: 'Entrar com o servidor' }).click()
+    await form.getByRole('button', { name: 'Entrar' }).click()
 
     await expect(page.getByRole('heading', { name: 'Boas-vindas! Monte seu perfil' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Nome/ })).toContainText('Stanley')
@@ -100,10 +100,16 @@ test.describe('primeira vez', () => {
 
   test('app novo abre na configuração do perfil: nome e personagem', async ({ page, app }) => {
     await page.goto(app.url)
-    await page.getByRole('button', { name: 'Jogar offline' }).click()
+    const form = page.getByRole('form', { name: 'Entrar em Games' })
+    for (const [field, value] of [[/^Servidor/, `${app.url}/fake-romm`], [/^Usuário/, 'stanley'], [/^Senha/, 'senha123']] as const) {
+      await form.getByRole('button', { name: field }).click()
+      await page.locator('#prompt-input').fill(value)
+      await page.keyboard.press('Enter')
+    }
+    await form.getByRole('button', { name: 'Entrar' }).click()
     await expect(page.getByRole('heading', { name: 'Boas-vindas! Monte seu perfil' })).toBeVisible()
     const start = page.getByRole('button', { name: 'Começar' })
-    await expect(start).toBeDisabled()
+    await expect(page.getByRole('button', { name: /^Nome/ })).toContainText('Stanley') // o nome vem do servidor
     await page.keyboard.press('Escape') // não pula
     await expect(page.getByRole('heading', { name: 'Boas-vindas! Monte seu perfil' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Voltar' })).toHaveCount(0)

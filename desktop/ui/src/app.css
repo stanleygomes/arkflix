@@ -355,22 +355,6 @@ select {
   border: var(--edge) solid var(--outline);
 }
 
-/* Selo (novidade, favorito, estreia): etiqueta pequena em terracota. */
-.stamp {
-  display: inline-block;
-  font-family: var(--font-label);
-  font-weight: 600;
-  font-size: 0.78rem;
-  color: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  padding: 0.15rem 0.5rem;
-}
-.stamp.new {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
 body.high-contrast {
   --bg: #000000;
   --surface: #111111;

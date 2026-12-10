@@ -1,7 +1,8 @@
 <script lang="ts">
-  // Primeira vez do app: entrar no RomM (jogos), no Jellyfin (filmes e
-  // séries) ou no Navidrome (músicas), ou usar offline. Depois vem a configuração do perfil. A senha só
-  // vai pro login (o app guarda um token); o outro servidor liga depois.
+  // Primeira vez do app: entrar em Games (RomM), Cinema (Jellyfin) ou Music
+  // (Subsonic). Cada um vale contra o arkflix-server (prefixos /games, /cinema,
+  // /music) ou um servidor legado. Depois vem a configuração do perfil. A senha
+  // só vai pro login (o app guarda um token); o resto liga depois.
   import { tick } from 'svelte'
   import Icon from '../components/Icon.svelte'
   import { api } from '../lib/api'
@@ -10,16 +11,13 @@
   import { play } from '../lib/sound'
   import { app, prompt, resetTo } from '../lib/state.svelte'
 
-  // o elenco: uma fileira parada de personagens em cima do cartão
-  const FACES = ['mario', 'link', 'samus', 'sonic', 'kirby', 'pikachu']
-
-  type Kind = 'romm' | 'jellyfin' | 'navidrome'
-  const KINDS: Record<Kind, { label: string; server: string; form: string; host: string; icon: 'cloud' | 'film' | 'music' }> = {
-    romm: { label: 'Jogos', server: 'RomM', form: 'Entrar no servidor RomM', host: 'meu-romm.duckdns.org', icon: 'cloud' },
-    jellyfin: { label: 'Filmes e séries', server: 'Jellyfin', form: 'Entrar no Jellyfin', host: 'meu-jellyfin.duckdns.org', icon: 'film' },
-    navidrome: { label: 'Músicas', server: 'Navidrome', form: 'Entrar no Navidrome', host: 'meu-navidrome.duckdns.org', icon: 'music' },
+  type Kind = 'games' | 'cinema' | 'music'
+  const KINDS: Record<Kind, { label: string; server: string; hint: string; host: string; icon: 'cloud' | 'film' | 'music' }> = {
+    games: { label: 'Games', server: 'RomM', hint: 'Jogos e saves na nuvem, com o login do seu servidor.', host: 'https://servidor.exemplo.com/games', icon: 'cloud' },
+    cinema: { label: 'Cinema', server: 'Jellyfin', hint: 'Filmes e séries, com o login do seu servidor.', host: 'https://servidor.exemplo.com/cinema', icon: 'film' },
+    music: { label: 'Music', server: 'Subsonic', hint: 'Músicas, com o login do seu servidor.', host: 'https://servidor.exemplo.com/music', icon: 'music' },
   }
-  let kind = $state<Kind>('romm')
+  let kind = $state<Kind>('games')
   const k = $derived(KINDS[kind])
 
   let host = $state('')
@@ -32,7 +30,7 @@
     tick().then(focusDefault)
   })
 
-  // aqui não tem "voltar": escolhe servidor ou offline
+  // aqui não tem "voltar": só entrar
   $effect(() =>
     pushHandler((a) => {
       if (app.prompt) return false
@@ -64,9 +62,9 @@
     error = ''
     try {
       let who: string
-      if (kind === 'romm') {
+      if (kind === 'games') {
         who = (await api.connectRemote(host, user, pass)).user
-      } else if (kind === 'navidrome') {
+      } else if (kind === 'music') {
         app.music = await api.connectMusic('main', host, user, pass)
         who = app.music.user
       } else {
@@ -87,16 +85,10 @@
 </script>
 
 <div class="welcome">
-  <main class="card panel sketched" aria-labelledby="welcome-title">
-    <span class="stamp" aria-hidden="true">Estreia</span>
-    <p class="logo" aria-hidden="true">Arkflix</p>
-    <ul class="cast" aria-hidden="true">
-      {#each FACES as f (f)}
-        <li><img src={`/avatars/${f}.png`} alt="" draggable="false" /></li>
-      {/each}
-    </ul>
-    <h1 id="welcome-title">Bem-vindo!</h1>
-    <p class="lead">Entre no RomM pra ver os jogos e guardar os saves na nuvem, no Jellyfin pra assistir filmes e séries ou no Navidrome pra ouvir música. Ou use só o que está neste computador.</p>
+  <main class="card" aria-labelledby="welcome-title">
+    <p class="logo">Arkflix</p>
+    <h1 id="welcome-title">Entre na sua conta</h1>
+    <p class="lead">{k.hint}</p>
 
     <div class="kinds" role="radiogroup" aria-label="Entrar em">
       {#each Object.entries(KINDS) as [id, info] (id)}
@@ -111,15 +103,14 @@
             error = ''
           }}
         >
-          <span class="kind-name"><Icon name={info.icon} /> {info.label}</span>
-          <span class="kind-server">{info.server}</span>
+          <Icon name={info.icon} /> {info.label}
         </button>
       {/each}
     </div>
 
     <form
       class="form"
-      aria-label={k.form}
+      aria-label={`Entrar em ${k.label}`}
       onsubmit={(e) => {
         e.preventDefault()
         login()
@@ -129,23 +120,20 @@
         <span class="field-label">Servidor</span>
         <span class="value" class:empty={!host}>{host || k.host}</span>
       </button>
-      <button type="button" class="field" data-nav onclick={async () => (user = (await ask(`Usuário do ${k.server}`, user)) ?? user)}>
+      <button type="button" class="field" data-nav onclick={async () => (user = (await ask('Usuário', user)) ?? user)}>
         <span class="field-label">Usuário</span>
-        <span class="value" class:empty={!user}>{user || 'seu usuário'}</span>
+        <span class="value" class:empty={!user}>{user || 'Usuário'}</span>
       </button>
-      <button type="button" class="field" data-nav onclick={async () => (pass = (await ask(`Senha do ${k.server}`, '', true)) ?? pass)}>
+      <button type="button" class="field" data-nav onclick={async () => (pass = (await ask('Senha', '', true)) ?? pass)}>
         <span class="field-label">Senha</span>
-        <span class="value" class:empty={!pass}>{pass ? '•'.repeat(Math.min(pass.length, 12)) : 'sua senha'}</span>
+        <span class="value" class:empty={!pass}>{pass ? '•'.repeat(Math.min(pass.length, 12)) : 'Senha'}</span>
       </button>
       {#if error}<p class="error" role="alert"><span class="bang" aria-hidden="true">!</span>{error}</p>{/if}
       <button type="submit" class="btn primary wide" data-nav disabled={busy}>
-        <Icon name="cloud" /> {busy ? 'Entrando…' : 'Entrar com o servidor'}
+        {busy ? 'Entrando…' : 'Entrar'}
       </button>
     </form>
-
-    <div class="or" aria-hidden="true"><span>ou</span></div>
-    <button class="btn wide" data-nav onclick={() => next()}><Icon name="play" /> Jogar offline</button>
-    <p class="muted small">O outro servidor liga depois: RomM em Configurações › Servidor, Jellyfin no perfil › Contas.</p>
+    <p class="muted small">Direto do seu servidor pra sua tela, sem escalas.</p>
   </main>
 </div>
 
@@ -158,21 +146,14 @@
     overflow-y: auto;
     padding: 1.5rem 1rem;
   }
-  /* 🎬 cartão de contorno à mão (1º tipo de desenho) + carimbo (2º) */
+  /* simples e minimalista, como o login do web */
   .card {
     position: relative;
     width: min(32rem, calc(100vw - 2rem));
     display: grid;
     gap: 1rem;
     padding: 1.75rem 2rem 1.5rem;
-  }
-  .stamp {
-    position: absolute;
-    inset-block-start: 1.1rem;
-    inset-inline-end: 1.1rem;
-    transform: rotate(6deg);
-    color: var(--accent);
-    border-color: var(--accent);
+    text-align: center;
   }
   .logo {
     font-family: var(--font-label);
@@ -181,30 +162,8 @@
     text-transform: uppercase;
     color: var(--muted);
   }
-  .cast {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    gap: 0.5rem;
-  }
-  .cast li {
-    display: grid;
-    place-items: center;
-    width: 2.6rem;
-    height: 2.6rem;
-    background: var(--balloon);
-    border: 2px solid var(--outline);
-    border-radius: var(--radii-sm);
-  }
-  .cast img {
-    width: 80%;
-    height: 80%;
-    object-fit: contain;
-    image-rendering: pixelated;
-  }
   h1 {
-    font-size: clamp(2.6rem, 6vw, 3.6rem);
+    font-size: clamp(1.9rem, 5vw, 2.4rem);
   }
   .lead {
     color: var(--muted);
@@ -220,9 +179,14 @@
     box-shadow: var(--hard-sm);
   }
   .kind {
-    display: grid;
-    justify-items: center;
-    gap: 0.2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    font-family: var(--font-label);
+    font-size: 0.85rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     min-height: 3.6rem;
     padding: 0.6rem;
     font: inherit;
@@ -257,20 +221,6 @@
   }
   .kind[aria-checked='true'][data-nav]:focus-visible {
     outline-color: var(--bg);
-  }
-  .kind-name {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-family: var(--font-label);
-    font-size: 0.85rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .kind-server {
-    font-family: var(--font-hud);
-    font-size: 0.8rem;
-    letter-spacing: 0.04em;
   }
 
   .form {
@@ -339,19 +289,6 @@
     font-size: 0.75rem;
     color: var(--bg);
     background: var(--danger);
-  }
-  .or {
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    font-family: var(--font-hud);
-    color: var(--muted);
-  }
-  .or::before,
-  .or::after {
-    content: '';
-    flex: 1;
-    border-top: var(--edge) solid var(--outline);
   }
   .small {
     font-size: 0.85rem;

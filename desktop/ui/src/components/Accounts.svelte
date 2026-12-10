@@ -153,7 +153,7 @@
       {:else}
         <p class="muted">Cada perfil usa a própria conta. Pro perfil infantil, use uma conta com controle dos pais no Jellyfin.</p>
         <button class="field" data-nav onclick={async () => (host = (await ask('Endereço do Jellyfin', host)) ?? host)}>
-          <span class="field-label">Endereço</span> <span class="value" class:empty={!host}>{host || 'ex.: filmes.exemplo.com'}</span>
+          <span class="field-label">Endereço</span> <span class="value" class:empty={!host}>{host || 'https://servidor.exemplo.com/cinema'}</span>
         </button>
         <button class="field" data-nav onclick={async () => (user = (await ask('Usuário do Jellyfin', user, 60)) ?? user)}>
           <span class="field-label">Usuário</span> <span class="value" class:empty={!user}>{user || 'escolher'}</span>
@@ -177,7 +177,7 @@
       {:else}
         <p class="muted">Navidrome ou outro servidor Subsonic (o arkflix-server também serve). Cada perfil usa a própria conta; o infantil só ouve.</p>
         <button class="field" data-nav onclick={async () => (mHost = (await ask('Endereço do Navidrome', mHost)) ?? mHost)}>
-          <span class="field-label">Servidor de músicas</span> <span class="value" class:empty={!mHost}>{mHost || 'ex.: musica.exemplo.com'}</span>
+          <span class="field-label">Servidor de músicas</span> <span class="value" class:empty={!mHost}>{mHost || 'https://servidor.exemplo.com/music'}</span>
         </button>
         <button class="field" data-nav onclick={async () => (mUser = (await ask('Usuário do Navidrome', mUser, 60)) ?? mUser)}>
           <span class="field-label">Conta de músicas</span> <span class="value" class:empty={!mUser}>{mUser || 'escolher'}</span>

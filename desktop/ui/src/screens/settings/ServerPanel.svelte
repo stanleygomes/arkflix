@@ -118,7 +118,7 @@
       usada pra entrar: o app guarda um token próprio, que você pode apagar no RomM.
     </p>
     <button class="field" data-nav data-nav-default onclick={async () => (host = (await ask('Endereço do servidor', host)) ?? host)}>
-      <span class="field-label">Endereço</span> <span class="value" class:empty={!host}>{host || 'ex.: meu-romm.duckdns.org'}</span>
+      <span class="field-label">Endereço</span> <span class="value" class:empty={!host}>{host || 'https://servidor.exemplo.com/games'}</span>
     </button>
     <button class="field" data-nav onclick={async () => (user = (await ask('Usuário do RomM', user, 60)) ?? user)}>
       <span class="field-label">Usuário</span> <span class="value" class:empty={!user}>{user || 'escolher'}</span>
