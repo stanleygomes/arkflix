@@ -1,7 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  BookmarkPlus,
-  Check,
   ChevronRight,
   Library,
   ListPlus,
@@ -21,16 +19,13 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
-import { useNd } from '../lib/useArk'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { albumTitle, coverUrl, formatTime, getLyrics, getSession, saveBookmark, subscribeSession, type LyricLine, type Song } from './api'
-import { toast } from './toast'
+import { albumTitle, coverUrl, formatTime, getLyrics, getSession, subscribeSession, type LyricLine, type Song } from './api'
 import './music.css'
 import {
   currentSong,
   cycleRepeat,
-  getPlayer,
   jumpTo,
   next,
   prev,
@@ -612,31 +607,12 @@ function LyricsPanel({ song }: { song: Song }) {
 }
 
 function NowExtras({ song }: { song: Song }) {
-  const nd = useNd()
-  const [saved, setSaved] = useState(false)
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <Rating id={song.id} initial={song.userRating} label={song.title} size="sm" tone="light" />
       <div className="flex gap-1">
         <button type="button" className="am-now__chip" onClick={() => openAddToPlaylist([song])}>
           <ListPlus className="h-4 w-4" aria-hidden="true" /> Playlist
-        </button>
-        <button
-          type="button"
-          className="am-now__chip"
-          title={`Guarda este ponto ${nd.no} (Gerenciar › Marcadores)`}
-          onClick={async () => {
-            try {
-              await saveBookmark(song.id, getPlayer().time)
-              setSaved(true)
-              toast(`Marcado em ${formatTime(getPlayer().time)}.`)
-              setTimeout(() => setSaved(false), 2000)
-            } catch {
-              toast('Não deu pra salvar o marcador.', 'error')
-            }
-          }}
-        >
-          {saved ? <Check className="h-4 w-4" aria-hidden="true" /> : <BookmarkPlus className="h-4 w-4" aria-hidden="true" />} Marcar
         </button>
       </div>
     </div>

@@ -22,9 +22,9 @@ const NAV: Array<{ to: string; label: string; match: (p: string) => boolean }> =
 export function MusicLayout({ children, title }: { children: ReactNode; title: string }) {
   const session = useMusicSession()
   const isArk = useArk().isArk
-  // Gerenciar só tem mais que Marcadores pra admin de um Navidrome de verdade
+  // Gerenciar só existe pra admin de um Navidrome de verdade
   const admin = useQuery({ queryKey: ['music', 'admin'], queryFn: isAdmin, staleTime: 10 * 60_000 }).data ?? false
-  const manageLabel = admin && !isArk ? 'Gerenciar' : 'Marcadores'
+  const canManage = admin && !isArk
   const { pathname, search } = useLocation()
   const qc = useQueryClient()
   const top = useRef<HTMLDivElement>(null)
@@ -54,9 +54,9 @@ export function MusicLayout({ children, title }: { children: ReactNode; title: s
           </span>
         ),
         // o arkflix-server não tem rádios da internet
-        nav: NAV.filter(({ to }) => !(isArk && to === '/music/radios')).map(({ to, label, match }) => ({
+        nav: NAV.filter(({ to }) => !(isArk && to === '/music/radios') && (canManage || to !== '/music/gerenciar')).map(({ to, label, match }) => ({
           to,
-          label: to === '/music/gerenciar' ? manageLabel : label,
+          label,
           active: match(pathname),
         })),
         actions: (

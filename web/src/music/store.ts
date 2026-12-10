@@ -287,12 +287,6 @@ export function playList(songs: Song[], start = 0, opts: { shuffle?: boolean } =
   load()
 }
 
-/** Toca uma faixa a partir de um ponto (marcador). */
-export function playAt(song: Song, seconds: number) {
-  set({ queue: [song], original: null, index: 0, shuffle: false })
-  load(seconds)
-}
-
 export function playSong(song: Song) {
   playList([song], 0, { shuffle: false })
 }

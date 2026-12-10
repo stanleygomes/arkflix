@@ -540,27 +540,6 @@ export async function isAdmin(): Promise<boolean> {
   return !!r.user?.adminRole
 }
 
-export interface Bookmark {
-  position: number
-  comment?: string
-  changed?: string
-  entry: Song
-}
-
-export async function getBookmarks(): Promise<Bookmark[]> {
-  const r = await rest<{ bookmarks?: { bookmark?: Bookmark[] } }>('getBookmarks')
-  return r.bookmarks?.bookmark ?? []
-}
-
-/** posição em segundos (a API guarda em ms) */
-export async function saveBookmark(id: string, seconds: number): Promise<void> {
-  await rest('createBookmark', { id, position: Math.round(seconds * 1000) })
-}
-
-export async function deleteBookmark(id: string): Promise<void> {
-  await rest('deleteBookmark', { id })
-}
-
 // ---------- administração (API nativa do Navidrome, só admin) ----------
 
 export interface NdUser {

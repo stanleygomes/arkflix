@@ -2,10 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Globe, LoaderCircle, Pencil, Play, Plus, RefreshCw, Trash } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  deleteBookmark,
   deleteRadio,
-  formatTime,
-  getBookmarks,
   getRadios,
   getScanStatus,
   isAdmin,
@@ -16,12 +13,12 @@ import {
 } from './api'
 import { NeedsRelogin, PlayersSection, ServerPanel, UsersSection } from './AdminSections'
 import { confirmAction, Modal } from './manage'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useNd } from '../lib/useArk'
 import { MusicLayout, PageTitle } from './MusicLayout'
-import { currentSong, playAt, playList, toggle, usePlayer } from './store'
+import { currentSong, playList, toggle, usePlayer } from './store'
 import { toast } from './toast'
-import { Bars, Cover, Empty, ErrorBox, RowSkeletons } from './ui'
+import { Bars, Empty, ErrorBox, RowSkeletons } from './ui'
 
 function useAdmin() {
   return useQuery({ queryKey: ['music', 'admin'], queryFn: isAdmin, staleTime: 10 * 60_000 }).data ?? false
@@ -189,7 +186,6 @@ const TABS: Array<[string, string, boolean]> = [
   ['painel', 'Painel', true],
   ['usuarios', 'Usuários', true],
   ['dispositivos', 'Dispositivos', true],
-  ['marcadores', 'Marcadores', false],
 ]
 
 export function ManagePage() {
@@ -198,21 +194,19 @@ export function ManagePage() {
   const isArk = nd.isArk
   const [params, setParams] = useSearchParams()
   // no arkflix-server a administração fica em /servidor (API própria)
+  // só admin de um Navidrome de verdade gerencia aqui; no arkflix-server é em /servidor
   const tabs = TABS.filter(([, , onlyAdmin]) => (admin && !isArk) || !onlyAdmin)
-  // sem Painel pra quem não administra: abre direto em Marcadores
+  if (!tabs.length) return <Navigate to={admin && isArk ? '/servidor' : '/music/'} replace />
   const tab = tabs.find(([k]) => k === params.get('aba'))?.[0] ?? tabs[0][0]
-  // só sobrou Marcadores: a página vira Marcadores, sem seletor de uma aba só
-  const single = tabs.length === 1
-  const pageTitle = single ? 'Marcadores' : 'Gerenciar'
   return (
-    <MusicLayout title={pageTitle}>
-      <PageTitle kicker={single ? 'Pontos salvos no Tocando agora' : `Direto ${nd.no}`} title={pageTitle} />
+    <MusicLayout title="Gerenciar">
+      <PageTitle kicker={`Direto ${nd.no}`} title="Gerenciar" />
       {admin && isArk && (
         <p className="m-0 text-soft">
           A administração deste servidor fica em <Link to="/servidor">Servidor</Link>.
         </p>
       )}
-      {!single && (
+      {tabs.length > 1 && (
         <div className="am-nav w-fit max-w-full" role="tablist" aria-label="Seções">
           {tabs.map(([k, label]) => (
             <a
@@ -249,13 +243,11 @@ export function ManagePage() {
           <PlayersSection />
         </NeedsRelogin>
       )}
-      {tab === 'marcadores' && <BookmarksSection bare={single} />}
     </MusicLayout>
   )
 }
 
-function Section({ title, kicker, children, bare = false }: { title: string; kicker: string; children: React.ReactNode; bare?: boolean }) {
-  if (bare) return <section className="space-y-4">{children}</section>
+function Section({ title, kicker, children }: { title: string; kicker: string; children: React.ReactNode }) {
   return (
     <section className="space-y-4">
       <header>
@@ -329,53 +321,6 @@ function LibrarySection() {
           <p className="m-0 text-[13px] text-soft">A completa relê tudo (tags e capas) e demora mais.</p>
         </div>
       </div>
-    </Section>
-  )
-}
-
-function BookmarksSection({ bare = false }: { bare?: boolean }) {
-  const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['music', 'bookmarks'], queryFn: getBookmarks })
-  return (
-    <Section title="Marcadores" kicker="Pontos salvos no Tocando agora" bare={bare}>
-      {q.isError && <ErrorBox error={q.error} />}
-      {q.isLoading ? (
-        <RowSkeletons count={2} />
-      ) : !q.data?.length ? (
-        <Empty title="Nenhum marcador">No Tocando agora, o botão “Marcar” guarda o ponto da música.</Empty>
-      ) : (
-        <ul className="am-panel list-none !p-2">
-          {q.data.map((b) => (
-            <li key={b.entry.id} className="am-row">
-              <Cover art={b.entry.coverArt} size={96} className="h-11 w-11 shrink-0 rounded-[6px]" />
-              <div className="min-w-0 flex-1">
-                <p className="am-row__title m-0 truncate">{b.entry.title}</p>
-                <p className="m-0 truncate text-[13px] text-soft">
-                  {b.entry.artist} · em {formatTime(b.position / 1000)} de {formatTime(b.entry.duration)}
-                </p>
-              </div>
-              <button type="button" className="am-btn !min-w-0 !min-h-[36px] !px-3 !text-[13px]" onClick={() => playAt(b.entry, b.position / 1000)}>
-                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" /> Continuar
-              </button>
-              <button
-                type="button"
-                className="am-icon-btn text-soft hover:!text-[var(--danger)]"
-                aria-label={`Apagar marcador de ${b.entry.title}`}
-                onClick={async () => {
-                  try {
-                    await deleteBookmark(b.entry.id)
-                    void qc.invalidateQueries({ queryKey: ['music', 'bookmarks'] })
-                  } catch {
-                    toast('Não deu pra apagar.', 'error')
-                  }
-                }}
-              >
-                <Trash className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </Section>
   )
 }
