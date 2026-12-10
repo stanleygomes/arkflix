@@ -18,6 +18,8 @@ services:
       ARKFLIX_SERVER_ADMIN_PASSWORD: ${ARKFLIX_SERVER_ADMIN_PASSWORD:?defina ARKFLIX_SERVER_ADMIN_PASSWORD}
       # web hospedado em outro endereço? Liste a origem dele (vírgula separa)
       ARKFLIX_SERVER_CORS_ORIGINS: ${ARKFLIX_SERVER_CORS_ORIGINS:-}
+      # enviar, esconder e apagar pelo web: ARKFLIX_SERVER_WRITABLE=1 e tire o :ro da mídia
+      ARKFLIX_SERVER_WRITABLE: ${ARKFLIX_SERVER_WRITABLE:-}
     volumes:
       - ./dados:/data
       - ./midia:/media:ro

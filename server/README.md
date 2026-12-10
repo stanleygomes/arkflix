@@ -9,8 +9,8 @@ jogos.
 Escopo: **consumir** o que já está no disco. Você continua mandando mídia pras
 pastas (como preferir: rsync, cópia na mão); o servidor escaneia, lista, toca, baixa e
 sincroniza saves. O que falta no disco (sinopse, pôster, capa) vem da
-internet (veja Metadados). Com `--writable`, o painel de admin do app também
-envia arquivo e esconde item.
+internet (veja Metadados). Com `--writable`, o painel de admin do web também
+envia arquivo e esconde item (dá pra restaurar; apagar de vez é só admin).
 
 ## Convivência com os três atuais
 
@@ -21,21 +21,32 @@ ligue só depois do phase-out. Dá pra rodar do lado do Jellyfin/Navidrome/RomM 
 na porta 8097 (veja `compose.example.yml`, na raiz do repo). No dia da troca, o proxy reverso
 apontando pros três serviços passa a apontar só pra cá.
 
-| Rota | API |
-| --- | --- |
-| `/rest/*` | Subsonic / OpenSubsonic (Navidrome) |
-| `/api/*`, `/assets/romm/*` | RomM |
-| `/arkflix/api/*` | API própria: status, usuários, envio, listas ([contrato](internal/api/admin/API.md)) |
-| `/app/*` | o web do arkflix (só com `--web-dir`; qualquer rota cai no `index.html`) |
-| `/health` | saúde, sem login |
-| o resto | Jellyfin |
+Cada API mora no seu prefixo. Cliente de terceiro só deixa trocar o endereço do
+servidor (nunca cabeçalho), então o serviço vai no caminho:
+
+| Rota | API | Endereço a cadastrar no app |
+| --- | --- | --- |
+| `/music/rest/*`, `/music/auth/login`, `/music/api/*` | Subsonic / OpenSubsonic + API nativa do Navidrome | apps de música (Symfonium, play:Sub, Feishin...): `https://exemplo.com/music` |
+| `/cinema/*` | Jellyfin | apps do Jellyfin (celular, TV, desktop): `https://exemplo.com/cinema` |
+| `/games/api/*`, `/games/assets/romm/*` | RomM | apps de jogos (Argosy, muOS...) e o app arkflix: `https://exemplo.com/games` |
+| `/api/v1/*` | API própria: status, usuários, envio, escondidos, listas | OpenAPI em `/api/v1/openapi.json`, Swagger em `/api/v1/docs` ([notas](internal/api/admin/API.md)) |
+| `/app/*` | o web do arkflix (só com `--web-dir`; qualquer rota cai no `index.html`) | navegador |
+| `/health` | saúde, sem login | |
+
+**App que não aceita caminho no endereço?** Dê um domínio ao serviço:
+`--music-host musica.exemplo.com`, `--cinema-host filmes.exemplo.com`,
+`--games-host jogos.exemplo.com` (`ARKFLIX_SERVER_MUSIC_HOST`, `..._CINEMA_HOST`,
+`..._GAMES_HOST`). Nesse domínio o serviço atende na raiz, como o original
+(`https://musica.exemplo.com/rest/ping`). O proxy reverso só precisa mandar o
+domínio pra porta do servidor, mantendo o cabeçalho `Host`. No app arkflix
+(web e desktop) basta o endereço do servidor: os prefixos entram sozinhos.
 
 `--web-dir` (`ARKFLIX_SERVER_WEB_DIR`) aponta pro build do `web/` feito com
 `ARKFLIX_WEB_BASE=/app/`; a imagem Docker da raiz já vem com ele. O web também
 pode morar em outro endereço: libere a origem dele nas três APIs com
 `--cors-origin https://app.exemplo.com` (repetível, ou
 `ARKFLIX_SERVER_CORS_ORIGINS=a,b`; `*` libera todas). Sem `--cors-origin`,
-cada API mantém o que já fazia (Jellyfin e `/arkflix/api` liberam tudo, Subsonic
+cada API mantém o que já fazia (Jellyfin e `/api/v1` liberam tudo, Subsonic
 e RomM nada); com ele, só as origens listadas recebem CORS, nas três.
 
 ## Pastas (as mesmas de hoje)
@@ -110,8 +121,9 @@ Jellyfin, coleção no RomM (só as ROMs), playlist no Subsonic (só as faixas).
   `rmm_`, consoles, ROMs com filtros, download (multidisco vira zip com `.m3u`),
   BIOS, capas, saves/states/screenshots por usuário em
   `<data>/romm/...`, props do jogo, coleções (= listas).
-- **arkflix** (`/arkflix/api`): info, status (bibliotecas, scan, metadados,
-  sessões), usuários, envio de arquivo, esconder, listas, capas. Aceita o
+- **arkflix** (`/api/v1`): info, status (bibliotecas, scan, metadados,
+  sessões), usuários, envio de arquivo, esconder (com listar, restaurar e apagar
+  de vez), listas, capas. Aceita o
   token do Jellyfin ou do RomM.
 
 Fora: HLS de áudio, cliente web embutido do Jellyfin, coleções virtuais e

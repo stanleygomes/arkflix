@@ -43,6 +43,8 @@ type Config struct {
 	// WebDir é o build do web (index.html + assets): servido em /app/, com
 	// fallback pro index.html. Vazio = não serve o web.
 	WebDir string
+	// MusicHost, CinemaHost e GamesHost: domínio (sem porta) onde o serviço atende na raiz.
+	MusicHost, CinemaHost, GamesHost string
 	// CORSOrigins são as origens (https://app.exemplo.com) que podem chamar as
 	// três APIs do navegador. Vazio = só o que cada API já liberava; "*" libera todas.
 	CORSOrigins []string
@@ -99,6 +101,9 @@ func Flags(fs *flag.FlagSet) *Config {
 	fs.StringVar(&c.TMDBKey, "tmdb-key", env("TMDB_KEY", ""), "chave da API do TMDB (filmes e séries)")
 	fs.BoolVar(&c.Metadata, "metadata", env("METADATA", "1") != "0", "busca capas e descrições na internet")
 	fs.StringVar(&c.Language, "language", env("LANGUAGE", "pt-BR"), "idioma dos metadados")
+	fs.StringVar(&c.MusicHost, "music-host", env("MUSIC_HOST", ""), "domínio onde a música (Subsonic/Navidrome) atende na raiz")
+	fs.StringVar(&c.CinemaHost, "cinema-host", env("CINEMA_HOST", ""), "domínio onde os filmes (Jellyfin) atendem na raiz")
+	fs.StringVar(&c.GamesHost, "games-host", env("GAMES_HOST", ""), "domínio onde os jogos (RomM) atendem na raiz")
 	fs.StringVar(&c.WebDir, "web-dir", env("WEB_DIR", ""), "pasta do build do web (servido em /app/)")
 	if v := env("CORS_ORIGINS", ""); v != "" {
 		stringList{&c.CORSOrigins}.Set(v)

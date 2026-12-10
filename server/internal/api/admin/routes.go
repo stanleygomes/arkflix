@@ -1,0 +1,103 @@
+package admin
+
+import (
+	"embed"
+	"github.com/stanleygomes/arkflix/server/internal/auth"
+	"io/fs"
+	"net/http"
+	"strings"
+)
+
+// route é uma rota da API. A tabela é a única fonte: monta o mux e o OpenAPI.
+type route struct {
+	Method, Path string
+	Level        level
+	Tag, Summary string
+	Fn           handlerFunc
+	Body         string // nome do schema do corpo JSON ("" = sem corpo ou multipart)
+	Multipart    bool
+	Status       int // resposta de sucesso (padrão 200)
+}
+
+func (a *api) routes() []route {
+	return []route{
+		{Method: "GET", Path: "/info", Level: public, Tag: "servidor", Summary: "Produto, versão, nome e se escreve em disco", Fn: a.info},
+		{Method: "GET", Path: "/me", Level: user, Tag: "servidor", Summary: "Usuário do token", Fn: a.me},
+		{Method: "GET", Path: "/openapi.json", Level: public, Tag: "servidor", Summary: "Este contrato (OpenAPI 3)", Fn: a.openapi},
+		{Method: "GET", Path: "/docs", Level: public, Tag: "servidor", Summary: "Swagger UI", Fn: a.docs},
+		{Method: "GET", Path: "/docs/{file}", Level: public, Tag: "servidor", Summary: "Arquivos do Swagger UI (embutidos)", Fn: a.docsFile},
+
+		{Method: "GET", Path: "/status", Level: admin, Tag: "admin", Summary: "Bibliotecas, scan, metadados e quem está usando", Fn: a.status},
+		{Method: "POST", Path: "/scan", Level: admin, Tag: "admin", Summary: "Dispara o scan", Fn: a.scan, Status: 202},
+		{Method: "GET", Path: "/users", Level: admin, Tag: "admin", Summary: "Lista usuários", Fn: a.users},
+		{Method: "POST", Path: "/users", Level: admin, Tag: "admin", Summary: "Cria usuário", Fn: a.createUser, Body: "NewUser", Status: 201},
+		{Method: "PATCH", Path: "/users/{id}", Level: admin, Tag: "admin", Summary: "Troca senha ou papel", Fn: a.patchUser, Body: "UserPatch"},
+		{Method: "DELETE", Path: "/users/{id}", Level: admin, Tag: "admin", Summary: "Apaga usuário", Fn: a.deleteUser, Status: 204},
+		{Method: "GET", Path: "/platforms", Level: admin, Tag: "admin", Summary: "Consoles do acervo", Fn: a.platforms},
+		{Method: "POST", Path: "/upload", Level: admin, Tag: "arquivos", Summary: "Envia arquivo pra pasta certa (exige writable)", Fn: a.upload, Multipart: true, Status: 201},
+
+		{Method: "POST", Path: "/items/{id}/hide", Level: admin, Tag: "arquivos", Summary: "Esconde o item (move pra pasta de escondidos; exige writable)", Fn: a.hide, Status: 204},
+		{Method: "POST", Path: "/items/{id}/refresh", Level: admin, Tag: "arquivos", Summary: "Busca os metadados do item de novo", Fn: a.refresh, Status: 202},
+		{Method: "GET", Path: "/items/{id}/image", Level: user, Tag: "arquivos", Summary: "Imagem do item (maxWidth, maxHeight)", Fn: a.image},
+		{Method: "GET", Path: "/hidden", Level: admin, Tag: "escondidos", Summary: "Lista o que foi escondido (caminho original, quando, quem, tipo)", Fn: a.listHidden},
+		{Method: "POST", Path: "/hidden/{id}/restore", Level: admin, Tag: "escondidos", Summary: "Devolve pro lugar de origem (exige writable)", Fn: a.restoreHidden, Status: 204},
+		{Method: "DELETE", Path: "/hidden/{id}", Level: admin, Tag: "escondidos", Summary: "Apaga de vez do disco (só admin; exige writable)", Fn: a.purgeHidden, Status: 204},
+
+		{Method: "GET", Path: "/lists", Level: user, Tag: "listas", Summary: "Listas do usuário", Fn: a.listLists},
+		{Method: "POST", Path: "/lists", Level: user, Tag: "listas", Summary: "Cria lista", Fn: a.createList, Body: "NewList", Status: 201},
+		{Method: "GET", Path: "/lists/{id}", Level: user, Tag: "listas", Summary: "Lista com os itens", Fn: a.getList},
+		{Method: "PATCH", Path: "/lists/{id}", Level: user, Tag: "listas", Summary: "Renomeia ou muda a lista", Fn: a.patchList, Body: "ListPatch"},
+		{Method: "DELETE", Path: "/lists/{id}", Level: user, Tag: "listas", Summary: "Apaga a lista", Fn: a.deleteList, Status: 204},
+		{Method: "POST", Path: "/lists/{id}/items", Level: user, Tag: "listas", Summary: "Põe itens na lista", Fn: a.addListItems, Body: "ItemIDs"},
+		{Method: "DELETE", Path: "/lists/{id}/items/{itemId}", Level: user, Tag: "listas", Summary: "Tira um item da lista", Fn: a.removeListItem, Status: 204},
+		{Method: "PUT", Path: "/lists/{id}/order", Level: user, Tag: "listas", Summary: "Reordena a lista", Fn: a.orderList, Body: "ItemIDs"},
+	}
+}
+
+//go:embed swagger/swagger-ui-bundle.js swagger/swagger-ui.css swagger/LICENSE
+var swaggerFS embed.FS
+
+const docsHTML = `<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>arkflix-server API</title>
+<link rel="stylesheet" href="docs/swagger-ui.css"></head>
+<body><div id="swagger"></div>
+<script src="docs/swagger-ui-bundle.js"></script>
+<script src="docs/init.js"></script></body></html>`
+
+const docsInit = `window.ui = SwaggerUIBundle({url: "openapi.json", dom_id: "#swagger", deepLinking: true, validatorUrl: null});`
+
+// GET /docs
+func (a *api) docs(w http.ResponseWriter, r *http.Request, _ *auth.User) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write([]byte(docsHTML))
+}
+
+// GET /docs/{file}
+func (a *api) docsFile(w http.ResponseWriter, r *http.Request, _ *auth.User) {
+	name := r.PathValue("file")
+	if name == "init.js" {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Write([]byte(docsInit))
+		return
+	}
+	sub, _ := fs.Sub(swaggerFS, "swagger")
+	if strings.ContainsAny(name, "/\\") {
+		fail(w, http.StatusNotFound, "não encontrado")
+		return
+	}
+	b, err := fs.ReadFile(sub, name)
+	if err != nil {
+		fail(w, http.StatusNotFound, "não encontrado")
+		return
+	}
+	switch {
+	case strings.HasSuffix(name, ".js"):
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	case strings.HasSuffix(name, ".css"):
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	default:
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	}
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Write(b)
+}

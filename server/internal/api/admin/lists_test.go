@@ -39,12 +39,12 @@ func names(its []itemT) string {
 func TestLists(t *testing.T) {
 	e := setup(t)
 	var l listT
-	e.must(201, "POST", "/arkflix/api/lists", e.admin, map[string]string{"name": " Fim de semana "}, &l)
+	e.must(201, "POST", "/api/v1/lists", e.admin, map[string]string{"name": " Fim de semana "}, &l)
 	if l.Name != "Fim de semana" || len(l.ID) != 32 || l.RID == 0 || l.Count != 0 || l.Kinds == nil || l.Cover != "" || l.UpdatedAt == "" {
 		t.Fatalf("criada: %+v", l)
 	}
-	e.must(400, "POST", "/arkflix/api/lists", e.admin, map[string]string{"name": " "}, nil)
-	base := "/arkflix/api/lists/" + l.ID
+	e.must(400, "POST", "/api/v1/lists", e.admin, map[string]string{"name": " "}, nil)
+	base := "/api/v1/lists/" + l.ID
 
 	// itens de qualquer tipo; ROM pelo id do RomM; repetido é ignorado
 	super, _ := e.k.Store.Item(context.Background(), e.ids.RomSuper)
@@ -62,7 +62,7 @@ func TestLists(t *testing.T) {
 		t.Fatalf("itens: %s", names(l.Items))
 	}
 	ep := l.Items[3]
-	if ep.Kind != "episode" || ep.SeriesName != "Série de Teste" || ep.Image != "/arkflix/api/items/"+e.ids.Ep2+"/image" {
+	if ep.Kind != "episode" || ep.SeriesName != "Série de Teste" || ep.Image != "/api/v1/items/"+e.ids.Ep2+"/image" {
 		t.Fatalf("episódio: %+v", ep)
 	}
 	rom := l.Items[0]
@@ -88,7 +88,7 @@ func TestLists(t *testing.T) {
 
 	// a lista é do admin: a nina não vê nem mexe
 	var ls []listT
-	e.must(200, "GET", "/arkflix/api/lists", e.nina, nil, &ls)
+	e.must(200, "GET", "/api/v1/lists", e.nina, nil, &ls)
 	if len(ls) != 0 {
 		t.Fatalf("nina vê: %+v", ls)
 	}
@@ -98,12 +98,12 @@ func TestLists(t *testing.T) {
 			t.Fatalf("nina %s %s: %d", c.m, c.p, code)
 		}
 	}
-	if code := e.call("GET", "/arkflix/api/lists", "", nil, nil); code != 401 {
+	if code := e.call("GET", "/api/v1/lists", "", nil, nil); code != 401 {
 		t.Fatalf("sem login: %d", code)
 	}
 
-	e.must(201, "POST", "/arkflix/api/lists", e.admin, map[string]string{"name": "A primeira"}, nil)
-	e.must(200, "GET", "/arkflix/api/lists", e.admin, nil, &ls)
+	e.must(201, "POST", "/api/v1/lists", e.admin, map[string]string{"name": "A primeira"}, nil)
+	e.must(200, "GET", "/api/v1/lists", e.admin, nil, &ls)
 	if len(ls) != 2 || ls[0].Name != "A primeira" || ls[1].Count != 5 || ls[1].Items != nil {
 		t.Fatalf("lista de listas: %+v", ls)
 	}
@@ -135,8 +135,8 @@ func TestListsEverywhere(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	var l listT
-	e.must(201, "POST", "/arkflix/api/lists", e.admin, map[string]string{"name": "Tudo"}, &l)
-	e.must(200, "POST", "/arkflix/api/lists/"+l.ID+"/items", e.admin,
+	e.must(201, "POST", "/api/v1/lists", e.admin, map[string]string{"name": "Tudo"}, &l)
+	e.must(200, "POST", "/api/v1/lists/"+l.ID+"/items", e.admin,
 		map[string]any{"ids": []string{e.ids.MovieBig, e.ids.RomSuper, e.ids.TrackBop}}, nil)
 	super, _ := e.k.Store.Item(ctx, e.ids.RomSuper)
 
@@ -198,15 +198,15 @@ func TestListsEverywhere(t *testing.T) {
 	r = e.subsonic(testkit.User, testkit.UserPass, "createPlaylist", "name", "Da Nina", "songId", e.ids.TrackBip)
 	ninaID := r["playlist"].(map[string]any)["id"].(string)
 	var ls []listT
-	e.must(200, "GET", "/arkflix/api/lists", e.nina, nil, &ls)
+	e.must(200, "GET", "/api/v1/lists", e.nina, nil, &ls)
 	if len(ls) != 1 || ls[0].ID != ninaID || ls[0].Name != "Da Nina" || ls[0].Count != 1 || !slices.Equal(ls[0].Kinds, []string{"track"}) {
 		t.Fatalf("lista da nina: %+v", ls)
 	}
 	// e uma lista só de filmes não vira playlist de música nem coleção
-	e.must(200, "POST", "/arkflix/api/lists/"+ninaID+"/items", e.nina, map[string]any{"ids": []string{e.ids.MovieNoYear}}, nil)
+	e.must(200, "POST", "/api/v1/lists/"+ninaID+"/items", e.nina, map[string]any{"ids": []string{e.ids.MovieNoYear}}, nil)
 	var filmes listT
-	e.must(201, "POST", "/arkflix/api/lists", e.nina, map[string]string{"name": "Filmes"}, &filmes)
-	e.must(200, "POST", "/arkflix/api/lists/"+filmes.ID+"/items", e.nina, map[string]any{"ids": []string{e.ids.MovieNoYear}}, nil)
+	e.must(201, "POST", "/api/v1/lists", e.nina, map[string]string{"name": "Filmes"}, &filmes)
+	e.must(200, "POST", "/api/v1/lists/"+filmes.ID+"/items", e.nina, map[string]any{"ids": []string{e.ids.MovieNoYear}}, nil)
 	r = e.subsonic(testkit.User, testkit.UserPass, "getPlaylists")
 	if got := r["playlists"].(map[string]any)["playlist"].([]any); len(got) != 1 {
 		t.Fatalf("playlists da nina: %+v", got)
@@ -219,7 +219,7 @@ func TestListsEverywhere(t *testing.T) {
 	// trocar as faixas pelo Subsonic não tira o filme da lista
 	e.subsonic(testkit.User, testkit.UserPass, "updatePlaylist", "playlistId", ninaID, "songIndexToRemove", "0")
 	var nl listT
-	e.must(200, "GET", "/arkflix/api/lists/"+ninaID, e.nina, nil, &nl)
+	e.must(200, "GET", "/api/v1/lists/"+ninaID, e.nina, nil, &nl)
 	if names(nl.Items) != "Filme Sem Ano" {
 		t.Fatalf("depois do update: %s", names(nl.Items))
 	}

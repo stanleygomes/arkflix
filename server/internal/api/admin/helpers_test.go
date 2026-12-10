@@ -60,7 +60,7 @@ func mb(tok string) string {
 // "Basic x" ou "" (sem login).
 func (e *env) req(method, path, auth string, body io.Reader, ctype string) (int, []byte) {
 	e.t.Helper()
-	r, err := http.NewRequest(method, e.srv.URL+path, body)
+	r, err := http.NewRequest(method, e.srv.URL+mounted(path), body)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -159,4 +159,18 @@ func (e *env) waitScan() {
 		time.Sleep(20 * time.Millisecond)
 	}
 	e.t.Fatal("scan não terminou")
+}
+
+// mounted põe o prefixo do serviço: os testes escrevem o caminho original
+// (Jellyfin, Subsonic, RomM) e o servidor monta cada um no seu prefixo.
+func mounted(path string) string {
+	switch {
+	case strings.HasPrefix(path, "/api/v1"):
+		return path
+	case strings.HasPrefix(path, "/rest"):
+		return "/music" + path
+	case strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/assets/romm"):
+		return "/games" + path
+	}
+	return "/cinema" + path
 }

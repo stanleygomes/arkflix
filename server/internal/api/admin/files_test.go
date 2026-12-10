@@ -17,7 +17,7 @@ type savedT struct{ Saved []string }
 func (e *env) upload(auth string, fs ...field) (int, []byte) {
 	e.t.Helper()
 	body, ct := multipartBody(e.t, fs...)
-	return e.req("POST", "/arkflix/api/upload", auth, body, ct)
+	return e.req("POST", "/api/v1/upload", auth, body, ct)
 }
 
 func (e *env) uploadOK(want string, fs ...field) {
@@ -156,7 +156,7 @@ func TestHide(t *testing.T) {
 	hidden := filepath.Join(e.k.Root, "escondidos")
 	e.k.Config.Hidden = hidden
 	hide := func(id string) (int, []byte) {
-		return e.req("POST", "/arkflix/api/items/"+id+"/hide", e.admin, nil, "")
+		return e.req("POST", "/api/v1/items/"+id+"/hide", e.admin, nil, "")
 	}
 
 	if code, raw := hide(e.ids.MovieBig); code != 403 || errMsg(t, raw) != "servidor em modo só leitura" {
@@ -164,7 +164,7 @@ func TestHide(t *testing.T) {
 	}
 	e.k.Config.Writable = true
 	defer e.waitScan()
-	if code, _ := e.req("POST", "/arkflix/api/items/"+e.ids.MovieBig+"/hide", e.nina, nil, ""); code != 403 {
+	if code, _ := e.req("POST", "/api/v1/items/"+e.ids.MovieBig+"/hide", e.nina, nil, ""); code != 403 {
 		t.Fatalf("nina: %d", code)
 	}
 	if code, _ := hide("nada"); code != 404 {

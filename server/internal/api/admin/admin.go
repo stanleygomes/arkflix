@@ -1,6 +1,6 @@
-// Package admin é a API própria do arkflix-server (/arkflix/api): status,
-// scan, usuários, envio de arquivo, esconder item e listas. Contrato em
-// API.md (o app arkflix é construído em cima dele).
+// Package admin é a API própria do arkflix-server (/api/v1): status, scan,
+// usuários, envio de arquivo, esconder item (com restaurar) e listas. O
+// contrato é o OpenAPI em /api/v1/openapi.json (Swagger UI em /api/v1/docs).
 package admin
 
 import (
@@ -20,8 +20,9 @@ import (
 	"github.com/stanleygomes/arkflix/server/internal/store"
 )
 
-// Prefix é onde a API mora.
-const Prefix = "/arkflix/api"
+// Prefix é onde a API mora. O contrato (OpenAPI 3) sai em Prefix+"/openapi.json"
+// e o Swagger UI em Prefix+"/docs".
+const Prefix = "/api/v1"
 
 type api struct {
 	d       *deps.Deps
@@ -41,38 +42,13 @@ const (
 // handlerFunc recebe o usuário logado (nil em rota pública).
 type handlerFunc func(w http.ResponseWriter, r *http.Request, u *auth.User)
 
-// New monta o handler de /arkflix/.
+// New monta o handler de /api/v1/.
 func New(d *deps.Deps) http.Handler {
 	a := &api{d: d, lists: lists.New(d.Store), started: time.Now().UTC()}
 	mux := http.NewServeMux()
-	h := func(pattern string, lv level, fn handlerFunc) {
-		method, path, _ := strings.Cut(pattern, " ")
-		mux.HandleFunc(method+" "+Prefix+path, a.wrap(lv, fn))
+	for _, rt := range a.routes() {
+		mux.HandleFunc(rt.Method+" "+Prefix+rt.Path, a.wrap(rt.Level, rt.Fn))
 	}
-	h("GET /info", public, a.info)
-	h("GET /me", user, a.me)
-
-	h("GET /status", admin, a.status)
-	h("POST /scan", admin, a.scan)
-	h("GET /users", admin, a.users)
-	h("POST /users", admin, a.createUser)
-	h("PATCH /users/{id}", admin, a.patchUser)
-	h("DELETE /users/{id}", admin, a.deleteUser)
-	h("GET /platforms", admin, a.platforms)
-	h("POST /upload", admin, a.upload)
-	h("POST /items/{id}/hide", admin, a.hide)
-	h("POST /items/{id}/refresh", admin, a.refresh)
-	h("GET /items/{id}/image", user, a.image)
-
-	h("GET /lists", user, a.listLists)
-	h("POST /lists", user, a.createList)
-	h("GET /lists/{id}", user, a.getList)
-	h("PATCH /lists/{id}", user, a.patchList)
-	h("DELETE /lists/{id}", user, a.deleteList)
-	h("POST /lists/{id}/items", user, a.addListItems)
-	h("DELETE /lists/{id}/items/{itemId}", user, a.removeListItem)
-	h("PUT /lists/{id}/order", user, a.orderList)
-
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { fail(w, http.StatusNotFound, "não encontrado") })
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cors(w, r)

@@ -86,7 +86,7 @@ func TestCORSNasTresAPIs(t *testing.T) {
 	ok := map[string]string{"Origin": "https://app.exemplo.com"}
 
 	// uma rota de cada API (Jellyfin, Subsonic, RomM, própria)
-	for _, url := range []string{"/System/Info/Public", "/rest/ping?f=json", "/api/heartbeat", "/arkflix/api/info"} {
+	for _, url := range []string{"/cinema/System/Info/Public", "/music/rest/ping?f=json", "/games/api/heartbeat", "/api/v1/info"} {
 		r := get(h, "GET", url, ok)
 		if got := r.Header().Get("Access-Control-Allow-Origin"); got != "https://app.exemplo.com" {
 			t.Errorf("%s: ACAO = %q (status %d)", url, got, r.Code)
@@ -97,7 +97,7 @@ func TestCORSNasTresAPIs(t *testing.T) {
 	}
 
 	// origem de fora não recebe nada, nem o * que o Jellyfin punha
-	for _, url := range []string{"/System/Info/Public", "/arkflix/api/info", "/rest/ping?f=json"} {
+	for _, url := range []string{"/cinema/System/Info/Public", "/api/v1/info", "/music/rest/ping?f=json"} {
 		r := get(h, "GET", url, map[string]string{"Origin": "https://outro.exemplo.com"})
 		if got := r.Header().Get("Access-Control-Allow-Origin"); got != "" {
 			t.Errorf("%s: origem de fora recebeu ACAO %q", url, got)
@@ -105,14 +105,14 @@ func TestCORSNasTresAPIs(t *testing.T) {
 	}
 
 	// preflight
-	r := get(h, "OPTIONS", "/rest/getAlbumList2", map[string]string{
+	r := get(h, "OPTIONS", "/music/rest/getAlbumList2", map[string]string{
 		"Origin": "https://app.exemplo.com", "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "authorization",
 	})
 	if r.Code != 204 || r.Header().Get("Access-Control-Allow-Origin") != "https://app.exemplo.com" ||
 		r.Header().Get("Access-Control-Allow-Headers") != "authorization" {
 		t.Fatalf("preflight: %d %v", r.Code, r.Header())
 	}
-	r = get(h, "OPTIONS", "/rest/ping", map[string]string{"Origin": "https://outro.exemplo.com", "Access-Control-Request-Method": "GET"})
+	r = get(h, "OPTIONS", "/music/rest/ping", map[string]string{"Origin": "https://outro.exemplo.com", "Access-Control-Request-Method": "GET"})
 	if r.Header().Get("Access-Control-Allow-Origin") != "" {
 		t.Fatalf("preflight de origem de fora liberado: %v", r.Header())
 	}
@@ -121,7 +121,7 @@ func TestCORSNasTresAPIs(t *testing.T) {
 func TestCORSAsterisco(t *testing.T) {
 	k := testkit.New(t)
 	k.Config.CORSOrigins = []string{"*"}
-	r := get(New(k.Deps), "GET", "/rest/ping?f=json", map[string]string{"Origin": "https://qualquer.exemplo.com"})
+	r := get(New(k.Deps), "GET", "/music/rest/ping?f=json", map[string]string{"Origin": "https://qualquer.exemplo.com"})
 	if r.Header().Get("Access-Control-Allow-Origin") != "*" {
 		t.Fatalf("ACAO = %q", r.Header().Get("Access-Control-Allow-Origin"))
 	}
@@ -142,7 +142,7 @@ func TestUmaContaEntraNasTresAPIs(t *testing.T) {
 		return rec
 	}
 
-	jf := do("POST", "/Users/AuthenticateByName", `{"Username":"`+testkit.User+`","Pw":"`+testkit.UserPass+`"}`, map[string]string{
+	jf := do("POST", "/cinema/Users/AuthenticateByName", `{"Username":"`+testkit.User+`","Pw":"`+testkit.UserPass+`"}`, map[string]string{
 		"Content-Type":  "application/json",
 		"Authorization": `MediaBrowser Client="web", Device="teste", DeviceId="d1", Version="1"`,
 	})
@@ -152,7 +152,7 @@ func TestUmaContaEntraNasTresAPIs(t *testing.T) {
 	}
 
 	form := url.Values{"grant_type": {"password"}, "username": {testkit.User}, "password": {testkit.UserPass}, "scope": {"me.read"}}
-	rm := do("POST", "/api/token", form.Encode(), map[string]string{"Content-Type": "application/x-www-form-urlencoded"})
+	rm := do("POST", "/games/api/token", form.Encode(), map[string]string{"Content-Type": "application/x-www-form-urlencoded"})
 	var rmBody struct {
 		AccessToken string `json:"access_token"`
 	}
@@ -163,12 +163,12 @@ func TestUmaContaEntraNasTresAPIs(t *testing.T) {
 	salt := "abc123def456"
 	sum := md5.Sum([]byte(testkit.UserPass + salt))
 	q := url.Values{"u": {testkit.User}, "t": {hex.EncodeToString(sum[:])}, "s": {salt}, "v": {"1.16.1"}, "c": {"teste"}, "f": {"json"}}
-	sb := do("GET", "/rest/ping?"+q.Encode(), "", nil)
+	sb := do("GET", "/music/rest/ping?"+q.Encode(), "", nil)
 	if sb.Code != 200 || !strings.Contains(sb.Body.String(), `"status":"ok"`) {
 		t.Fatalf("subsonic: %d %s", sb.Code, sb.Body.String())
 	}
 	q.Set("t", "00000000000000000000000000000000")
-	bad := do("GET", "/rest/ping?"+q.Encode(), "", nil)
+	bad := do("GET", "/music/rest/ping?"+q.Encode(), "", nil)
 	if !strings.Contains(bad.Body.String(), `"status":"failed"`) {
 		t.Fatalf("token errado passou: %s", bad.Body.String())
 	}

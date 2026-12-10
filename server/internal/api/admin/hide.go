@@ -106,8 +106,8 @@ func move(src, dst string) error {
 }
 
 // POST /items/{id}/hide: move pra <hidden>/<pasta da biblioteca>/<mesmo
-// caminho> e tira do acervo.
-func (a *api) hide(w http.ResponseWriter, r *http.Request, _ *auth.User) {
+// caminho>, tira do acervo e registra em hidden (dá pra restaurar).
+func (a *api) hide(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	ctx := r.Context()
 	if !a.d.Config.Writable {
 		failErr(w, errReadOnly)
@@ -133,8 +133,7 @@ func (a *api) hide(w http.ResponseWriter, r *http.Request, _ *auth.User) {
 		failErr(w, err)
 		return
 	}
-	type pair struct{ src, dst string }
-	var moves []pair
+	var moves []hiddenMove
 	for _, src := range srcs {
 		if !inside(root, src) {
 			fail(w, http.StatusBadRequest, "item fora da biblioteca")
@@ -149,13 +148,20 @@ func (a *api) hide(w http.ResponseWriter, r *http.Request, _ *auth.User) {
 			fail(w, http.StatusConflict, "já existe em escondidos: "+filepath.ToSlash(filepath.Join(filepath.Base(root), rel)))
 			return
 		}
-		moves = append(moves, pair{src, dst})
+		moves = append(moves, hiddenMove{Src: src, Dst: dst})
 	}
-	for _, m := range moves {
-		if err := move(m.src, m.dst); err != nil {
+	for i, m := range moves {
+		if err := move(m.Src, m.Dst); err != nil {
+			for _, done := range moves[:i] { // desfaz o que já foi
+				_ = move(done.Dst, done.Src)
+			}
 			internal(w, errors.Join(errors.New("esconder"), err))
 			return
 		}
+	}
+	if err := a.recordHidden(ctx, it, u, moves); err != nil {
+		internal(w, err)
+		return
 	}
 	// tira do acervo já (o item e o que mora dentro); o scan confirma
 	if _, err := a.d.Store.DB.ExecContext(ctx, `DELETE FROM items WHERE id = ? OR parent_id = ? OR series_id = ?
