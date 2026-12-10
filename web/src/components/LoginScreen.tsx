@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { LoginForm } from './LoginForm'
-import { APP_LABEL, type SignInResult } from '../lib/accounts'
+import { APP_LABEL, type ServerKind, type SignInResult } from '../lib/accounts'
 
 export function Brand() {
   return (
@@ -17,7 +17,9 @@ export function LoginScreen({
   note,
   onDone,
   footer,
+  kind,
 }: {
+  kind?: ServerKind
   heading?: string
   note?: string
   onDone: (r: SignInResult) => void
@@ -31,6 +33,7 @@ export function LoginScreen({
         <LoginForm
           heading={heading}
           note={note}
+          kind={kind}
           onDone={(r) => {
             if (r.failed.length === 0) return onDone(r)
             setWarning(r.failed.map((f) => `${APP_LABEL[f.app]}: ${f.message}`).join(' · '))

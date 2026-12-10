@@ -1,11 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { Clapperboard, Disc3, Download, Gamepad2, Plus } from 'lucide-react'
+import { Clapperboard, Disc3, Download, Gamepad2 } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Brand, LoginScreen } from '../components/LoginScreen'
+import { LoginScreen } from '../components/LoginScreen'
 import { ProfileGrid } from '../components/ProfileGrid'
 import { Shell } from '../components/Shell'
 import { APP_LABEL, APP_PATH, landingPath, safeNext, type AppId, type SignInResult } from '../lib/accounts'
+import { getResume } from '../cinema/api'
+import { getRoms } from '../games/api'
+import { getAlbumList } from '../music/api'
+import { Avatar } from '../components/Avatar'
 import { useProfiles, whoAnswered } from '../lib/profileStore'
 import { appsOf } from '../lib/profiles'
 import { useArk } from '../lib/useArk'
@@ -63,49 +67,103 @@ function WhoPage() {
   )
 }
 
-/** Hub: as seções que o perfil tem, sem formulário. */
+function saudacao(): string {
+  const h = new Date().getHours()
+  return h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
+}
+
+const SECTION: Record<AppId, { blurb: string; kind: string }> = {
+  music: { blurb: 'Seus álbuns, artistas e playlists.', kind: 'Navidrome ou Arkflix' },
+  games: { blurb: 'Sua biblioteca de jogos, com saves na nuvem.', kind: 'RomM ou Arkflix' },
+  cinema: { blurb: 'Filmes e séries pra continuar de onde parou.', kind: 'Jellyfin ou Arkflix' },
+}
+
+/** Uma linha do que o perfil estava fazendo naquele app (some se a API não responde). */
+function useHook(app: AppId, on: boolean): string | null {
+  const q = useQuery({
+    queryKey: ['hub-hook', app],
+    enabled: on,
+    staleTime: 2 * 60_000,
+    retry: 0,
+    queryFn: async (): Promise<string | null> => {
+      if (app === 'music') {
+        const [a] = await getAlbumList('recent', 1)
+        return a ? `Continue: ${a.name}${a.artist ? ` · ${a.artist}` : ''}` : null
+      }
+      if (app === 'games') {
+        const r = await getRoms({ lastPlayed: true, limit: 1 })
+        return r.items[0] ? `Último jogo: ${r.items[0].name}` : null
+      }
+      const r = await getResume()
+      const i = r.Items?.[0]
+      if (!i) return null
+      const title = i.SeriesName ? `${i.SeriesName} · ${i.Name}` : i.Name
+      return `Continuar assistindo: ${title}`
+    },
+  })
+  return on ? (q.data ?? null) : null
+}
+
+function SectionCard({ app, connected }: { app: AppId; connected: boolean }) {
+  const hook = useHook(app, connected)
+  const base = 'flex h-full min-h-[132px] flex-col items-start gap-2 rounded-[14px] px-4 py-5 text-left text-text no-underline transition-colors'
+  const tipo = app
+  return connected ? (
+    <Link to={APP_PATH[app]} className={`${base} border border-outline bg-card hover:border-control`}>
+      {APP_ICON[app]}
+      <span className="font-display text-[18px] font-semibold">{APP_LABEL[app]}</span>
+      <span className="text-sm text-soft">{hook ?? SECTION[app].blurb}</span>
+    </Link>
+  ) : (
+    <Link to={`/contas/nova?tipo=${tipo}`} className={`${base} border-2 border-dashed border-outline text-soft hover:border-control hover:text-text`}>
+      {APP_ICON[app]}
+      <span className="font-display text-[18px] font-semibold">{APP_LABEL[app]}</span>
+      <span className="text-sm">Conectar · {SECTION[app].kind}</span>
+    </Link>
+  )
+}
+
+/** Hub: quem está usando, e as 3 seções (com gancho se há conta, "Conectar" se não há). */
 function Hub() {
-  const { profile } = useProfiles()
+  const { state, profile } = useProfiles()
   const apps = appsOf(profile)
   const arkAdmin = useArk().isAdmin
+  if (!profile) return null
+  const data = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
     <Shell wide bare>
-      <div className="pt-10 sm:pt-14">
-        <Brand />
-        <section aria-label="Seus apps" className="mx-auto mt-10 max-w-[560px]">
-          {apps.length > 0 ? (
-            <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
-              {apps.map((app) => (
-                <li key={app}>
-                  <Link
-                    to={APP_PATH[app]}
-                    className="flex h-full flex-col items-center gap-2 rounded-[14px] border border-outline bg-card px-4 py-5 text-center text-text no-underline transition-colors hover:border-control"
-                  >
-                    {APP_ICON[app]}
-                    <span className="font-display text-[18px] font-semibold">{APP_LABEL[app]}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="m-0 text-center text-soft" role="status">Este perfil ainda não tem contas.</p>
-          )}
-          <p className="mt-4 mb-0 flex flex-wrap items-center justify-center gap-x-5">
-            <Link to="/contas/nova" className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-soft hover:text-text">
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Adicionar conta
+      <div className="pt-16 sm:pt-20">
+        <header className="mx-auto flex max-w-[640px] flex-wrap items-center gap-5">
+          <Avatar name={profile.name} color={profile.color} size={72} square />
+          <div className="min-w-0 flex-1">
+            <p className="m-0 text-sm capitalize text-soft">{data}</p>
+            <h1 className="m-0 font-display text-[34px] sm:text-[42px] font-medium leading-[1.1] tracking-tight">
+              {saudacao()}, {profile.name}
+            </h1>
+            <Link to={state.profiles.length > 1 ? '/perfis' : '/perfis?gerenciar=1'} className="inline-flex min-h-[44px] items-center text-sm font-medium text-soft hover:text-text">
+              {state.profiles.length > 1 ? 'Trocar de perfil' : 'Gerenciar perfis'}
             </Link>
-            {arkAdmin && (
+          </div>
+        </header>
+        <section aria-label="Seus apps" className="mx-auto mt-6 max-w-[640px]">
+          <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
+            {(['music', 'games', 'cinema'] as AppId[]).map((app) => (
+              <li key={app}>
+                <SectionCard app={app} connected={apps.includes(app)} />
+              </li>
+            ))}
+          </ul>
+          {arkAdmin && (
+            <p className="mt-3 mb-0 text-center">
               <Link to="/servidor" className="inline-flex min-h-[44px] items-center text-sm font-medium text-soft hover:text-text">
                 Administrar o servidor
               </Link>
-            )}
-          </p>
+            </p>
+          )}
         </section>
-        <DownloadBlock />
       </div>
-          </Shell>
+    </Shell>
   )
 }
 

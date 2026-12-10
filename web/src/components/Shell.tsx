@@ -3,6 +3,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CommandPalette } from './CommandPalette'
 import { ProfileMenu } from './ProfileMenu'
+import { useProfiles } from '../lib/profileStore'
+import { DesktopLine } from './DesktopLine'
 
 export interface ShellNavItem {
   to: string
@@ -48,6 +50,7 @@ export function Shell({
 }) {
   const [theme, setTheme] = useState<'light' | 'dark'>(currentTheme)
   const [searching, setSearching] = useState(false)
+  const hasProfile = !!useProfiles().profile
 
   // Ctrl+K / ⌘K abre a pesquisa global em qualquer tela
   useEffect(() => {
@@ -154,9 +157,10 @@ export function Shell({
 
       <footer className="mt-16 border-t border-outline py-6 text-text">
         <div className="mx-auto flex w-[min(var(--col),calc(100%-32px))] items-center justify-between gap-4 text-sm text-soft">
-          <p className="m-0">
-            Arkflix · Sua mídia preservada. A bordo, a salvo.
-          </p>
+          <div className="min-w-0 space-y-1">
+            <p className="m-0">Arkflix · Sua mídia preservada. A bordo, a salvo.</p>
+            {hasProfile && <DesktopLine />}
+          </div>
           <button
             type="button"
             onClick={toggleTheme}
