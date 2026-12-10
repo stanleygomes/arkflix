@@ -29,6 +29,7 @@ type Library struct {
 
 	mu     sync.Mutex
 	status Status
+	again  bool // pediram scan durante um scan: roda mais um no fim
 	// OnScanned roda depois de cada scan que terminou bem (ex.: avisar
 	// clientes pelo websocket). Opcional.
 	OnScanned func()
@@ -53,29 +54,43 @@ func (l *Library) Trigger() {
 }
 
 // Scan roda um scan completo e espera acabar. Se já houver um rodando,
-// devolve nil sem fazer nada.
+// devolve nil na hora, mas anota o pedido: o scan em andamento já pode ter
+// passado pelo que mudou (restaurar um arquivo, por exemplo), então ele roda
+// mais uma vez quando acabar.
 func (l *Library) Scan(ctx context.Context) error {
 	l.mu.Lock()
 	if l.status.Running {
+		l.again = true
 		l.mu.Unlock()
 		return nil
 	}
 	l.status = Status{Running: true, Started: time.Now()}
 	l.mu.Unlock()
 
-	n, err := l.scan(ctx)
+	for {
+		n, err := l.scan(ctx)
 
-	l.mu.Lock()
-	l.status.Running, l.status.Finished, l.status.Count = false, time.Now(), n
-	if err != nil {
-		l.status.Error = err.Error()
+		l.mu.Lock()
+		again := l.again && err == nil && ctx.Err() == nil
+		l.again = false
+		if again {
+			l.mu.Unlock()
+			if cb := l.OnScanned; cb != nil {
+				cb()
+			}
+			continue
+		}
+		l.status.Running, l.status.Finished, l.status.Count = false, time.Now(), n
+		if err != nil {
+			l.status.Error = err.Error()
+		}
+		cb := l.OnScanned
+		l.mu.Unlock()
+		if err == nil && cb != nil {
+			cb()
+		}
+		return err
 	}
-	cb := l.OnScanned
-	l.mu.Unlock()
-	if err == nil && cb != nil {
-		cb()
-	}
-	return err
 }
 
 // scan percorre as bibliotecas configuradas. Implementado em scan.go.
