@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import {
   BookmarkPlus,
   Check,
-  ChevronDown,
   ChevronRight,
   Library,
   ListPlus,
@@ -424,9 +423,6 @@ function NowPlaying() {
       <div className="am-now__shade" aria-hidden="true" />
       <div className="am-now__body">
         <div className="flex items-center justify-between">
-          <button ref={closeRef} type="button" onClick={() => setExpanded(false)} className={icon} aria-label="Fechar tocando agora">
-            <ChevronDown className="h-6 w-6" aria-hidden="true" />
-          </button>
           <p className="am-kicker m-0 !text-white/70">Tocando agora</p>
           <div className="flex gap-1">
             <button
@@ -446,6 +442,9 @@ function NowPlaying() {
               onClick={() => setPanel((p) => (p === 'queue' ? ('none') : 'queue'))}
             >
               <ListMusic className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button ref={closeRef} type="button" onClick={() => setExpanded(false)} className={icon} aria-label="Fechar tocando agora">
+              <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
         </div>
