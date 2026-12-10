@@ -26,6 +26,12 @@ function greeting(): string {
   return 'Boa noite'
 }
 
+/** Primeiro nome pra saudação: e-mail vira só a parte antes do @ ("music@x" → "Music"). */
+export function firstName(name = ''): string {
+  const first = name.split('@')[0].split(/[\s._-]+/)[0] ?? ''
+  return first.charAt(0).toUpperCase() + first.slice(1)
+}
+
 function AlbumShelf({ type, title, kicker }: { type: 'recent' | 'newest' | 'frequent' | 'random'; title: string; kicker?: string }) {
   const q = useQuery({ queryKey: ['music', 'albums', type], queryFn: () => getAlbumList(type, 15) })
   if (q.isSuccess && !q.data.length) return null
@@ -76,7 +82,7 @@ export function MusicHomePage() {
       <header className="space-y-1">
         <p className="am-kicker m-0">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         <h1 className="font-display text-[40px] sm:text-[52px] font-medium leading-[1.02] tracking-tight m-0">
-          {greeting()}, <span className="giz giz--sublinhado">{session?.name.split(' ')[0]}</span>
+          {greeting()}, <span className="giz giz--sublinhado">{firstName(session?.name)}</span>
         </h1>
       </header>
 
