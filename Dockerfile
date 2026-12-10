@@ -26,5 +26,5 @@ USER arkflix
 ENV ARKFLIX_SERVER_ADDR=:8097 ARKFLIX_SERVER_DATA=/data ARKFLIX_SERVER_WEB_DIR=/usr/share/arkflix/web
 EXPOSE 8097
 VOLUME /data
-HEALTHCHECK CMD ["/bin/sh", "-c", "exec 3<>/dev/tcp/127.0.0.1/8097"]
+HEALTHCHECK CMD ["/bin/bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8097"]
 ENTRYPOINT ["arkflix-server"]
