@@ -72,7 +72,7 @@ if [[ -z ${ARKFLIX_BUILD:-} ]] && make release-install; then
   :
 else
   step "sem binários prontos: compilando o app"
-  make app
+  make desktop
 fi
 
 step "comando $(basename "$launcher")"

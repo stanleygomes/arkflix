@@ -1,3 +1,7 @@
 build/
 home/
 server/arkflix-server
+.vercel/
+go.work.sum
+web/node_modules/
+web/dist/

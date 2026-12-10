@@ -61,20 +61,20 @@ jobs:
           ref: ${{ needs.release.outputs.tag }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: app/go.mod
-          cache-dependency-path: app/go.sum
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: app/web/package-lock.json
+          cache-dependency-path: desktop/ui/package-lock.json
       - name: Pacotes do sistema
         if: matrix.os != 'macos-15'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev nsis zip >/dev/null
       - name: Interface
-        run: cd app/web && npm ci --no-fund --no-audit && npm run build
+        run: cd desktop/ui && npm ci --no-fund --no-audit && npm run build
       - name: Instalador
         run: bin/package.sh ${{ matrix.target }} ${{ needs.release.outputs.tag }}
       - name: Anexar na release

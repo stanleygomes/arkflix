@@ -9,7 +9,7 @@ Um servidor de mídia só, no lugar de três: **Jellyfin** (filmes e séries),
 expõe as três APIs, então qualquer cliente desses serviços continua
 funcionando. Por cima, um app web e um app desktop próprios.
 
-![Tela inicial do arkflix](site/img/inicio.webp)
+![Tela inicial do arkflix](docs/img/inicio.webp)
 
 ## Peças
 
@@ -26,9 +26,8 @@ arkflix-server ── APIs: /        Jellyfin
 | Peça | Pasta | Estado |
 | --- | --- | --- |
 | Servidor (núcleo + 3 APIs) | [`server/`](server/README.md) | em construção; ainda não substitui os três |
-| App desktop (Linux, Windows, macOS) | [`app/`](app/README.md) | funciona com Jellyfin, Navidrome e RomM; jogos locais com emuladores |
+| App desktop (Linux, Windows, macOS) | [`desktop/`](desktop/README.md) | funciona com Jellyfin, Navidrome e RomM; jogos locais com emuladores |
 | App web | `web/` (a mover pra cá) | em andamento |
-| Página de download | [`site/`](site/) | no ar |
 
 ## Roteiro
 

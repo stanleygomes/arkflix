@@ -1,12 +1,12 @@
 # arkflix: instruções pra agentes
 
-Leia o [README](README.md) antes (o detalhe mora em `app/README.md` e
+Leia o [README](README.md) antes (o detalhe mora em `desktop/README.md` e
 `server/README.md`; o da raiz fica curto, sem textão).
 
 ## Rumo do produto
 
 Um servidor (`server/`) substitui Jellyfin, Navidrome e RomM: núcleo único +
-as três APIs compatíveis + a API própria. Os apps (desktop em `app/`, web
+as três APIs compatíveis + a API própria. Os apps (desktop em `desktop/`, web
 em `web/`) hoje falam com
 os três serviços antigos; o alvo é falarem só com o arkflix-server, e o app
 web vir pra este repo. Projeto pessoal e de portfólio: README e código
@@ -36,9 +36,9 @@ dono mora em outro repo.
   com `config_save_on_exit = "false"` (senão ele grava o acrescentado por cima).
 - `make deps` usa sudo: peça pro dono rodar (`! make deps`).
 
-## App (app/)
+## Desktop (desktop/)
 
-- Backend Go em `app/internal`, interface Svelte 5 + TypeScript em `app/web`.
+- Backend Go em `desktop/internal`, interface Svelte 5 + TypeScript em `desktop/ui`.
   Métodos exportados de `core.Service` são a API (Wails no desktop, HTTP no web):
   não exporte método que não deva ser chamado pela interface.
 - Fonte de jogos, metadados e saves entram por interface (`GameSource`,
@@ -60,7 +60,7 @@ dono mora em outro repo.
   RomM falso (`fixture.FakeRomM`, também em `/fake-romm` no `--fixture --test`;
   aceita Range e fica lento com `ARKFLIX_FAKE_ROMM_SLOW=<ms>`). A fila de
   downloads fica em `internal/core/downloads.go`.
-- Mudou o app? `make check-app` (Go com race, svelte-check, Vitest, Playwright
+- Mudou o app? `make check-desktop` (Go com race, svelte-check, Vitest, Playwright
   com axe). Tela nova ou mudada = teste de ponta a ponta + `axe(page, ...)` nela.
 - Acessibilidade é requisito: contraste AA (paletas testadas no Go), nome
   acessível contendo o texto visível, foco sempre visível, tudo navegável por
