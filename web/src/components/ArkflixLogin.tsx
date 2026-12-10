@@ -144,8 +144,8 @@ export function ArkflixLogin({
               type="submit"
               disabled={busy}
               aria-busy={busy}
-              className={`mt-1 flex h-[46px] w-full items-center justify-center gap-2 rounded-[10px] text-[15px] font-semibold text-on-ink transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-65 ${
-                ready ? 'bg-ink hover:bg-ink-hover' : 'bg-ink/45 hover:bg-ink/60'
+              className={`mt-1 flex h-[46px] w-full items-center justify-center gap-2 rounded-[10px] text-[15px] font-semibold transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-65 ${
+                ready ? 'bg-ink text-on-ink hover:bg-ink-hover' : 'border border-outline bg-muted-bg text-soft hover:border-control'
               }`}
             >
               {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}

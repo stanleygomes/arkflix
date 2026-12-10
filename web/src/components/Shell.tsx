@@ -92,9 +92,9 @@ export function Shell({
       </a>
 
       {bare && (
-        <div className="fixed right-3 top-2 z-40">
+        <nav aria-label="Perfil" className="fixed right-3 top-2 z-40">
           <ProfileMenu />
-        </div>
+        </nav>
       )}
 
       {!bare && (
