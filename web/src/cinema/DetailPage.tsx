@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Eye, EyeOff, FolderPlus, Heart, LoaderCircle, Pencil, Play, RefreshCw, Trash, X } from 'lucide-react'
+import { Check, Download, Eye, EyeOff, FolderPlus, Heart, LoaderCircle, Pencil, Play, RefreshCw, Trash, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -9,6 +9,7 @@ import {
   editItem,
   episodeLabel,
   formatBytes,
+  downloadUrl,
   getEpisodes,
   getItem,
   getItems,
@@ -96,6 +97,7 @@ function TitleHero({ item }: { item: Item }) {
             <button type="button" className={`am-icon-btn cx-round ${fav ? 'is-fav' : ''}`} aria-pressed={fav} title={fav ? 'Tirar dos favoritos' : 'Favoritar'} aria-label={fav ? 'Tirar dos favoritos' : 'Favoritar'} onClick={() => void markFavorite(qc, [item], !fav)}>
               <Heart className={`h-[18px] w-[18px] ${fav ? 'fill-current' : ''}`} aria-hidden="true" />
             </button>
+            {item.Type === 'Movie' && <DownloadLink id={item.Id} name={item.Name} className="am-icon-btn cx-round" />}
             {!isBox && (
               <button type="button" className="am-icon-btn cx-round" title="Pôr numa coleção" aria-label="Pôr numa coleção" onClick={() => openCollection([item])}>
                 <FolderPlus className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -212,6 +214,15 @@ function Spec({ label, value, mono = false }: { label: string; value: string; mo
   )
 }
 
+/** Baixa o arquivo original; o servidor manda como anexo, então não sai da página. */
+function DownloadLink({ id, name, className }: { id: string; name?: string; className: string }) {
+  return (
+    <a href={downloadUrl(id)} download className={className} title="Baixar" aria-label={`Baixar ${name ?? ''}`.trim()}>
+      <Download className="h-[18px] w-[18px]" aria-hidden="true" />
+    </a>
+  )
+}
+
 // ---------- temporadas e episódios ----------
 
 function Seasons({ series }: { series: Item }) {
@@ -278,16 +289,19 @@ function Seasons({ series }: { series: Item }) {
               <p className="m-0 text-[17px] font-semibold text-text">{e.Name}</p>
               {e.Overview && <p className="m-0 line-clamp-2 text-[14px] text-soft">{e.Overview}</p>}
             </div>
-            <button
-              type="button"
-              className={`am-icon-btn cx-seen ${e.UserData?.Played ? 'is-on' : ''}`}
-              aria-pressed={!!e.UserData?.Played}
-              aria-label={e.UserData?.Played ? `Marcar ${e.Name} como não visto` : `Marcar ${e.Name} como visto`}
-              title={e.UserData?.Played ? 'Visto' : 'Marcar como visto'}
-              onClick={() => void markPlayed(qc, [e], !e.UserData?.Played)}
-            >
-              <Check className="h-[18px] w-[18px]" aria-hidden="true" />
-            </button>
+            <div className="flex flex-none flex-col gap-2 sm:flex-row">
+              <DownloadLink id={e.Id} name={e.Name} className="am-icon-btn cx-seen" />
+              <button
+                type="button"
+                className={`am-icon-btn cx-seen ${e.UserData?.Played ? 'is-on' : ''}`}
+                aria-pressed={!!e.UserData?.Played}
+                aria-label={e.UserData?.Played ? `Marcar ${e.Name} como não visto` : `Marcar ${e.Name} como visto`}
+                title={e.UserData?.Played ? 'Visto' : 'Marcar como visto'}
+                onClick={() => void markPlayed(qc, [e], !e.UserData?.Played)}
+              >
+                <Check className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
+            </div>
           </li>
         ))}
       </ol>

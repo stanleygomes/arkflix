@@ -500,6 +500,12 @@ export function canDirectPlay(source: MediaSource | undefined): boolean {
   return v.canPlayType(`video/${container}; codecs="${vmime}, ${amime}"`) !== ''
 }
 
+/** Link do arquivo original como anexo (filme ou episódio). */
+export function downloadUrl(id: string): string {
+  const s = getSession()!
+  return `${s.server}/Items/${id}/Download${qs({ api_key: s.token })}`
+}
+
 export function streamUrl(id: string, source: MediaSource, direct: boolean, startSeconds = 0): string {
   const s = getSession()!
   if (direct) return `${s.server}/Videos/${id}/stream${qs({ static: true, mediaSourceId: source.Id, api_key: s.token, deviceId: deviceId() })}`
