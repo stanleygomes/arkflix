@@ -88,10 +88,10 @@ export function MusicHomePage() {
 
       <NowCard />
 
-      <AlbumShelf type="recent" title="Tocados recentemente" kicker="De volta" />
+      <AlbumShelf type="recent" title="Continue ouvindo" />
 
       {(playlists.isLoading || (playlists.data?.length ?? 0) > 0) && (
-        <Shelf title="Suas playlists" kicker="Biblioteca" href="/music/playlists">
+        <Shelf title="Playlists" href="/music/playlists">
           {playlists.isLoading ? (
             <CardSkeletons count={5} />
           ) : (
@@ -117,7 +117,7 @@ export function MusicHomePage() {
         </section>
       )}
 
-      <AlbumShelf type="newest" title="Adicionados recentemente" kicker="Novidades" />
+      <AlbumShelf type="newest" title="Novidades" />
       <AlbumShelf type="frequent" title="Mais tocados" kicker="Seus repetecos" />
       <AlbumShelf type="random" title="Pra descobrir" kicker="Aleatório" />
     </MusicLayout>
