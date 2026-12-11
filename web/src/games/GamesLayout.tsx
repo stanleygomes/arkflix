@@ -2,6 +2,7 @@ import { Gamepad2, Heart, House, Joystick, Library, Settings2, type LucideIcon }
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
+import { useArk } from '../lib/useArk'
 import '@fontsource/press-start-2p/latin-400.css'
 import './games.css'
 import { getSession, subscribeSession } from './api'
@@ -22,6 +23,8 @@ const NAV: Array<{ to: string; label: string; icon: LucideIcon; primary?: boolea
 
 export function GamesLayout({ children, title }: { children: ReactNode; title: string }) {
   const session = useGamesSession()
+  // no arkflix-server a administração é a tela da conta (avatar): sem aba própria
+  const isArk = useArk().isArk
   const { pathname, search } = useLocation()
 
   useEffect(() => {
@@ -42,7 +45,7 @@ export function GamesLayout({ children, title }: { children: ReactNode; title: s
             <Gamepad2 className="h-4 w-4" />
           </span>
         ),
-        nav: NAV.map(({ match, ...item }) => ({ ...item, active: match(pathname) })),
+        nav: NAV.filter(({ to }) => !(isArk && to === '/games/gerenciar')).map(({ match, ...item }) => ({ ...item, active: match(pathname) })),
       }}
     >
       <div className="ag pt-6 sm:pt-8 space-y-12">

@@ -2,6 +2,7 @@ import { Clapperboard, Film, Heart, House, Library, ShieldCheck, Tv, type Lucide
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
+import { useArk } from '../lib/useArk'
 import './cinema.css'
 import { getSession, subscribeSession } from './api'
 import { CinemaHost } from './manage'
@@ -14,6 +15,8 @@ export function useCinemaSession() {
 
 export function CinemaLayout({ children, title, bleed }: { children: ReactNode; title: string; bleed?: ReactNode }) {
   const session = useCinemaSession()
+  // no arkflix-server a administração é a tela da conta (avatar): sem aba própria
+  const isArk = useArk().isArk
   const { pathname, search } = useLocation()
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -28,7 +31,7 @@ export function CinemaLayout({ children, title, bleed }: { children: ReactNode; 
     { to: '/cinema/colecoes', label: 'Coleções', icon: Library, match: (p) => p.startsWith('/cinema/colec') },
     { to: '/cinema/favoritos', label: 'Favoritos', icon: Heart, primary: true, match: (p) => p.startsWith('/cinema/favoritos') },
   ]
-  if (session.isAdmin) nav.push({ to: '/cinema/admin', label: 'Administrar', icon: ShieldCheck, match: (p) => p.startsWith('/cinema/admin') })
+  if (session.isAdmin && !isArk) nav.push({ to: '/cinema/admin', label: 'Administrar', icon: ShieldCheck, match: (p) => p.startsWith('/cinema/admin') })
 
   return (
     <Shell
