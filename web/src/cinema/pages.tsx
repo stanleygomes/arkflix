@@ -17,7 +17,7 @@ import {
   type Item,
 } from './api'
 import { firstName } from '../lib/profiles'
-import { CinemaLayout, PageTitle, useCinemaSession } from './CinemaLayout'
+import { CinemaLayout, useCinemaSession } from './CinemaLayout'
 import { BatchBar } from './manage'
 import { Empty, ErrorBox, Grid, GridSkeleton, ItemSelection, PosterCard, Row, Ticket, WideCard } from './ui'
 
@@ -192,10 +192,10 @@ export function CinemaHomePage() {
 
 const SORTS: Array<[string, string, 'Ascending' | 'Descending']> = [
   ['SortName', 'A–Z', 'Ascending'],
-  ['DateCreated', 'Chegada', 'Descending'],
+  ['DateCreated', 'Recém-chegados', 'Descending'],
   ['PremiereDate', 'Lançamento', 'Descending'],
   ['CommunityRating', 'Nota', 'Descending'],
-  ['DatePlayed', 'Vistos', 'Descending'],
+  ['DatePlayed', 'Vistos por último', 'Descending'],
 ]
 
 export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
@@ -203,7 +203,6 @@ export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
   const sort = SORTS.find(([k]) => k === params.get('ordem')) ?? SORTS[0]
   const genre = params.get('genero') ?? ''
   const seen = params.get('visto') ?? ''
-  const fav = params.get('favoritos') === '1'
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(params)
     if (v) next.set(k, v)
@@ -211,7 +210,7 @@ export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
     setParams(next, { replace: true })
   }
   const items = useQuery({
-    queryKey: ['cinema', 'items', type, sort[0], genre, seen, fav],
+    queryKey: ['cinema', 'items', type, sort[0], genre, seen],
     queryFn: () =>
       getItems({
         types: [type],
@@ -219,7 +218,6 @@ export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
         sortOrder: sort[2],
         genres: genre ? [genre] : undefined,
         isPlayed: seen === 'sim' ? true : seen === 'nao' ? false : undefined,
-        isFavorite: fav || undefined,
       }),
   })
   const genres = useQuery({ queryKey: ['cinema', 'genres', type], queryFn: () => getGenres([type]), staleTime: 10 * 60_000 })
@@ -229,10 +227,11 @@ export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
 
   return (
     <CinemaLayout title={label}>
-      <PageTitle kicker={type === 'Movie' ? 'Programação' : 'Maratona'} title={label} />
-      <div className="flex flex-wrap items-center gap-3">
+      <h1 className="sr-only">{label}</h1>
+      {/* a aba já diz onde está e a busca é a global: aqui só uma linha de filtros */}
+      <div className="cx-filters" role="group" aria-label="Filtros">
         <select className="input cx-select" aria-label="Gênero" value={genre} onChange={(e) => set('genero', e.target.value)}>
-          <option value="">Todos os gêneros</option>
+          <option value="">Gêneros</option>
           {genres.data?.map((g) => (
             <option key={g} value={g}>
               {g}
@@ -240,28 +239,17 @@ export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
           ))}
         </select>
         <select className="input cx-select" aria-label="Assistido" value={seen} onChange={(e) => set('visto', e.target.value)}>
-          <option value="">Vistos e não vistos</option>
-          <option value="nao">Não assistidos</option>
-          <option value="sim">Assistidos</option>
+          <option value="">Todos</option>
+          <option value="nao">Não vistos</option>
+          <option value="sim">Vistos</option>
         </select>
-        <label className="flex cursor-pointer items-center gap-2 text-[15px] text-text">
-          <input type="checkbox" className="h-[18px] w-[18px] accent-[var(--accent)]" checked={fav} onChange={(e) => set('favoritos', e.target.checked ? '1' : '')} /> Só favoritos
-        </label>
-      </div>
-      <div className="am-nav w-fit" role="group" aria-label="Ordenar">
-        {SORTS.map(([k, l]) => (
-          <a
-            key={k}
-            href={`?ordem=${k}`}
-            aria-current={sort[0] === k ? 'page' : undefined}
-            onClick={(e) => {
-              e.preventDefault()
-              set('ordem', k === 'SortName' ? '' : k)
-            }}
-          >
-            {l}
-          </a>
-        ))}
+        <select className="input cx-select" aria-label="Ordenar" value={sort[0]} onChange={(e) => set('ordem', e.target.value === 'SortName' ? '' : e.target.value)}>
+          {SORTS.map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
       </div>
       {items.isError && <ErrorBox error={items.error} />}
       {items.isLoading ? (
@@ -288,7 +276,7 @@ export function FavoritesPage() {
   const list = q.data?.Items ?? []
   return (
     <CinemaLayout title="Favoritos">
-      <PageTitle kicker="Lugar marcado" title="Favoritos" />
+      <h1 className="sr-only">Favoritos</h1>
       {q.isError && <ErrorBox error={q.error} />}
       {q.isLoading ? (
         <GridSkeleton />
@@ -312,7 +300,7 @@ export function CollectionsPage() {
   const list = q.data?.Items ?? []
   return (
     <CinemaLayout title="Coleções">
-      <PageTitle kicker="Mostras" title="Coleções" />
+      <h1 className="sr-only">Coleções</h1>
       {q.isError && <ErrorBox error={q.error} />}
       {q.isLoading ? (
         <GridSkeleton count={6} />

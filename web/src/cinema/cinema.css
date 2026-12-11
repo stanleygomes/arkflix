@@ -346,8 +346,24 @@
     background: var(--card);
   }
   .cx-select {
-    min-width: 190px;
+    min-width: 0;
     cursor: pointer;
+  }
+  /* filtros numa linha só: no celular os três dividem a largura */
+  .cx-filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (min-width: 640px) {
+    .cx-filters {
+      display: flex;
+      gap: 10px;
+    }
+    .cx-filters .cx-select {
+      width: auto;
+      min-width: 170px;
+    }
   }
 
   /* ---------- destaque (tela larga) ---------- */
