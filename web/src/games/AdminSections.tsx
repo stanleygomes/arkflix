@@ -1,4 +1,4 @@
-// Administração do RomM (só admin): usuários, dispositivos, tokens, tarefas e auditoria.
+// Administração do servidor (só admin): usuários, dispositivos, tokens, tarefas e auditoria.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, LoaderCircle, Pencil, Play, Plus, Trash } from 'lucide-react'
@@ -17,7 +17,7 @@ import {
   revokeClientToken,
   runTask,
   updateUser,
-  type RommUser,
+  type GamesUser,
 } from './api'
 import { confirmAction } from './manage'
 import { ErrorBox, GridSkeleton, Modal, toast } from './ui'
@@ -58,7 +58,7 @@ function Head({ title, kicker, action }: { title: string; kicker: string; action
   )
 }
 
-// RomM 5.x: só dois papéis (permissão fina fica nos grupos do próprio RomM)
+// só dois papéis
 const ROLES: Array<[string, string]> = [
   ['user', 'Usuário (joga, salva, monta coleções)'],
   ['admin', 'Admin (tudo, inclusive usuários e varredura)'],
@@ -70,7 +70,7 @@ export function UsersSection() {
   const qc = useQueryClient()
   const me = getSession()?.username
   const q = useQuery({ queryKey: ['games', 'admin', 'users'], queryFn: getUsers, retry: false })
-  const [dialog, setDialog] = useState<{ user?: RommUser } | null>(null)
+  const [dialog, setDialog] = useState<{ user?: GamesUser } | null>(null)
   return (
     <section className="space-y-4">
       <Head
@@ -129,7 +129,7 @@ export function UsersSection() {
   )
 }
 
-function UserDialog({ user, self, onClose }: { user?: RommUser; self: boolean; onClose: () => void }) {
+function UserDialog({ user, self, onClose }: { user?: GamesUser; self: boolean; onClose: () => void }) {
   const qc = useQueryClient()
   const [username, setUsername] = useState(user?.username ?? '')
   const [email, setEmail] = useState(user?.email ?? '')

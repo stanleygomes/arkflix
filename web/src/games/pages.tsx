@@ -23,7 +23,7 @@ import { GamesLayout, useGamesSession } from './GamesLayout'
 import { BatchBar, refreshGames } from './manage'
 import { BoxArt, ConsoleTag, consoleColor, Empty, ErrorBox, GameCard, GameGrid, GameSelection, GridSkeleton, Hearts, PlatformCard, Score, toast } from './ui'
 
-/** A biblioteca inteira numa chamada (RomM pagina até 500): filtros e prateleiras no navegador. */
+/** A biblioteca inteira numa chamada (pagina até 500): filtros e prateleiras no navegador. */
 export function useLibrary() {
   return useQuery({ queryKey: ['games', 'roms', 'all'], queryFn: () => getRoms({ limit: 500 }), staleTime: 60_000 })
 }

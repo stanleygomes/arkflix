@@ -32,26 +32,108 @@ const CORES = {
   wonderswan: 'mednafen_wswan', wonderswancolor: 'mednafen_wswan', virtualboy: 'beetle_vb',
   arcade: 'fbneo', neogeo: 'fbneo', mame: 'mame2003_plus', '3do': 'opera', jaguar: 'virtualjaguar',
 }
-const api = p.get('api'), token = p.get('token'), rom = p.get('rom'), slug = (p.get('slug') || '').toLowerCase()
+const api = p.get('api'), rom = p.get('rom'), slug = (p.get('slug') || '').toLowerCase()
+let token = p.get('token'), refresh = p.get('refresh')
 const file = p.get('file'), name = p.get('name') || file || 'Jogo'
+const base = file ? file.replace(/\.[^.]+$/, '') : 'jogo'
 document.title = name + ' · Arkflix Games'
+
+// o acesso dura pouco: renova com o refresh quando o servidor devolve 401
+async function renew() {
+  if (!refresh) return false
+  const r = await fetch(`${api}/api/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh }) })
+  if (!r.ok) return false
+  const j = await r.json()
+  token = j.access_token
+  refresh = j.refresh_token || refresh
+  return true
+}
+async function call(path, opts = {}, retry = true) {
+  const res = await fetch(`${api}${path}`, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + token } })
+  if (res.status === 401 && retry && (await renew())) return call(path, opts, false)
+  return res
+}
+async function newest(kind) {
+  const res = await call(`/api/${kind}?rom_id=${encodeURIComponent(rom)}`)
+  if (!res.ok) return null
+  const list = await res.json()
+  return Array.isArray(list) && list.length ? list[0] : null // vem do mais novo pro mais velho
+}
+async function download(kind, item) {
+  const res = await call(`/api/${kind}/${item.id}/content`)
+  return res.ok ? new Uint8Array(await res.arrayBuffer()) : null
+}
+async function upload(kind, field, fileName, bytes, core, shot) {
+  const fd = new FormData()
+  fd.append(field, new Blob([bytes]), fileName)
+  if (shot) fd.append('screenshotFile', shot, fileName + '.png')
+  const res = await call(`/api/${kind}?rom_id=${encodeURIComponent(rom)}&emulator=${encodeURIComponent(core)}`, { method: 'POST', body: fd })
+  return res.ok
+}
+const flash = (t) => {
+  const el = document.createElement('div')
+  el.textContent = t
+  el.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:8px;z-index:99;font-size:14px'
+  document.body.appendChild(el)
+  setTimeout(() => el.remove(), 2500)
+}
+const sum = (u8) => { let h = 0; for (let i = 0; i < u8.length; i += Math.max(1, u8.length >> 12)) h = (h * 31 + u8[i]) | 0; return u8.length + ':' + h }
+
 async function main() {
   if (!api || !token || !rom || !file) return say('Abra o jogo pela página dele no Arkflix.')
   const core = CORES[slug]
   if (!core) return say('Este console ainda não roda no emulador do Arkflix.')
-  const res = await fetch(`${api}/api/roms/${encodeURIComponent(rom)}/content/${encodeURIComponent(file)}`, { headers: { Authorization: 'Bearer ' + token } })
+  const res = await call(`/api/roms/${encodeURIComponent(rom)}/content/${encodeURIComponent(file)}`)
   if (!res.ok) return say(res.status === 401 ? 'Sessão expirada: abra o jogo de novo.' : 'Não consegui baixar o jogo (HTTP ' + res.status + ').')
   const blob = await res.blob()
   const data = new URL('data/', location.href).href
+  // o último state e o último save do servidor (se houver)
+  const [lastState, lastSave] = await Promise.all([newest('states').catch(() => null), newest('saves').catch(() => null)])
+  const stateBytes = lastState ? await download('states', lastState).catch(() => null) : null
+  const saveBytes = lastSave ? await download('saves', lastSave).catch(() => null) : null
   window.EJS_player = '#game'
   window.EJS_core = core
   window.EJS_gameUrl = URL.createObjectURL(blob)
   window.EJS_gameName = name
+  window.EJS_gameID = 'rom-' + rom
   window.EJS_pathtodata = data
   window.EJS_startOnLoaded = true
   window.EJS_color = '#d9a441'
   window.EJS_language = 'pt-BR'
   window.EJS_threads = typeof SharedArrayBuffer !== 'undefined'
+  window.EJS_defaultOptions = { 'save-state-location': 'browser' }
+  if (stateBytes) window.EJS_loadStateURL = URL.createObjectURL(new Blob([stateBytes]))
+  // "Salvar state" do menu do emulador também grava no servidor
+  window.EJS_onSaveState = async ({ state, screenshot }) => {
+    const ok = await upload('states', 'stateFile', base + '.state', state, core, screenshot ? new Blob([screenshot], { type: 'image/png' }) : null)
+    flash(ok ? 'State salvo no servidor' : 'Não consegui salvar o state no servidor')
+  }
+  window.EJS_onGameStart = () => {
+    const gm = window.EJS_emulator && window.EJS_emulator.gameManager
+    if (!gm) return
+    let last = ''
+    if (saveBytes) {
+      try {
+        gm.FS.writeFile(gm.getSaveFilePath(), saveBytes)
+        gm.loadSaveFiles()
+        last = sum(saveBytes)
+      } catch (e) { console.warn('save do servidor não carregou', e) }
+    }
+    // o save do jogo (cartão/SRAM) vai pro servidor quando muda
+    const push = async () => {
+      try {
+        const cur = await gm.getSaveFile()
+        if (!cur || !cur.length) return
+        const s = sum(cur)
+        if (s === last) return
+        const nm = gm.getSaveFilePath().split('/').pop()
+        if (await upload('saves', 'saveFile', nm, cur, core)) last = s
+      } catch (e) { console.warn('save não subiu', e) }
+    }
+    setInterval(push, 20000)
+    document.addEventListener('visibilitychange', () => document.hidden && push())
+  }
   const s = document.createElement('script')
   s.src = data + 'loader.js'
   s.onload = () => { msg.hidden = true }

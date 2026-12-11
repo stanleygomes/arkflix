@@ -1,8 +1,7 @@
-// Arkflix Games: cliente do RomM direto do navegador.
+// Arkflix Games: cliente da API de jogos do servidor, direto do navegador.
 // Nenhum servidor no código: quem entra digita o endereço, usuário e senha.
 // A senha só vai no login (OAuth2 password); guardamos o token de acesso (30 min)
-// e o de renovação (7 dias). O RomM precisa liberar a origem do portal em
-// ROMM_CORS_ALLOWED_ORIGINS (no Arkflix: core/actions/arkflix/server/compose.yml).
+// e o de renovação (7 dias). O servidor precisa liberar a origem do portal (CORS).
 
 const SESSION_KEY = 'arkflix-games-session'
 const SCOPES = [
@@ -24,7 +23,7 @@ const SCOPES = [
   'devices.write',
 ].join(' ')
 
-// Conta que não é admin: o RomM recusa (403) quem pede escopo de escrita de
+// Conta que não é admin: o servidor recusa (403) quem pede escopo de escrita de
 // catálogo, de usuários ou de tarefas. Fica só com o que o perfil comum usa.
 const USER_SCOPES = [
   'me.read',
@@ -324,7 +323,7 @@ interface CallOptions {
   query?: Query
   json?: unknown
   form?: Record<string, string | undefined>
-  /** application/x-www-form-urlencoded (o PUT de usuário do RomM só aceita assim) */
+  /** application/x-www-form-urlencoded (o PUT de usuário do servidor só aceita assim) */
   urlencoded?: Record<string, string>
   signal?: AbortSignal
 }
@@ -371,7 +370,7 @@ export async function api<T>(path: string, opts: CallOptions = {}, retry = true)
   return (text ? JSON.parse(text) : null) as T
 }
 
-/** Capa, screenshot e afins: caminho relativo do RomM, público (não precisa de token). */
+/** Capa, screenshot e afins: caminho relativo do servidor, público (não precisa de token). */
 export function assetUrl(path: string | null | undefined): string | null {
   const s = getSession()
   if (!path || !s) return null
@@ -379,12 +378,16 @@ export function assetUrl(path: string | null | undefined): string | null {
   return `${s.server}${encodeURI(path).replace(/%25/g, '%')}`
 }
 
+/** Consoles que têm core no EmulatorJS (mesma lista do play.html do servidor). */
+const WEB_CORES = new Set(['nes','famicom','fds','snes','sfam','n64','gb','gbc','gba','nds','psx','ps','psp','genesis','sega-mega-drive','megadrive','sms','gamegear','segacd','sega32','saturn','atari2600','atari7800','lynx','pcengine','tg16','ngp','ngpc','wonderswan','wonderswancolor','virtualboy','arcade','neogeo','mame','3do','jaguar'])
+export const canPlayInBrowser = (slug: string) => WEB_CORES.has((slug || '').toLowerCase())
+
 /** O emulador do Arkflix (EmulatorJS, servido pelo próprio servidor). O acesso vai no
  * fragmento (#), que não chega aos logs; a página lê e apaga da barra de endereço. */
 export function playUrl(rom: Pick<Rom, 'id' | 'fs_name' | 'name' | 'platform_slug'>): string | null {
   const s = getSession()
   if (!s) return null
-  const frag = new URLSearchParams({ api: s.server, token: s.access, rom: String(rom.id), slug: rom.platform_slug, file: rom.fs_name, name: rom.name })
+  const frag = new URLSearchParams({ api: s.server, token: s.access, refresh: s.refresh, rom: String(rom.id), slug: rom.platform_slug, file: rom.fs_name, name: rom.name })
   return `${new URL(s.server).origin}/emulator/play#${frag}`
 }
 
@@ -455,7 +458,7 @@ export async function getTasks(): Promise<Task[]> {
   return (await api<Task[]>('/api/tasks/status')) ?? []
 }
 
-// ---------- escrita (tudo grava no banco do RomM) ----------
+// ---------- escrita (tudo grava no banco do servidor) ----------
 
 export type PropsPatch = Partial<Pick<RomUser, 'backlogged' | 'now_playing' | 'hidden' | 'rating' | 'difficulty' | 'completion' | 'status'>>
 
@@ -495,7 +498,7 @@ export async function removeFromCollection(id: number, romIds: number[]): Promis
   if (romIds.length) await api(`/api/collections/${id}/roms`, { method: 'DELETE', json: { rom_ids: romIds } })
 }
 
-/** Favoritos do RomM = a coleção marcada is_favorite (criada na primeira vez). */
+/** Favoritos = a coleção marcada is_favorite (criada na primeira vez). */
 export async function favoritesCollection(create = false): Promise<Collection | null> {
   const all = await getCollections()
   const fav = all.find((c) => c.is_favorite)
@@ -560,9 +563,9 @@ export function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
 }
 
-// ---------- administração (admin do RomM) ----------
+// ---------- administração (admin) ----------
 
-export interface RommUser {
+export interface GamesUser {
   id: number
   username: string
   email?: string | null
@@ -573,7 +576,7 @@ export interface RommUser {
   created_at?: string
 }
 
-export interface RommDevice {
+export interface GamesDevice {
   id: string
   user_id: number
   name: string
@@ -615,17 +618,17 @@ export interface AuditEvent {
   device_name?: string | null
 }
 
-export const getUsers = () => api<RommUser[]>('/api/users')
-export const createUser = (u: { username: string; email: string; password: string; role: string }) => api<RommUser>('/api/users', { method: 'POST', json: u })
-/** Um campo por pedido: o RomM recusa (403) algumas combinações num PUT só. */
+export const getUsers = () => api<GamesUser[]>('/api/users')
+export const createUser = (u: { username: string; email: string; password: string; role: string }) => api<GamesUser>('/api/users', { method: 'POST', json: u })
+/** Um campo por pedido: o servidor recusa (403) algumas combinações num PUT só. */
 export async function updateUser(id: number, changes: Partial<{ username: string; email: string; password: string; role: string; enabled: boolean }>) {
   for (const [k, v] of Object.entries(changes)) {
     if (v === undefined || v === '') continue
-    await api<RommUser>(`/api/users/${id}`, { method: 'PUT', urlencoded: { [k]: String(v) } })
+    await api<GamesUser>(`/api/users/${id}`, { method: 'PUT', urlencoded: { [k]: String(v) } })
   }
 }
 export const deleteUser = (id: number) => api(`/api/users/${id}`, { method: 'DELETE' })
-export const getDevices = () => api<RommDevice[]>('/api/devices')
+export const getDevices = () => api<GamesDevice[]>('/api/devices')
 export const deleteDevice = (id: string) => api(`/api/devices/${id}`, { method: 'DELETE' })
 export const getClientTokens = () => api<ClientToken[]>('/api/client-tokens/all')
 export const revokeClientToken = (id: number) => api(`/api/client-tokens/${id}/admin`, { method: 'DELETE' })

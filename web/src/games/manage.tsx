@@ -1,4 +1,4 @@
-// Gestão do Arkflix Games: tudo grava direto no RomM (coleções, favoritos,
+// Gestão do Arkflix Games: tudo grava direto no servidor (coleções, favoritos,
 // status pessoal, notas, edição). Diálogos abertos de qualquer página.
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'

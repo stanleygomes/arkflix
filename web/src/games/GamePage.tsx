@@ -13,6 +13,7 @@ import {
   getSession,
   getSimilar,
   playUrl,
+  canPlayInBrowser,
   releaseYear,
   removeFromCollection,
   setProps,
@@ -66,7 +67,7 @@ export function GamePage() {
   const isFav = !!fav?.rom_ids.includes(rom.id)
   const m = rom.metadatum ?? {}
   const year = releaseYear(rom)
-  const play = playUrl(rom)
+  const play = canPlayInBrowser(rom.platform_slug) ? playUrl(rom) : null
   const wash = assetUrl(rom.path_cover_small)
   const shots = rom.merged_screenshots ?? []
 
@@ -96,6 +97,9 @@ export function GamePage() {
               <a href={play} target="_blank" rel="noopener noreferrer" className="am-btn am-btn--ink no-underline" onClick={(e) => (e.currentTarget.href = playUrl(rom) ?? play)}>
                 <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Jogar
               </a>
+            )}
+            {!play && (
+              <span className="ag-pixel text-[12px] text-soft" title="Este console ainda não roda no navegador">Só no app desktop</span>
             )}
             <button
               type="button"
