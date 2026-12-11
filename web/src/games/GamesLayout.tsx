@@ -1,4 +1,4 @@
-import { Gamepad2 } from 'lucide-react'
+import { Gamepad2, Heart, House, Joystick, Library, Settings2, type LucideIcon } from 'lucide-react'
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
@@ -11,13 +11,13 @@ export function useGamesSession() {
   return useSyncExternalStore(subscribeSession, getSession, () => null)
 }
 
-const NAV: Array<{ to: string; label: string; match: (p: string) => boolean }> = [
-  { to: '/games/', label: 'Início', match: (p) => p === '/games/' || p === '/games' },
-  { to: '/games/jogos', label: 'Jogos', match: (p) => p.startsWith('/games/jogo') },
-  { to: '/games/consoles', label: 'Consoles', match: (p) => p.startsWith('/games/console') },
-  { to: '/games/colecoes', label: 'Coleções', match: (p) => p.startsWith('/games/colec') },
-  { to: '/games/favoritos', label: 'Favoritos', match: (p) => p.startsWith('/games/favoritos') },
-  { to: '/games/gerenciar', label: 'Gerenciar', match: (p) => p.startsWith('/games/gerenciar') },
+const NAV: Array<{ to: string; label: string; icon: LucideIcon; primary?: boolean; match: (p: string) => boolean }> = [
+  { to: '/games/', label: 'Início', icon: House, primary: true, match: (p) => p === '/games/' || p === '/games' },
+  { to: '/games/jogos', label: 'Jogos', icon: Gamepad2, primary: true, match: (p) => p.startsWith('/games/jogo') },
+  { to: '/games/consoles', label: 'Consoles', icon: Joystick, primary: true, match: (p) => p.startsWith('/games/console') },
+  { to: '/games/colecoes', label: 'Coleções', icon: Library, match: (p) => p.startsWith('/games/colec') },
+  { to: '/games/favoritos', label: 'Favoritos', icon: Heart, primary: true, match: (p) => p.startsWith('/games/favoritos') },
+  { to: '/games/gerenciar', label: 'Gerenciar', icon: Settings2, match: (p) => p.startsWith('/games/gerenciar') },
 ]
 
 export function GamesLayout({ children, title }: { children: ReactNode; title: string }) {
@@ -42,11 +42,7 @@ export function GamesLayout({ children, title }: { children: ReactNode; title: s
             <Gamepad2 className="h-4 w-4" />
           </span>
         ),
-        nav: NAV.map(({ to, label, match }) => ({
-          to,
-          label,
-          active: match(pathname),
-        })),
+        nav: NAV.map(({ match, ...item }) => ({ ...item, active: match(pathname) })),
       }}
     >
       <div className="ag pt-6 sm:pt-8 space-y-12">

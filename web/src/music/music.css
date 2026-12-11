@@ -491,7 +491,8 @@
 .am-bar {
   position: fixed;
   left: 50%;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  bottom: calc(10px + var(--tabbar, 0px) + env(safe-area-inset-bottom));
+  transition: bottom 320ms cubic-bezier(0.2, 0.8, 0.3, 1);
   z-index: 45;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1007,7 +1008,7 @@
   .am-actions {
     position: fixed;
     left: 50%;
-    bottom: calc(14px + env(safe-area-inset-bottom));
+    bottom: calc(14px + var(--tabbar, 0px) + env(safe-area-inset-bottom));
     z-index: 46;
     display: flex;
     align-items: center;
@@ -1023,7 +1024,7 @@
     animation: am-rise 260ms cubic-bezier(0.2, 0.7, 0.3, 1);
   }
   .has-music-player .am-actions {
-    bottom: calc(96px + env(safe-area-inset-bottom));
+    bottom: calc(96px + var(--tabbar, 0px) + env(safe-area-inset-bottom));
   }
   .am-actions .am-icon-btn:hover {
     background: color-mix(in srgb, var(--on-ink) 14%, transparent);

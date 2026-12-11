@@ -1,4 +1,4 @@
-import { Clapperboard } from 'lucide-react'
+import { Clapperboard, Film, Heart, House, Library, ShieldCheck, Tv, type LucideIcon } from 'lucide-react'
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
@@ -21,14 +21,14 @@ export function CinemaLayout({ children, title, bleed }: { children: ReactNode; 
 
   if (!session) return <Navigate to={`/?next=${encodeURIComponent(pathname + search)}`} replace />
 
-  const nav: Array<{ to: string; label: string; match: (p: string) => boolean }> = [
-    { to: '/cinema/', label: 'Início', match: (p) => p === '/cinema/' || p === '/cinema' },
-    { to: '/cinema/filmes', label: 'Filmes', match: (p) => p.startsWith('/cinema/filmes') },
-    { to: '/cinema/series', label: 'Séries', match: (p) => p.startsWith('/cinema/series') },
-    { to: '/cinema/colecoes', label: 'Coleções', match: (p) => p.startsWith('/cinema/colec') },
-    { to: '/cinema/favoritos', label: 'Favoritos', match: (p) => p.startsWith('/cinema/favoritos') },
+  const nav: Array<{ to: string; label: string; icon: LucideIcon; primary?: boolean; match: (p: string) => boolean }> = [
+    { to: '/cinema/', label: 'Início', icon: House, primary: true, match: (p) => p === '/cinema/' || p === '/cinema' },
+    { to: '/cinema/filmes', label: 'Filmes', icon: Film, primary: true, match: (p) => p.startsWith('/cinema/filmes') },
+    { to: '/cinema/series', label: 'Séries', icon: Tv, primary: true, match: (p) => p.startsWith('/cinema/series') },
+    { to: '/cinema/colecoes', label: 'Coleções', icon: Library, match: (p) => p.startsWith('/cinema/colec') },
+    { to: '/cinema/favoritos', label: 'Favoritos', icon: Heart, primary: true, match: (p) => p.startsWith('/cinema/favoritos') },
   ]
-  if (session.isAdmin) nav.push({ to: '/cinema/admin', label: 'Administrar', match: (p) => p.startsWith('/cinema/admin') })
+  if (session.isAdmin) nav.push({ to: '/cinema/admin', label: 'Administrar', icon: ShieldCheck, match: (p) => p.startsWith('/cinema/admin') })
 
   return (
     <Shell
@@ -42,11 +42,7 @@ export function CinemaLayout({ children, title, bleed }: { children: ReactNode; 
             <Clapperboard className="h-4 w-4" />
           </span>
         ),
-        nav: nav.map(({ to, label, match }) => ({
-          to,
-          label,
-          active: match(pathname),
-        })),
+        nav: nav.map(({ match, ...item }) => ({ ...item, active: match(pathname) })),
       }}
     >
       <div className="cx pt-6 sm:pt-8 space-y-12">

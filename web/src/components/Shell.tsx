@@ -5,13 +5,10 @@ import { CommandPalette } from './CommandPalette'
 import { ProfileLink } from './ProfileLink'
 import { useProfiles } from '../lib/profileStore'
 import { DesktopLine } from './DesktopLine'
+import { TabBar, type TabItem } from './TabBar'
 import { setPageTitle } from '../lib/nowPlaying'
 
-export interface ShellNavItem {
-  to: string
-  label: string
-  active?: boolean
-}
+export type ShellNavItem = TabItem
 
 export interface ShellAppConfig {
   title: string
@@ -119,7 +116,7 @@ export function Shell({
               onClick={() => setSearching(true)}
               aria-label="Pesquisar (Ctrl+K)"
               title="Pesquisar (Ctrl+K)"
-              className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[8px] text-soft hover:bg-muted-bg hover:text-text transition-colors cursor-pointer"
+              className={`${app ? 'max-sm:hidden ' : ''}inline-flex h-[44px] w-[44px] items-center justify-center rounded-[8px] text-soft hover:bg-muted-bg hover:text-text transition-colors cursor-pointer`}
             >
               <Search className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
@@ -129,7 +126,7 @@ export function Shell({
           </div>
 
           {app && (
-            <nav aria-label={app.title} className={`mx-auto ${col}`}>
+            <nav aria-label={app.title} className={`mx-auto max-sm:hidden ${col}`}>
               <ul className="flex gap-4 sm:gap-5 overflow-x-auto list-none m-0 p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {app.nav.map((item) => (
                   <li key={item.to}>
@@ -147,6 +144,8 @@ export function Shell({
       <main id="conteudo" className={`flex-1 mx-auto ${wide ? 'w-[min(980px,calc(100%-32px))]' : 'w-[min(var(--col),calc(100%-32px))]'} pb-16`}>
         {children}
       </main>
+
+      {app && <TabBar items={app.nav} label={app.title} onSearch={() => setSearching(true)} />}
 
       <CommandPalette open={searching} onClose={() => setSearching(false)} />
 

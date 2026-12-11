@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Disc3 } from 'lucide-react'
+import { Disc3, Disc, Heart, ListMusic, MicVocal, Music, Radio, Settings2, House, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
@@ -8,15 +8,15 @@ import { isAdmin } from './api'
 import { useMusicSession } from './PlayerBar'
 import { onStarChange } from './store'
 
-const NAV: Array<{ to: string; label: string; match: (p: string) => boolean }> = [
-  { to: '/music/', label: 'Ouvir agora', match: (p) => p === '/music/' || p === '/music' },
-  { to: '/music/albuns', label: 'Álbuns', match: (p) => p.startsWith('/music/albuns') || p.startsWith('/music/album/') },
-  { to: '/music/artistas', label: 'Artistas', match: (p) => p.startsWith('/music/artista') },
-  { to: '/music/playlists', label: 'Playlists', match: (p) => p.startsWith('/music/playlist') },
-  { to: '/music/musicas', label: 'Músicas', match: (p) => p.startsWith('/music/musicas') },
-  { to: '/music/favoritas', label: 'Favoritas', match: (p) => p.startsWith('/music/favoritas') },
-  { to: '/music/radios', label: 'Rádios', match: (p) => p.startsWith('/music/radios') },
-  { to: '/music/gerenciar', label: 'Gerenciar', match: (p) => p.startsWith('/music/gerenciar') },
+const NAV: Array<{ to: string; label: string; short?: string; icon: LucideIcon; primary?: boolean; match: (p: string) => boolean }> = [
+  { to: '/music/', label: 'Ouvir agora', short: 'Início', icon: House, primary: true, match: (p) => p === '/music/' || p === '/music' },
+  { to: '/music/albuns', label: 'Álbuns', icon: Disc, primary: true, match: (p) => p.startsWith('/music/albuns') || p.startsWith('/music/album/') },
+  { to: '/music/artistas', label: 'Artistas', icon: MicVocal, primary: true, match: (p) => p.startsWith('/music/artista') },
+  { to: '/music/playlists', label: 'Playlists', icon: ListMusic, primary: true, match: (p) => p.startsWith('/music/playlist') },
+  { to: '/music/musicas', label: 'Músicas', icon: Music, match: (p) => p.startsWith('/music/musicas') },
+  { to: '/music/favoritas', label: 'Favoritas', icon: Heart, match: (p) => p.startsWith('/music/favoritas') },
+  { to: '/music/radios', label: 'Rádios', icon: Radio, match: (p) => p.startsWith('/music/radios') },
+  { to: '/music/gerenciar', label: 'Gerenciar', icon: Settings2, match: (p) => p.startsWith('/music/gerenciar') },
 ]
 
 export function MusicLayout({ children, title }: { children: ReactNode; title: string }) {
@@ -54,11 +54,7 @@ export function MusicLayout({ children, title }: { children: ReactNode; title: s
           </span>
         ),
         // o arkflix-server não tem rádios da internet
-        nav: NAV.filter(({ to }) => !(isArk && to === '/music/radios') && (canManage || to !== '/music/gerenciar')).map(({ to, label, match }) => ({
-          to,
-          label,
-          active: match(pathname),
-        })),
+        nav: NAV.filter(({ to }) => !(isArk && to === '/music/radios') && (canManage || to !== '/music/gerenciar')).map(({ match, ...item }) => ({ ...item, active: match(pathname) })),
       }}
     >
       <div ref={top} className="pt-6 sm:pt-8 space-y-12">

@@ -1159,11 +1159,11 @@ body.has-castbar { padding-bottom: 96px; }
 .cx-tap.is-on { color: var(--accent, #e0a93b); }
 .cx-mini[hidden], .cx-sheet[inert] { visibility: hidden; }
 .cx-mini {
-  position: fixed; inset: auto 0.5rem calc(0.5rem + env(safe-area-inset-bottom)) 0.5rem; z-index: 60;
+  position: fixed; inset: auto 0.5rem calc(0.5rem + var(--tabbar, 0px) + env(safe-area-inset-bottom)) 0.5rem; z-index: 60;
   display: flex; align-items: center; gap: 0.5rem; min-height: 56px; padding: 0.35rem 0.5rem 0.35rem 0.35rem; overflow: hidden;
   color: var(--text, #f2efe8); background: var(--card, #1b1a17); border: 1px solid var(--outline, rgba(255, 255, 255, 0.14)); border-radius: 14px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); touch-action: none;
-  transition: transform 0.42s cubic-bezier(0.2, 1.25, 0.3, 1);
+  transition: transform 0.42s cubic-bezier(0.2, 1.25, 0.3, 1), bottom 0.32s ease;
 }
 .cx-mini__bar { position: absolute; inset: 0 0 auto 0; height: 3px; background: rgba(255, 255, 255, 0.12); }
 .cx-mini__bar span { display: block; height: 100%; background: var(--accent, #e0a93b); }
@@ -1203,7 +1203,7 @@ body.has-castbar { padding-bottom: 96px; }
 .cx-sheet__play:disabled { opacity: 0.5; }
 .cx-sheet__row { display: flex; align-items: center; gap: 0.5rem; }
 .cx-sheet__vol { flex: 1; }
-body.has-castmini { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+body.has-castmini { padding-bottom: calc(72px + var(--tabbar, 0px) + env(safe-area-inset-bottom)); }
 @media (prefers-reduced-motion: reduce) {
   .cx-mini, .cx-sheet, .cx-scrim { transition: none; }
 }
