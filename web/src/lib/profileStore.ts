@@ -107,10 +107,17 @@ export function whoAnswered(): boolean {
     return true
   }
 }
+/** Pediu "Trocar": a escolha aparece mesmo com um perfil só (tem "Entrar com outra conta"). */
+export function whoAsked(): boolean {
+  try {
+    return sessionStorage.getItem(WHO) === '0'
+  } catch {
+    return false
+  }
+}
 const setWho = (v: boolean) => {
   try {
-    if (v) sessionStorage.setItem(WHO, '1')
-    else sessionStorage.removeItem(WHO)
+    sessionStorage.setItem(WHO, v ? '1' : '0')
   } catch {
     /* ignora */
   }
@@ -179,7 +186,12 @@ export async function signOutProfile(id: string) {
     materialize()
   }
   if (wasCurrent) {
-    setWho(false)
+    // escolhe de novo só se sobrou mais de um perfil
+    try {
+      sessionStorage.removeItem(WHO)
+    } catch {
+      /* ignora */
+    }
     restartAtHome()
   }
 }

@@ -10,7 +10,7 @@ import { getResume } from '../cinema/api'
 import { getRoms } from '../games/api'
 import { getAlbumList } from '../music/api'
 import { Avatar } from '../components/Avatar'
-import { askWho, recolor, renameCurrent, signOutProfile, switchTo, useProfiles, whoAnswered } from '../lib/profileStore'
+import { askWho, recolor, renameCurrent, signOutProfile, switchTo, useProfiles, whoAnswered, whoAsked } from '../lib/profileStore'
 import { COLORS, appsOf, type Profile } from '../lib/profiles'
 import { useArk } from '../lib/useArk'
 import {
@@ -36,7 +36,7 @@ export function HomePage() {
     setPageTitle('Arkflix')
   }, [])
   if (state.profiles.length === 0) return <LoginPage />
-  if (!profile || (state.profiles.length > 1 && !whoAnswered())) return <WhoPage />
+  if (!profile || whoAsked() || (state.profiles.length > 1 && !whoAnswered())) return <WhoPage />
   return <Hub />
 }
 
@@ -229,7 +229,7 @@ function ProfileEditor({ profile, onClose }: { profile: Profile; onClose: () => 
         recolor(profile.id, color)
         onClose()
       }}
-      className="space-y-4 rounded-[12px] border border-outline bg-card p-4"
+      className="flex flex-col gap-4 rounded-[12px] border border-outline bg-card p-4"
     >
       <div className="flex flex-wrap items-center gap-4">
         <Avatar name={name || '?'} color={color} size={56} />
