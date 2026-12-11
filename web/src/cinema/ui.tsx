@@ -66,6 +66,7 @@ export function PosterCard({ item }: { item: Item }) {
       <Link
         to={href}
         className="cx-card__link"
+        title={item.ProductionYear ? `${item.Name} (${item.ProductionYear})` : item.Name}
         onClick={(e) => {
           if (sel && (sel.selecting || e.ctrlKey || e.metaKey || e.shiftKey)) {
             e.preventDefault()
@@ -85,10 +86,14 @@ export function PosterCard({ item }: { item: Item }) {
               {unplayed}
             </span>
           ) : null}
+          {!posterUrl(item, 360) && <span className="cx-card__fallback">{item.Name}</span>}
           <ProgressLine pct={progressOf(item)} done={!!played} />
         </span>
-        <span className="cx-card__title">{item.Name}</span>
-        <span className="cx-card__sub">{item.ProductionYear ?? ''}</span>
+        {/* como nos streamings: só a capa (a arte já traz o nome); o texto fica pro leitor de tela */}
+        <span className="sr-only">
+          {item.Name}
+          {item.ProductionYear ? `, ${item.ProductionYear}` : ''}
+        </span>
       </Link>
       {sel && (
         <label className="cx-card__check">
