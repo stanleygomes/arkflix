@@ -1,6 +1,7 @@
 import { Check, Clapperboard, Play, X } from 'lucide-react'
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { SketchArrow } from '../components/Sketch'
 import { episodeLabel, personUrl, posterUrl, progressOf, thumbUrl, type Item, type Person } from './api'
 
 // ---------- imagem com fade ----------
@@ -135,8 +136,9 @@ export function Row({ title, kicker, href, children }: { title: string; kicker?:
           <h2 className="font-display text-[26px] font-medium tracking-tight m-0">{title}</h2>
         </div>
         {href && (
-          <Link to={href} className="am-link shrink-0">
+          <Link to={href} className="am-link shrink-0 inline-flex items-center">
             Ver tudo
+            <SketchArrow />
           </Link>
         )}
       </header>

@@ -17,6 +17,7 @@ import {
   type RomStatus,
 } from './api'
 import { firstName } from '../lib/profiles'
+import { SketchArrow } from '../components/Sketch'
 import { GamesLayout, PageTitle, useGamesSession } from './GamesLayout'
 import { BatchBar, refreshGames } from './manage'
 import { BoxArt, ConsoleTag, consoleColor, Empty, ErrorBox, GameCard, GameGrid, GameSelection, GridSkeleton, Hearts, PlatformCard, Score, toast } from './ui'
@@ -44,8 +45,9 @@ function Shelf({ title, kicker, href, roms }: { title: string; kicker: string; h
           <h2 className="font-display text-[26px] font-medium tracking-tight m-0">{title}</h2>
         </div>
         {href && (
-          <Link to={href} className="am-link shrink-0">
+          <Link to={href} className="am-link shrink-0 inline-flex items-center">
             Ver tudo
+            <SketchArrow />
           </Link>
         )}
       </header>
@@ -134,8 +136,9 @@ export function GamesHomePage() {
               <p className="ag-pixel ag-kicker m-0">SELECT CONSOLE</p>
               <h2 className="font-display text-[26px] font-medium tracking-tight m-0">Consoles</h2>
             </div>
-            <Link to="/games/consoles" className="am-link">
+            <Link to="/games/consoles" className="am-link shrink-0 inline-flex items-center">
               Ver tudo
+              <SketchArrow />
             </Link>
           </header>
           <div className="am-shelf__track ag-consoles-track">
