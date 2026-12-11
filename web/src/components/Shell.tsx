@@ -8,6 +8,7 @@ import { DesktopLine } from './DesktopLine'
 import type { LucideIcon } from 'lucide-react'
 import { setPageTitle } from '../lib/nowPlaying'
 import { primeKeyboard } from '../lib/keyboard'
+import { PullToRefresh } from './PullToRefresh'
 
 export interface ShellNavItem {
   to: string
@@ -159,6 +160,8 @@ export function Shell({
         {children}
       </main>
 
+
+      {app && <PullToRefresh />}
 
       <CommandPalette open={searching} onClose={() => setSearching(false)} />
 
