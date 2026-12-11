@@ -16,6 +16,7 @@ const SCOPES = [
   'collections.read',
   'collections.write',
   'assets.read',
+  'assets.write',
   'tasks.run',
   'users.read',
   'users.write',
@@ -35,6 +36,7 @@ const USER_SCOPES = [
   'collections.read',
   'collections.write',
   'assets.read',
+  'assets.write',
   'devices.read',
   'devices.write',
 ].join(' ')
