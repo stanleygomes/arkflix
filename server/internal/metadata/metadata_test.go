@@ -727,3 +727,24 @@ func TestDueLacksDetails(t *testing.T) {
 		t.Error("com elenco e completo: não busca")
 	}
 }
+
+func TestRefreshAll(t *testing.T) {
+	e := newEnv(t, "k")
+	e.run()
+	before := e.fk.count("/tmdb/movie/11")
+	ok, failed, err := e.f.RefreshAll(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok == 0 {
+		t.Fatal("nenhum atualizado")
+	}
+	for _, p := range failed {
+		if strings.Contains(p, "Filme Teste") {
+			t.Fatalf("filme com id guardado falhou: %v", failed)
+		}
+	}
+	if e.fk.count("/tmdb/movie/11") <= before {
+		t.Fatalf("devia rever o filme pelo id guardado: %v", e.fk.hits)
+	}
+}

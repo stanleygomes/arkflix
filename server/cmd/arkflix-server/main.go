@@ -79,6 +79,13 @@ func run(args []string) error {
 		}
 		fmt.Printf("%d itens\n", d.Library.Status().Count)
 		return nil
+	case "refresh":
+		ok, failed, err := d.Meta.RefreshAll(ctx)
+		fmt.Printf("%d atualizados, %d sem resultado\n", ok, len(failed))
+		for _, p := range failed {
+			fmt.Println("  sem par:", p)
+		}
+		return err
 	case "user":
 		return user(ctx, au, rest[1:])
 	case "import":

@@ -155,6 +155,33 @@ func (f *Fetcher) Refresh(ctx context.Context, id string) error {
 	return f.process(ctx, it, newCache(), true)
 }
 
+// RefreshAll busca de novo todo filme e série (o id do TMDB já guardado vale;
+// sem id, procura pelo nome). Devolve quantos deram certo e os caminhos dos
+// que não acharam nada. O que veio do disco continua valendo.
+func (f *Fetcher) RefreshAll(ctx context.Context) (int, []string, error) {
+	if !f.cfg.Metadata {
+		return 0, nil, ErrDisabled
+	}
+	items, err := f.st.Items(ctx, `SELECT `+store.ItemColumns+` FROM items i
+WHERE i.kind IN ('movie','series') ORDER BY i.kind, i.path`)
+	if err != nil {
+		return 0, nil, err
+	}
+	ok, c := 0, newCache()
+	var failed []string
+	for _, it := range items {
+		if err := f.process(ctx, it, c, false); err != nil {
+			if ctx.Err() != nil {
+				return ok, failed, ctx.Err()
+			}
+			failed = append(failed, it.Path)
+			continue
+		}
+		ok++
+	}
+	return ok, failed, nil
+}
+
 func (f *Fetcher) supported(kind string) bool {
 	switch kind {
 	case store.KindMovie, store.KindSeries, store.KindSeason, store.KindEpisode:
