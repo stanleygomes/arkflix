@@ -231,8 +231,8 @@ function Details({ item }: { item: Item }) {
   return (
     <div className="cx-details">
       <div className="cx-details__main">
-        <section className="cx-card" aria-label="Resumo">
-          <h2 className="cx-card__h">Resumo</h2>
+        <section className="cx-info" aria-label="Resumo">
+          <h2 className="cx-info__h">Resumo</h2>
           <p className="m-0 font-display text-[22px] font-medium">{item.Name}</p>
           {item.OriginalTitle && item.OriginalTitle !== item.Name && <p className="m-0 text-soft">{item.OriginalTitle}</p>}
           <p className="m-0 text-soft">
@@ -252,8 +252,8 @@ function Details({ item }: { item: Item }) {
           )}
         </section>
         {credits.length > 0 && (
-          <section className="cx-card" aria-label="Criadores e elenco">
-            <h2 className="cx-card__h">Criadores e elenco</h2>
+          <section className="cx-info" aria-label="Criadores e elenco">
+            <h2 className="cx-info__h">Criadores e elenco</h2>
             <dl className="cx-credits">
               {credits.map(([label, names]) => (
                 <div key={label}>
@@ -267,8 +267,8 @@ function Details({ item }: { item: Item }) {
       </div>
       <div className="cx-details__side">
         {item.OfficialRating && (
-          <section className="cx-card" aria-label="Classificação">
-            <h2 className="cx-card__h">Classificação</h2>
+          <section className="cx-info" aria-label="Classificação">
+            <h2 className="cx-info__h">Classificação</h2>
             <p className="m-0 flex items-center gap-2.5">
               <span className="cx-rating" aria-hidden="true">
                 {item.OfficialRating.toUpperCase() === 'L' ? 'L' : item.OfficialRating}
@@ -279,19 +279,19 @@ function Details({ item }: { item: Item }) {
           </section>
         )}
         {audio.length > 0 && (
-          <section className="cx-card" aria-label="Idiomas de áudio">
-            <h2 className="cx-card__h">Idiomas de áudio</h2>
+          <section className="cx-info" aria-label="Idiomas de áudio">
+            <h2 className="cx-info__h">Idiomas de áudio</h2>
             <p className="m-0 text-text">{audio.join(', ')}</p>
           </section>
         )}
         {subs.length > 0 && (
-          <section className="cx-card" aria-label="Legendas">
-            <h2 className="cx-card__h">Legendas</h2>
+          <section className="cx-info" aria-label="Legendas">
+            <h2 className="cx-info__h">Legendas</h2>
             <p className="m-0 text-text">{subs.join(', ')}</p>
           </section>
         )}
-        <section className="cx-card" aria-label="Ficha técnica">
-          <h2 className="cx-card__h">Ficha técnica</h2>
+        <section className="cx-info" aria-label="Ficha técnica">
+          <h2 className="cx-info__h">Ficha técnica</h2>
           <dl className="cx-credits">
             {item.PremiereDate && <Spec label="Estreia" value={new Date(item.PremiereDate).toLocaleDateString('pt-BR')} />}
             {video && <Spec label="Vídeo" value={`${video.Codec?.toUpperCase()} · ${video.Width}×${video.Height}`} />}
