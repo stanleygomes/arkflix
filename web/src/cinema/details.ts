@@ -59,3 +59,30 @@ export function peopleOf(people: Person[] | undefined, type: string): Person[] {
 export function canPlayBackground(o: { reducedMotion: boolean; saveData: boolean; castActive: boolean; key: string | null }): boolean {
   return !!o.key && !o.reducedMotion && !o.saveData && !o.castActive
 }
+
+export interface CriticBadge {
+  key: 'imdb' | 'rt' | 'mc'
+  text: string
+  label: string
+  /** Rotten Tomatoes: fresco (>= 60%) ou podre. */
+  fresh?: boolean
+}
+
+/** Selos das notas da crítica: só os que existem (IMDb, Rotten Tomatoes, Metacritic). */
+export function criticBadges(item: Pick<Item, 'ImdbRating' | 'CriticRating' | 'Metascore'>): CriticBadge[] {
+  const out: CriticBadge[] = []
+  if (item.ImdbRating) {
+    const v = item.ImdbRating.toFixed(1).replace('.', ',')
+    out.push({ key: 'imdb', text: `★ IMDb ${v}`, label: `Nota no IMDb: ${v} de 10` })
+  }
+  if (item.CriticRating) {
+    const v = Math.round(item.CriticRating)
+    const fresh = v >= 60
+    out.push({ key: 'rt', text: `${fresh ? '🍅' : '🤢'} ${v}%`, label: `Rotten Tomatoes: ${v}%, ${fresh ? 'fresco' : 'podre'}`, fresh })
+  }
+  if (item.Metascore) {
+    const v = Math.round(item.Metascore)
+    out.push({ key: 'mc', text: `MC ${v}`, label: `Metacritic: ${v} de 100` })
+  }
+  return out
+}

@@ -83,7 +83,10 @@ export interface Item {
   RatingDescriptors?: string[]
   RemoteTrailers?: Array<{ Url: string; Name?: string }>
   CommunityRating?: number
+  /** Notas da crítica (OMDb): IMDb 0-10, Rotten Tomatoes %, Metacritic 0-100. */
+  ImdbRating?: number
   CriticRating?: number
+  Metascore?: number
   RunTimeTicks?: number
   ImageTags?: Record<string, string>
   BackdropImageTags?: string[]

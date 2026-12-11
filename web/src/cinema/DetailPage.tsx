@@ -27,7 +27,7 @@ import {
 } from './api'
 import { CastButton, useCastState } from './cast/CastButton'
 import { HeroTrailer } from './HeroTrailer'
-import { canPlayBackground, languages, peopleOf, ratingLabel, trailerEmbed, trailerKey } from './details'
+import { canPlayBackground, criticBadges, languages, peopleOf, ratingLabel, trailerEmbed, trailerKey } from './details'
 import { CinemaLayout, useCinemaSession } from './CinemaLayout'
 import { confirmAction, markFavorite, markPlayed, openCollection, refreshCinema } from './manage'
 import { Empty, ErrorBox, Grid, Img, Modal, PosterCard, ProgressLine, Row, Ticket, toast } from './ui'
@@ -92,7 +92,12 @@ function TitleHero({ item }: { item: Item }) {
             {item.ProductionYear && <Ticket tone="dark">{item.Type === 'Series' && item.EndDate ? `${item.ProductionYear}–${new Date(item.EndDate).getFullYear()}` : item.ProductionYear}</Ticket>}
             {item.RunTimeTicks && item.Type === 'Movie' ? <Ticket tone="dark">{runtime(item.RunTimeTicks)}</Ticket> : null}
             {item.OfficialRating && <Ticket tone="dark">{item.OfficialRating}</Ticket>}
-            {item.CommunityRating ? <Ticket tone="dark">★ {item.CommunityRating.toFixed(1)}</Ticket> : null}
+            {criticBadges(item).map((b) => (
+              <span key={b.key} aria-label={b.label} className="contents">
+                <Ticket tone="dark">{b.text}</Ticket>
+              </span>
+            ))}
+            {!item.ImdbRating && item.CommunityRating ? <Ticket tone="dark">★ {item.CommunityRating.toFixed(1)}</Ticket> : null}
             {item.Type === 'Series' && item.ChildCount ? <Ticket tone="dark">{plural(item.ChildCount, 'temporada', 'temporadas')}</Ticket> : null}
           </div>
           {item.Genres?.length ? <p className="m-0 text-white/75">{item.Genres.join(' · ')}</p> : null}
@@ -236,7 +241,7 @@ function Details({ item }: { item: Item }) {
           <p className="m-0 font-display text-[22px] font-medium">{item.Name}</p>
           {item.OriginalTitle && item.OriginalTitle !== item.Name && <p className="m-0 text-soft">{item.OriginalTitle}</p>}
           <p className="m-0 text-soft">
-            {[item.Genres?.join(', '), item.CommunityRating ? `★ ${item.CommunityRating.toFixed(1)}` : '', ...facts].filter(Boolean).join(' · ')}
+            {[item.Genres?.join(', '), ...(item.ImdbRating || !item.CommunityRating ? [] : [`★ ${item.CommunityRating.toFixed(1)}`]), ...facts, ...criticBadges(item).map((b) => b.text)].filter(Boolean).join(' · ')}
           </p>
           {item.Overview ? (
             <>

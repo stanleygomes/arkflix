@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canPlayBackground, languages, peopleOf, ratingLabel, trailerEmbed, trailerKey } from './details'
+import { canPlayBackground, criticBadges, languages, peopleOf, ratingLabel, trailerEmbed, trailerKey } from './details'
 
 describe('trailer', () => {
   it('lê a chave do YouTube', () => {
@@ -61,4 +61,15 @@ describe('trailer de fundo', () => {
     ['economia de dados', { saveData: true }],
     ['Cast ativo', { castActive: true }],
   ])('não toca: %s', (_n, o) => expect(canPlayBackground({ ...ok, ...o })).toBe(false))
+})
+
+describe('criticBadges', () => {
+  it('mostra só o que existe, com vírgula e fresco/podre', () => {
+    expect(criticBadges({}).length).toBe(0)
+    const all = criticBadges({ ImdbRating: 7.3, CriticRating: 98, Metascore: 83 })
+    expect(all.map((b) => b.text)).toEqual(['★ IMDb 7,3', '🍅 98%', 'MC 83'])
+    expect(criticBadges({ CriticRating: 59 })[0].fresh).toBe(false)
+    expect(criticBadges({ CriticRating: 60 })[0].fresh).toBe(true)
+    expect(criticBadges({ Metascore: 70 }).map((b) => b.key)).toEqual(['mc'])
+  })
 })
