@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Download, Eye, EyeOff, FolderPlus, Heart, LoaderCircle, Pencil, Play, RefreshCw, Trash, X } from 'lucide-react'
+import { Check, Download, FolderPlus, Heart, LoaderCircle, Pencil, Play, RefreshCw, Trash, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -231,8 +231,6 @@ function Seasons({ series }: { series: Item }) {
   const [season, setSeason] = useState<string | null>(null)
   const current = season ?? seasons.data?.Items.find((s) => (s.UserData?.UnplayedItemCount ?? 0) > 0)?.Id ?? seasons.data?.Items[0]?.Id ?? null
   const eps = useQuery({ queryKey: ['cinema', 'episodes', series.Id, current], queryFn: () => getEpisodes(series.Id, current!), enabled: !!current })
-  const seasonItem = seasons.data?.Items.find((s) => s.Id === current)
-  const allSeen = !!eps.data?.Items.length && eps.data.Items.every((e) => e.UserData?.Played)
 
   return (
     <section className="space-y-4">
@@ -243,12 +241,6 @@ function Seasons({ series }: { series: Item }) {
           </p>
           <h2 className="font-display text-[26px] font-medium tracking-tight m-0">Episódios</h2>
         </div>
-        {seasonItem && (
-          <button type="button" className="am-btn !min-w-0 !min-h-[38px] !px-3.5 !text-[14px]" onClick={() => void markPlayed(qc, [seasonItem], !allSeen)}>
-            {allSeen ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-            {allSeen ? 'Temporada não vista' : 'Marcar temporada vista'}
-          </button>
-        )}
       </header>
       {(seasons.data?.Items.length ?? 0) > 1 && (
         <div className="am-nav w-fit max-w-full" role="tablist" aria-label="Temporadas">
