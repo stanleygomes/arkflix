@@ -3,6 +3,7 @@ package jellyfin
 import (
 	"crypto/md5"
 	"encoding/hex"
+	"strconv"
 	"strings"
 	"time"
 
@@ -107,6 +108,10 @@ type itemDto struct {
 	Type                    string            `json:"Type"`
 	People                  []any             `json:"People"`
 	Studios                 []nameID          `json:"Studios"`
+	OfficialRating          string            `json:",omitempty"`
+	RatingDescriptors       []string          `json:",omitempty"`
+	CommunityRating         float64           `json:",omitempty"`
+	RemoteTrailers          []trailerDto      `json:"RemoteTrailers"`
 	GenreItems              []nameID          `json:"GenreItems"`
 	ParentLogoItemId        string            `json:",omitempty"`
 	ParentBackdropItemId    string            `json:",omitempty"`
@@ -171,10 +176,22 @@ type userDataDto struct {
 	ItemId                string
 }
 
+type trailerDto struct {
+	Url  string
+	Name string
+}
+
+type personDto struct {
+	Id   string
+	Name string
+	Role string `json:",omitempty"`
+	Type string
+}
+
 func newItemDto(serverID string) itemDto {
 	return itemDto{
 		ServerId: serverID, CanDownload: true, ExternalUrls: []any{}, Taglines: []string{}, Genres: []string{},
-		ProviderIds: map[string]string{}, People: []any{}, Studios: []nameID{}, GenreItems: []nameID{}, Tags: []string{},
+		ProviderIds: map[string]string{}, People: []any{}, RemoteTrailers: []trailerDto{}, Studios: []nameID{}, GenreItems: []nameID{}, Tags: []string{},
 		ImageTags: map[string]string{}, BackdropImageTags: []string{}, ImageBlurHashes: map[string]any{},
 		Chapters: []any{}, LockedFields: []string{}, MediaType: "Unknown", PlayAccess: "Full",
 	}
@@ -254,6 +271,10 @@ func (c *rc) dto(it *store.Item, ud store.UserData) itemDto {
 	d.LocationType = "FileSystem"
 	d.DisplayPreferencesId = it.ID
 	c.images(&d, it)
+
+	if it.Kind == store.KindMovie || it.Kind == store.KindSeries {
+		details(&d, it)
+	}
 
 	switch it.Kind {
 	case store.KindMovie, store.KindEpisode:
@@ -416,4 +437,57 @@ func (c *rc) itemDtoByID(id string) (itemDto, error) {
 		return itemDto{}, err
 	}
 	return c.dto(it, ud), nil
+}
+
+// details põe no dto o que os metadados da internet trouxeram: nota,
+// classificação, trailer (só a chave do YouTube), estúdios e equipe.
+func details(d *itemDto, it *store.Item) {
+	x := it.Extra
+	if v, ok := x["rating"].(float64); ok {
+		d.CommunityRating = v
+	}
+	if v, _ := x["tagline"].(string); v != "" {
+		d.Taglines = []string{v}
+	}
+	d.OfficialRating, _ = x["certification"].(string)
+	for _, v := range anyList(x["cert_descriptors"]) {
+		if s, ok := v.(string); ok {
+			d.RatingDescriptors = append(d.RatingDescriptors, s)
+		}
+	}
+	if k, _ := x["trailer"].(string); k != "" {
+		d.RemoteTrailers = []trailerDto{{Url: "https://www.youtube.com/watch?v=" + k, Name: "Trailer"}}
+	}
+	for _, v := range anyList(x["studios"]) {
+		if s, ok := v.(string); ok {
+			d.Studios = append(d.Studios, nameID{Name: s, Id: store.ID("studio", strings.ToLower(s))})
+		}
+	}
+	for _, v := range anyList(x["people"]) {
+		m, _ := v.(map[string]any)
+		name, _ := m["name"].(string)
+		if name == "" {
+			continue
+		}
+		n, _ := m["id"].(float64)
+		role, _ := m["role"].(string)
+		typ, _ := m["type"].(string)
+		d.People = append(d.People, personDto{Id: store.ID("person", strconv.Itoa(int(n))), Name: name, Role: role, Type: typ})
+	}
+	if v := intFromAny(x["tmdb_id"]); v > 0 {
+		d.ProviderIds["Tmdb"] = strconv.Itoa(v)
+	}
+	if v, _ := x["imdb_id"].(string); v != "" {
+		d.ProviderIds["Imdb"] = v
+	}
+}
+
+func anyList(v any) []any {
+	l, _ := v.([]any)
+	return l
+}
+
+func intFromAny(v any) int {
+	f, _ := v.(float64)
+	return int(f)
 }

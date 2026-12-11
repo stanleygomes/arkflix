@@ -18,6 +18,7 @@ import (
 type streamDto struct {
 	Codec                  string  `json:",omitempty"`
 	Language               string  `json:",omitempty"`
+	DisplayLanguage        string  `json:",omitempty"`
 	Title                  string  `json:",omitempty"`
 	VideoRange             string  `json:"VideoRange"`
 	VideoRangeType         string  `json:"VideoRangeType"`
@@ -247,7 +248,7 @@ func (c *rc) streams(it *store.Item, o *playOpts) []streamDto {
 	out := []streamDto{}
 	for _, s := range it.Streams {
 		d := streamDto{
-			Codec: s.Codec, Language: s.Language, Title: s.Title, DisplayTitle: displayTitle(s),
+			Codec: s.Codec, Language: s.Language, DisplayLanguage: langNames[strings.ToLower(s.Language)], Title: s.Title, DisplayTitle: displayTitle(s),
 			VideoRange: "Unknown", VideoRangeType: "Unknown", AudioSpatialFormat: "None",
 			IsDefault: s.Default, IsForced: s.Forced, Index: s.Index, IsExternal: s.External != "",
 			Profile: s.Profile, BitRate: s.Bitrate,

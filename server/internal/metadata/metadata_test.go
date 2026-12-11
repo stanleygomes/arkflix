@@ -77,7 +77,19 @@ func newFake(t *testing.T) *fake {
 "genres":[{"id":28,"name":"Ação"},{"id":18,"name":"Drama"}],"poster_path":"/p11.jpg","backdrop_path":"/b11.jpg",
 "vote_average":7.25,"imdb_id":"tt0000011","external_ids":{"imdb_id":"tt0000011"},
 "images":{"backdrops":[],"posters":[],"logos":[{"file_path":"/l-en.png","iso_639_1":"en","vote_average":9},
-{"file_path":"/l-pt.png","iso_639_1":"pt","vote_average":5},{"file_path":"/l-null.png","iso_639_1":null}]}}`
+{"file_path":"/l-pt.png","iso_639_1":"pt","vote_average":5},{"file_path":"/l-null.png","iso_639_1":null}]},
+"videos":{"results":[{"key":"EN1","site":"YouTube","type":"Trailer","official":true,"iso_639_1":"en"},
+{"key":"VIM","site":"Vimeo","type":"Trailer","official":true,"iso_639_1":"pt"},
+{"key":"PTX","site":"YouTube","type":"Trailer","official":false,"iso_639_1":"pt"},
+{"key":"PTO","site":"YouTube","type":"Trailer","official":true,"iso_639_1":"pt"},
+{"key":"TSR","site":"YouTube","type":"Teaser","official":true,"iso_639_1":"pt"}]},
+"credits":{"cast":[{"id":1,"name":"Ana","character":"Mara"},{"id":2,"name":"Beto","character":"Rui"}],
+"crew":[{"id":3,"name":"Carla","job":"Director"},{"id":4,"name":"Davi","job":"Screenplay"},
+{"id":5,"name":"Eva","job":"Producer"},{"id":6,"name":"Fred","job":"Gaffer"}]},
+"release_dates":{"results":[{"iso_3166_1":"US","release_dates":[{"certification":"PG","type":3}]},
+{"iso_3166_1":"BR","release_dates":[{"certification":"12","type":4,"descriptors":[]},
+{"certification":"14","type":3,"descriptors":["Violência"]}]}]},
+"production_companies":[{"name":"Estúdio Um"},{"name":"Estúdio Dois"}]}`
 		},
 		"/movie/603": func(string) string {
 			return `{"id":603,"title":"Matrix","overview":"Sinopse do TMDB","release_date":"1999-03-31",
@@ -316,6 +328,24 @@ func TestRunFills(t *testing.T) {
 	if mv.Extra["tmdb_id"] != float64(11) || mv.Extra["imdb_id"] != "tt0000011" || mv.Extra["rating"] != 7.3 ||
 		mv.Extra["tagline"] != "Tag" {
 		t.Errorf("extra %v", mv.Extra)
+	}
+	if mv.Extra["trailer"] != "PTO" || mv.Extra["certification"] != "14" {
+		t.Errorf("trailer/classificação: %v %v", mv.Extra["trailer"], mv.Extra["certification"])
+	}
+	if d, _ := mv.Extra["cert_descriptors"].([]any); len(d) != 1 || d[0] != "Violência" {
+		t.Errorf("descritores: %v", mv.Extra["cert_descriptors"])
+	}
+	if st, _ := mv.Extra["studios"].([]any); len(st) != 2 || st[0] != "Estúdio Um" {
+		t.Errorf("estúdios: %v", mv.Extra["studios"])
+	}
+	ppl, _ := mv.Extra["people"].([]any)
+	var got []string
+	for _, p := range ppl {
+		m := p.(map[string]any)
+		got = append(got, m["type"].(string)+":"+m["name"].(string))
+	}
+	if strings.Join(got, ",") != "Director:Carla,Writer:Davi,Producer:Eva,Actor:Ana,Actor:Beto" {
+		t.Errorf("pessoas: %v", got)
 	}
 	m := readMeta(mv)
 	if m.Source != "tmdb" || m.Fetched == "" || m.Missed != "" || slices.Contains(m.Fields, "year") {
@@ -678,5 +708,22 @@ func TestHasheousName(t *testing.T) {
 	}
 	if e.fk.count("/hasheous/api/v1/Lookup/ByHash/md5/"+e.fk.hashMD5) != 1 {
 		t.Errorf("hits: %v", e.fk.hits)
+	}
+}
+
+func TestDueLacksDetails(t *testing.T) {
+	now := time.Now()
+	recent := map[string]any{library.MetaKey: map[string]any{"fetched": now.Add(-time.Hour).Format(time.RFC3339)}}
+	full := func(extra map[string]any) *store.Item {
+		return &store.Item{Kind: store.KindMovie, Overview: "x", Image: "i", Backdrop: "b", Logo: "l",
+			Genres: []string{"g"}, Premiere: "2020-01-01", Extra: extra}
+	}
+	it := full(map[string]any{library.MetaKey: recent[library.MetaKey], "tmdb_id": float64(5)})
+	if !due(it, now) {
+		t.Error("sem elenco e com id do TMDB: busca de novo, mesmo recente")
+	}
+	it.Extra["people"] = []any{}
+	if due(it, now) {
+		t.Error("com elenco e completo: não busca")
 	}
 }

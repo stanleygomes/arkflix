@@ -49,6 +49,7 @@ type tmdbDetails struct {
 	Images struct {
 		Logos []tmdbImage `json:"logos"`
 	} `json:"images"`
+	tmdbExtras
 }
 
 type tmdbSeason struct {
@@ -99,6 +100,15 @@ func (f *Fetcher) imageLangs() string {
 	return l + ",en,null"
 }
 
+// videoLangs é o include_video_language: o idioma e o inglês.
+func (f *Fetcher) videoLangs() string {
+	l := strings.ToLower(strings.SplitN(f.lang(), "-", 2)[0])
+	if l == "en" {
+		return "en"
+	}
+	return l + ",en"
+}
+
 func (f *Fetcher) tmdbImage(size, path string) []string {
 	if path == "" {
 		return nil
@@ -127,8 +137,9 @@ func (f *Fetcher) tmdbTitle(ctx context.Context, it *store.Item, force bool, kin
 		}
 	}
 	var d tmdbDetails
-	q := url.Values{"language": {f.lang()}, "append_to_response": {"images,external_ids"},
-		"include_image_language": {f.imageLangs()}}
+	more := map[string]string{"movie": ",release_dates", "tv": ",content_ratings"}[kind]
+	q := url.Values{"language": {f.lang()}, "append_to_response": {"images,external_ids,videos,credits" + more},
+		"include_image_language": {f.imageLangs()}, "include_video_language": {f.videoLangs()}}
 	if err := f.tmdbGet(ctx, fmt.Sprintf("/%s/%d", kind, id), q, &d); err != nil {
 		return nil, err
 	}
@@ -166,6 +177,9 @@ func (f *Fetcher) tmdbTitle(ctx context.Context, it *store.Item, force bool, kin
 	}
 	if t := strings.TrimSpace(d.Tagline); t != "" {
 		p.extra["tagline"] = t
+	}
+	for k, v := range f.tmdbExtras(&d.tmdbExtras) {
+		p.extra[k] = v
 	}
 	return p, nil
 }

@@ -227,10 +227,20 @@ func due(it *store.Item, now time.Time) bool {
 	if t := parse(m.Missed); !t.IsZero() && now.Sub(t) < retryMiss {
 		return false
 	}
-	if t := parse(m.Fetched); !t.IsZero() && now.Sub(t) < retryStale {
+	if t := parse(m.Fetched); !t.IsZero() && now.Sub(t) < retryStale && !lacksDetails(it) {
 		return false
 	}
 	return needs(it)
+}
+
+// lacksDetails: filme ou série que ainda não trouxe elenco e trailer
+// (itens de antes dessa informação existir).
+func lacksDetails(it *store.Item) bool {
+	if it.Kind != store.KindMovie && it.Kind != store.KindSeries {
+		return false
+	}
+	_, ok := it.Extra["people"]
+	return !ok && intExtra(it, "tmdb_id") != 0
 }
 
 func parse(s string) time.Time {
@@ -242,7 +252,7 @@ func parse(s string) time.Time {
 func needs(it *store.Item) bool {
 	switch it.Kind {
 	case store.KindMovie, store.KindSeries:
-		return it.Overview == "" || it.Image == "" || it.Backdrop == "" || it.Logo == "" ||
+		return lacksDetails(it) || it.Overview == "" || it.Image == "" || it.Backdrop == "" || it.Logo == "" ||
 			len(it.Genres) == 0 || it.Premiere == ""
 	case store.KindSeason:
 		return it.Overview == "" || it.Image == ""
