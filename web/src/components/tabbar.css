@@ -6,8 +6,9 @@
 
   @media (max-width: 639px) {
     :root.has-tabbar {
-      /* quanto o mini player, a folha do Cast e a barra de seleção sobem */
-      --tabbar: 74px;
+      /* quanto o mini player, a barra de seleção e os avisos sobem: a altura da
+         barra (62) + 6 de folga + onde ela fica, menos a área segura (eles já somam) */
+      --tabbar: calc(max(10px, env(safe-area-inset-bottom) - 10px) + 68px - env(safe-area-inset-bottom));
     }
     :root.has-tabbar.tabbar-away {
       --tabbar: 0px;
