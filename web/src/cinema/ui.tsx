@@ -107,7 +107,7 @@ export function WideCard({ item }: { item: Item }) {
       <span className="relative block">
         <Img src={thumbUrl(item, 640)} alt="" className="cx-wide__img" />
         <span className="cx-wide__play" aria-hidden="true">
-          <Play className="h-5 w-5 fill-current" />
+          <Play className="fill-current" />
         </span>
         <ProgressLine pct={progressOf(item)} />
       </span>

@@ -146,8 +146,8 @@
   .cx-card__link:focus-visible .cx-poster,
   .cx-wide:hover .cx-wide__img,
   .cx-wide:focus-visible .cx-wide__img,
-  .cx-ep__thumb:hover .cx-img,
-  .cx-ep__thumb:focus-visible .cx-img {
+  .cx-ep:hover .cx-img,
+  .cx-ep:focus-visible .cx-img {
     outline-color: rgb(255 255 255 / 0.9);
     filter: brightness(1.08);
   }
@@ -297,7 +297,8 @@
   }
   .cx-wide:hover .cx-wide__play,
   .cx-wide:focus-visible .cx-wide__play,
-  .cx-ep__thumb:hover .cx-wide__play {
+  .cx-ep:hover .cx-wide__play,
+  .cx-ep:focus-visible .cx-wide__play {
     opacity: 1;
   }
 
@@ -653,7 +654,12 @@
     background: var(--card);
     transition: border-color 150ms;
   }
-  .cx-ep:hover {
+  .cx-ep {
+    color: var(--text);
+    text-decoration: none;
+  }
+  .cx-ep:hover,
+  .cx-ep:focus-visible {
     border-color: var(--control);
   }
   .cx-ep__thumb {
@@ -987,6 +993,7 @@
   border-top: 1px solid var(--outline, rgba(255, 255, 255, 0.14));
   box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.25);
 }
+.cx-player__btn.is-on { color: var(--moss); }
 .cx-castbar .cx-player__btn { color: inherit; }
 .cx-castbar .cx-player__btn:disabled { opacity: 0.5; }
 .cx-castbar__info { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }

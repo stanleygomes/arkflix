@@ -226,7 +226,6 @@ function DownloadLink({ id, name, className }: { id: string; name?: string; clas
 // ---------- temporadas e episódios ----------
 
 function Seasons({ series }: { series: Item }) {
-  const qc = useQueryClient()
   const seasons = useQuery({ queryKey: ['cinema', 'seasons', series.Id], queryFn: () => getSeasons(series.Id) })
   const [season, setSeason] = useState<string | null>(null)
   const current = season ?? seasons.data?.Items.find((s) => (s.UserData?.UnplayedItemCount ?? 0) > 0)?.Id ?? seasons.data?.Items[0]?.Id ?? null
@@ -265,35 +264,24 @@ function Seasons({ series }: { series: Item }) {
       {eps.isLoading && <span className="skel-shimmer block h-40 w-full rounded-[12px]" />}
       <ol className="cx-episodes">
         {eps.data?.Items.map((e) => (
-          <li key={e.Id} className={`cx-ep ${e.UserData?.Played ? 'is-seen' : ''}`}>
-            <Link to={`/cinema/assistir/${e.Id}`} className="cx-ep__thumb" aria-label={`Assistir ${e.Name}`}>
-              <Img src={thumbUrl(e, 480)} />
-              <span className="cx-wide__play" aria-hidden="true">
-                <Play className="h-5 w-5 fill-current" />
+          <li key={e.Id}>
+            <Link to={`/cinema/assistir/${e.Id}`} className={`cx-ep ${e.UserData?.Played ? 'is-seen' : ''}`} aria-label={`Assistir episódio ${e.IndexNumber ?? ''}: ${e.Name}`}>
+              <span className="cx-ep__thumb">
+                <Img src={thumbUrl(e, 480)} />
+                <span className="cx-wide__play" aria-hidden="true">
+                  <Play className="fill-current" />
+                </span>
+                <ProgressLine pct={progressOf(e)} done={!!e.UserData?.Played} />
               </span>
-              <ProgressLine pct={progressOf(e)} done={!!e.UserData?.Played} />
+              <span className="min-w-0 flex-1 space-y-1">
+                <span className="block text-[12px] font-semibold uppercase tracking-[0.12em] text-accent-dark">
+                  Episódio {e.IndexNumber ?? '?'}
+                  {e.RunTimeTicks ? ` · ${runtime(e.RunTimeTicks)}` : ''}
+                </span>
+                <span className="block text-[17px] font-semibold text-text">{e.Name}</span>
+                {e.Overview && <span className="line-clamp-2 text-[14px] text-soft">{e.Overview}</span>}
+              </span>
             </Link>
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.12em] text-accent-dark">
-                Episódio {e.IndexNumber ?? '?'}
-                {e.RunTimeTicks ? ` · ${runtime(e.RunTimeTicks)}` : ''}
-              </p>
-              <p className="m-0 text-[17px] font-semibold text-text">{e.Name}</p>
-              {e.Overview && <p className="m-0 line-clamp-2 text-[14px] text-soft">{e.Overview}</p>}
-            </div>
-            <div className="flex flex-none flex-col gap-2 sm:flex-row">
-              <DownloadLink id={e.Id} name={e.Name} className="am-icon-btn cx-seen" />
-              <button
-                type="button"
-                className={`am-icon-btn cx-seen ${e.UserData?.Played ? 'is-on' : ''}`}
-                aria-pressed={!!e.UserData?.Played}
-                aria-label={e.UserData?.Played ? `Marcar ${e.Name} como não visto` : `Marcar ${e.Name} como visto`}
-                title={e.UserData?.Played ? 'Visto' : 'Marcar como visto'}
-                onClick={() => void markPlayed(qc, [e], !e.UserData?.Played)}
-              >
-                <Check className="h-[18px] w-[18px]" aria-hidden="true" />
-              </button>
-            </div>
           </li>
         ))}
       </ol>

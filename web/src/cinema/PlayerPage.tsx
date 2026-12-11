@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, LoaderCircle, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, Check, Download, LoaderCircle, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import './cinema.css'
@@ -7,12 +7,14 @@ import {
   backdropUrl,
   canDirectPlay,
   clock,
+  downloadUrl,
   episodeLabel,
   getEpisodes,
   getItem,
   reportProgress,
   reportStart,
   reportStopped,
+  setPlayed,
   streamUrl,
   TICKS,
   type Item,
@@ -292,6 +294,7 @@ function Player({ item }: { item: Item }) {
           {sub && <p className="m-0 truncate text-[14px] text-white/70">{sub}</p>}
         </div>
         {!direct && <span className="cx-player__badge">Convertendo</span>}
+        <PlayerActions item={item} />
       </div>
 
       {countdown !== null && next && (
@@ -388,6 +391,33 @@ function Player({ item }: { item: Item }) {
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Ações do título no topo do player: marcar visto e baixar o original. */
+function PlayerActions({ item }: { item: Item }) {
+  const qc = useQueryClient()
+  const [seen, setSeen] = useState(!!item.UserData?.Played)
+  const toggle = async () => {
+    const next = !seen
+    setSeen(next)
+    try {
+      await setPlayed(item.Id, next)
+      // não recarrega o item do player (trocaria o vídeo no meio)
+      void qc.invalidateQueries({ queryKey: ['cinema'], predicate: (q) => q.queryKey[1] !== 'play' })
+    } catch {
+      setSeen(!next)
+    }
+  }
+  return (
+    <div className="ml-auto flex flex-none items-center gap-1">
+      <button type="button" className={`cx-player__btn ${seen ? 'is-on' : ''}`} aria-pressed={seen} title={seen ? 'Assistido' : 'Marcar como assistido'} aria-label={seen ? 'Marcar como não assistido' : 'Marcar como assistido'} onClick={() => void toggle()}>
+        <Check className="h-6 w-6" aria-hidden="true" />
+      </button>
+      <a href={downloadUrl(item.Id)} download className="cx-player__btn" title="Baixar" aria-label="Baixar">
+        <Download className="h-6 w-6" aria-hidden="true" />
+      </a>
     </div>
   )
 }
