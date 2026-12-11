@@ -116,6 +116,9 @@ func (a *api) routes(mux *http.ServeMux) {
 	// capas (o RomM serve pelo nginx, sem login)
 	a.handle(mux, "GET /assets/romm/resources/roms/{platform_id}/{rom_id}/cover/{size}", pub, a.cover)
 
+	// foto do console (Wikimedia Commons, baixada na 1ª vez)
+	a.handle(mux, "GET /assets/romm/platforms/{slug}", pub, a.consolePhoto)
+
 	// saves, states e screenshots do usuário
 	for _, k := range kinds {
 		a.assetRoutes(mux, k)

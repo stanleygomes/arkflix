@@ -100,6 +100,9 @@ func (a *api) newPlatformSchema(p *platformInfo, fw []*store.Item) platformSchem
 			s.Firmware = append(s.Firmware, newFirmwareSchema(f, it.RID))
 		}
 	}
+	if hasConsolePhoto(slug) {
+		s.LogoPath = consolePhotoPath(slug)
+	}
 	slices.SortFunc(s.Firmware, func(x, y firmwareSchema) int { return strings.Compare(x.FileName, y.FileName) })
 	s.FirmwareCount = len(s.Firmware)
 	return s
