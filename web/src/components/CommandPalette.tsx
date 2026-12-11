@@ -19,6 +19,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     setQuery('')
     setDebounced('')
     setActive(0)
+    // foca já (o teclado do celular continua aberto, ver primeKeyboard) e de novo
+    // no próximo quadro, caso a animação de abrir tenha roubado o foco
+    inputRef.current?.focus()
     const id = requestAnimationFrame(() => inputRef.current?.focus())
     return () => cancelAnimationFrame(id)
   }, [open])
@@ -89,6 +92,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           <Search className="h-[18px] w-[18px] shrink-0 text-soft" aria-hidden="true" />
           <input
             ref={inputRef}
+            autoFocus
             type="text"
             role="combobox"
             aria-expanded="true"

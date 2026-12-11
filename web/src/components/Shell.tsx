@@ -7,6 +7,7 @@ import { useProfiles } from '../lib/profileStore'
 import { DesktopLine } from './DesktopLine'
 import { TabBar, type TabItem } from './TabBar'
 import { setPageTitle } from '../lib/nowPlaying'
+import { primeKeyboard } from '../lib/keyboard'
 
 export type ShellNavItem = TabItem
 
@@ -113,7 +114,10 @@ export function Shell({
             <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
               <button
               type="button"
-              onClick={() => setSearching(true)}
+              onClick={() => {
+                primeKeyboard()
+                setSearching(true)
+              }}
               aria-label="Pesquisar (Ctrl+K)"
               title="Pesquisar (Ctrl+K)"
               className={`${app ? 'max-sm:hidden ' : ''}inline-flex h-[44px] w-[44px] items-center justify-center rounded-[8px] text-soft hover:bg-muted-bg hover:text-text transition-colors cursor-pointer`}
@@ -148,7 +152,10 @@ export function Shell({
         {children}
       </main>
 
-      {app && <TabBar items={app.nav} label={app.title} onSearch={() => setSearching(true)} />}
+      {app && <TabBar items={app.nav} label={app.title} onSearch={() => {
+            primeKeyboard()
+            setSearching(true)
+          }} />}
 
       <CommandPalette open={searching} onClose={() => setSearching(false)} />
 
