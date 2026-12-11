@@ -703,6 +703,21 @@
       padding: 40px 36px;
     }
   }
+  /* celular: o texto fica embaixo do pôster, sobre a imagem; escurece daí pra baixo */
+  @media (max-width: 719px) {
+    .cx-title .cx-hero__shade {
+      background: linear-gradient(
+        180deg,
+        rgb(10 9 8 / 0.2) 0%,
+        rgb(10 9 8 / 0.55) 30%,
+        rgb(10 9 8 / 0.9) 52%,
+        rgb(10 9 8 / 0.96) 100%
+      );
+    }
+    .cx-title__body {
+      text-shadow: 0 1px 2px rgb(0 0 0 / 0.7), 0 2px 14px rgb(0 0 0 / 0.55);
+    }
+  }
   .cx-title__poster {
     width: min(230px, 55vw);
     aspect-ratio: 2 / 3;
