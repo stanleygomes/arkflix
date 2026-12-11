@@ -44,7 +44,7 @@ type Status struct {
 
 // endpoints são as bases dos provedores (os testes trocam por httptest).
 type endpoints struct {
-	tmdb, tmdbImg, libretro, musicbrainz, coverart, hasheous string
+	tmdb, tmdbImg, libretro, musicbrainz, coverart, hasheous, omdb string
 }
 
 // Fetcher busca e grava os metadados.
@@ -55,10 +55,11 @@ type Fetcher struct {
 	// Version vai no User-Agent (o MusicBrainz pede um que identifique).
 	Version string
 
-	urls endpoints
-	http *getter
-	lim  struct{ tmdb, libretro, mb, caa, hasheous *limiter }
-	now  func() time.Time
+	urls      endpoints
+	http      *getter
+	lim       struct{ tmdb, libretro, mb, caa, hasheous, omdb *limiter }
+	omdbQuota omdbQuota
+	now       func() time.Time
 
 	mu     sync.Mutex
 	status Status
@@ -77,6 +78,7 @@ func New(cfg *config.Config, st *store.Store) *Fetcher {
 			musicbrainz: "https://musicbrainz.org",
 			coverart:    "https://coverartarchive.org",
 			hasheous:    "https://hasheous.org",
+			omdb:        "https://www.omdbapi.com",
 		},
 		http: &getter{client: &http.Client{Timeout: 60 * time.Second}, tries: 4,
 			backoff: time.Second, maxWait: time.Minute},
@@ -86,6 +88,7 @@ func New(cfg *config.Config, st *store.Store) *Fetcher {
 	f.lim.libretro = &limiter{every: 100 * time.Millisecond}
 	f.lim.mb = &limiter{every: time.Second} // regra do MusicBrainz: 1/s
 	f.lim.caa = &limiter{every: 100 * time.Millisecond}
+	f.lim.omdb = &limiter{every: 300 * time.Millisecond}
 	f.lim.hasheous = &limiter{every: 1100 * time.Millisecond} // o Hasheous limita a ~1/s
 	return f
 }
@@ -200,6 +203,7 @@ func (f *Fetcher) pass(ctx context.Context) error {
 		return err
 	}
 	f.setStatus(func(s *Status) { s.Pending = len(todo) })
+	defer f.criticsPass(ctx)
 	c := newCache()
 	for _, it := range todo {
 		if err := ctx.Err(); err != nil {
@@ -299,6 +303,9 @@ func (f *Fetcher) process(ctx context.Context, it *store.Item, c *cache, force b
 	p, err := f.fetch(ctx, it, c, force)
 	if err == nil {
 		err = f.apply(ctx, it.ID, p)
+	}
+	if err == nil {
+		f.critics(ctx, it.ID, force) // nota da crítica nunca derruba o resto
 	}
 	if err != nil && ctx.Err() == nil {
 		slog.Debug("metadados: falhou", "item", it.Path, "err", err)

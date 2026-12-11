@@ -111,6 +111,9 @@ type itemDto struct {
 	OfficialRating          string            `json:",omitempty"`
 	RatingDescriptors       []string          `json:",omitempty"`
 	CommunityRating         float64           `json:",omitempty"`
+	ImdbRating              float64           `json:",omitempty"` // nota do IMDb (0-10), pro web rotular
+	CriticRating            float64           `json:",omitempty"` // Rotten Tomatoes (%)
+	Metascore               float64           `json:",omitempty"` // Metacritic (0-100), campo extra pro web
 	RemoteTrailers          []trailerDto      `json:"RemoteTrailers"`
 	GenreItems              []nameID          `json:"GenreItems"`
 	ParentLogoItemId        string            `json:",omitempty"`
@@ -445,6 +448,16 @@ func details(d *itemDto, it *store.Item) {
 	x := it.Extra
 	if v, ok := x["rating"].(float64); ok {
 		d.CommunityRating = v
+	}
+	// notas da crítica (OMDb): o IMDb vale mais que a média do TMDB
+	if v, ok := x["imdb_rating"].(float64); ok && v > 0 {
+		d.CommunityRating, d.ImdbRating = v, v
+	}
+	if v, ok := x["rt_score"].(float64); ok {
+		d.CriticRating = v
+	}
+	if v, ok := x["metascore"].(float64); ok {
+		d.Metascore = v
 	}
 	if v, _ := x["tagline"].(string); v != "" {
 		d.Taglines = []string{v}

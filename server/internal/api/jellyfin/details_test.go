@@ -43,3 +43,17 @@ func TestDetails(t *testing.T) {
 	eq(t, "sem classificação", bare.OfficialRating, "")
 	eq(t, "sem trailer", len(bare.RemoteTrailers), 0)
 }
+
+func TestCriticRatings(t *testing.T) {
+	e := setup(t)
+	extra := `{"rating":6.1,"imdb_rating":7.3,"rt_score":98,"metascore":83}`
+	if _, err := e.k.Deps.Store.DB.Exec(`UPDATE items SET extra = ? WHERE id = ?`, extra, e.ids.MovieBig); err != nil {
+		t.Fatal(err)
+	}
+	var d struct{ CommunityRating, ImdbRating, CriticRating, Metascore float64 }
+	e.get("/Items/"+e.ids.MovieBig, &d)
+	eq(t, "IMDb", d.CommunityRating, 7.3)
+	eq(t, "IMDb explícito", d.ImdbRating, 7.3)
+	eq(t, "Rotten Tomatoes", d.CriticRating, 98.0)
+	eq(t, "Metacritic", d.Metascore, 83.0)
+}

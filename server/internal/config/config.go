@@ -36,7 +36,9 @@ type Config struct {
 	// Metadados da internet (internal/metadata). Sem chave do TMDB, filmes e
 	// séries ficam só com o que tem no disco; capas de jogos (libretro) e de
 	// música (MusicBrainz/Cover Art Archive) não pedem chave.
-	TMDBKey  string
+	TMDBKey string
+	// OMDBKey liga as notas da crítica (IMDb, Rotten Tomatoes, Metacritic). Vazio = desligado.
+	OMDBKey  string
 	Metadata bool   // false desliga toda busca na internet
 	Language string // idioma dos metadados (pt-BR)
 
@@ -99,6 +101,8 @@ func Flags(fs *flag.FlagSet) *Config {
 	fs.BoolVar(&c.Writable, "writable", env("WRITABLE", "") == "1" || env("WRITABLE", "") == "true", "deixa o painel de admin escrever nas pastas de mídia")
 	fs.StringVar(&c.Hidden, "hidden", env("HIDDEN", ""), "pasta pra onde \"esconder\" move arquivos")
 	fs.StringVar(&c.TMDBKey, "tmdb-key", env("TMDB_KEY", ""), "chave da API do TMDB (filmes e séries)")
+	// o padrão vazio: o --help não mostra a chave que vem do ambiente
+	fs.StringVar(&c.OMDBKey, "omdb-key", "", "chave da API do OMDb (notas da crítica; ou ARKFLIX_SERVER_OMDB_KEY)")
 	fs.BoolVar(&c.Metadata, "metadata", env("METADATA", "1") != "0", "busca capas e descrições na internet")
 	fs.StringVar(&c.Language, "language", env("LANGUAGE", "pt-BR"), "idioma dos metadados")
 	fs.StringVar(&c.MusicHost, "music-host", env("MUSIC_HOST", ""), "domínio onde a música (Subsonic/Navidrome) atende na raiz")
@@ -116,6 +120,9 @@ func Flags(fs *flag.FlagSet) *Config {
 func (c *Config) Check() error {
 	if c.Data == "" {
 		return errors.New("falta --data")
+	}
+	if c.OMDBKey == "" {
+		c.OMDBKey = env("OMDB_KEY", "")
 	}
 	if c.Hidden == "" && c.Movies != "" {
 		c.Hidden = filepath.Join(filepath.Dir(c.Movies), "escondidos")
