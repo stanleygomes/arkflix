@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -688,11 +689,27 @@ func (s *Server) transcodeAudio(c *rc, it *store.Item, format string) {
 		Offset: float64(c.qi64("StartTimeTicks")) / ticksPerSecond})
 }
 
-// GET /Items/{id}/Download e /Items/{id}/File: o arquivo original.
+// GET /Items/{id}/Download e /Items/{id}/File: o arquivo original. O
+// Download vem como anexo com o nome do arquivo, pro navegador salvar em vez
+// de abrir o vídeo numa aba.
 func (s *Server) download(c *rc) {
 	it := c.playable(store.KindMovie, store.KindEpisode, store.KindTrack)
 	if it == nil {
 		return
 	}
+	if strings.HasSuffix(c.r.URL.Path, "/Download") {
+		c.w.Header().Set("Content-Disposition", attachment(filepath.Base(it.Path)))
+	}
 	s.d.Media.ServeFile(c.w, c.r, it.Path)
+}
+
+// attachment monta o Content-Disposition com nome UTF-8 (RFC 6266).
+func attachment(name string) string {
+	ascii := strings.Map(func(r rune) rune {
+		if r < 0x20 || r > 0x7e || r == '"' || r == '\\' {
+			return '_'
+		}
+		return r
+	}, name)
+	return fmt.Sprintf(`attachment; filename="%s"; filename*=UTF-8''%s`, ascii, url.PathEscape(name))
 }

@@ -134,6 +134,9 @@ func TestStreamRange(t *testing.T) {
 	}
 	resp, raw = e.req("GET", "/Items/"+e.ids.MoviePixel+"/Download", nil)
 	eq(t, "download", len(raw), len(full))
+	if cd := resp.Header.Get("Content-Disposition"); !strings.HasPrefix(cd, "attachment; filename=") {
+		t.Fatalf("download sem anexo: %q", cd)
+	}
 }
 
 func TestImages(t *testing.T) {
