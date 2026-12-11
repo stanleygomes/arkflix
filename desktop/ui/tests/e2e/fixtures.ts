@@ -137,7 +137,7 @@ const WHERE: Record<string, [string, string?]> = {
   'Acessibilidade e som': ['Tela e som'],
   Biblioteca: ['Jogos', 'Biblioteca'],
   'Importar jogos': ['Jogos', 'Importar jogos'],
-  'Servidor RomM': ['Jogos', 'Servidor RomM'],
+  'Servidor': ['Jogos', 'Servidor'],
   Emuladores: ['Jogos', 'Emuladores e BIOS'],
   Armazenamento: ['Sistema', 'Armazenamento'],
   Atualizações: ['Sistema', 'Atualizações'],

@@ -120,7 +120,7 @@
     try {
       acc = await api.linkRomM(profile)
       play('accept')
-      toast('Os saves do RomM agora sincronizam neste perfil', 'ok')
+      toast('Os saves do servidor agora sincronizam neste perfil', 'ok')
     } catch (err) {
       toast((err as Error).message, 'error')
     }
@@ -197,9 +197,9 @@
     </div>
 
     <div class="account">
-      <h3><Icon name="cloud" /> RomM <span class="meta muted">jogos e saves</span></h3>
+      <h3><Icon name="cloud" /> Servidor <span class="meta muted">jogos e saves</span></h3>
       {#if !acc.romm.connected}
-        <p class="muted">Nenhum servidor RomM ligado no app.</p>
+        <p class="muted">Nenhum servidor ligado no app.</p>
         <div class="row">
           <button class="btn" data-nav onclick={() => go({ name: 'settings', tab: 'server' })}><Icon name="cloud" /> Ligar o servidor</button>
         </div>

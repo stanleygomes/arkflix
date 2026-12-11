@@ -288,9 +288,9 @@
     {#if visible.length === 0 && store}
       <section class="empty panel">
         <h1 id="hero-title">Catálogo vazio</h1>
-        <p class="muted">O Catálogo mostra os jogos do seu servidor RomM que ainda não estão neste PC. Conecte o servidor (ou já baixou tudo).</p>
+        <p class="muted">O Catálogo mostra os jogos do seu servidor que ainda não estão neste PC. Conecte o servidor (ou já baixou tudo).</p>
         <div class="actions">
-          <button class="btn primary" data-nav data-nav-default onclick={() => go({ name: 'you', item: 'server' })}><Icon name="cloud" /> Servidor RomM</button>
+          <button class="btn primary" data-nav data-nav-default onclick={() => go({ name: 'you', item: 'server' })}><Icon name="cloud" /> Servidor</button>
           <button class="btn" data-nav onclick={() => setView('games')}><Icon name="pad" /> Ir pra Biblioteca</button>
         </div>
       </section>

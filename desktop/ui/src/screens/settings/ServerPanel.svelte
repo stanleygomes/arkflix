@@ -61,7 +61,7 @@
 
   async function disconnect() {
     const ok = await confirm(
-      'Sair do servidor? Os jogos que só estão lá saem da biblioteca; os baixados e os saves deste PC ficam. O token do app continua no RomM até você apagar lá.',
+      'Sair do servidor? Os jogos que só estão lá saem da biblioteca; os baixados e os saves deste PC ficam. O token do app continua no servidor até você apagar lá.',
       'Sair do servidor',
       true,
     )
@@ -86,7 +86,7 @@
 </script>
 
 <div class="panel-body">
-  <h2>Servidor RomM</h2>
+  <h2>Servidor</h2>
   {#if info?.connected}
     <p class="status"><Icon name="cloud" /> Conectado a <strong>{info.base}</strong> como <strong>{info.user}</strong>.</p>
     <ul class="facts">
@@ -98,7 +98,7 @@
           Os saves sincronizam só no perfil {info.owner || 'que conectou'}; neste perfil, os jogos baixam mas os saves ficam neste PC.
         {/if}
       </li>
-      <li class="muted">Saves de PSP e PS2 não sincronizam (ficam em pastas e memory cards que o RomM não guarda).</li>
+      <li class="muted">Saves de PSP e PS2 não sincronizam (ficam em pastas e memory cards que o servidor não guarda).</li>
     </ul>
     <div class="actions">
       <button class="btn" data-nav data-nav-default onclick={refresh}><Icon name="resume" /> Atualizar lista</button>
@@ -106,10 +106,10 @@
     </div>
   {:else if info}
     <p class="muted">
-      Entre no seu RomM pra ver os jogos de lá na biblioteca, baixar pra jogar aqui e sincronizar os saves. A senha só é
-      usada pra entrar: o app guarda um token próprio, que você pode apagar no RomM.
+      Entre no seu servidor pra ver os jogos de lá na biblioteca, baixar pra jogar aqui e sincronizar os saves. A senha só é
+      usada pra entrar: o app guarda um token próprio, que você pode apagar no servidor.
     </p>
-    <form class="form" onsubmit={connect} aria-label="Entrar no servidor RomM">
+    <form class="form" onsubmit={connect} aria-label="Entrar no servidor">
       <label class="field">
         <span class="field-label">Endereço</span>
         <input type="text" data-nav data-nav-default bind:value={host} placeholder="https://servidor.exemplo.com/games" autocomplete="url" spellcheck="false" />

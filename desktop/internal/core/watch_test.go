@@ -165,7 +165,7 @@ func TestWatchPerProfile(t *testing.T) {
 func TestLinkRomM(t *testing.T) {
 	h := setup(t)
 	bia, _ := h.svc.CreateProfile("Bia", "cat", profiles.Colors[2])
-	if _, err := h.svc.LinkRomM(bia.ID); err == nil || !strings.Contains(err.Error(), "RomM") {
+	if _, err := h.svc.LinkRomM(bia.ID); err == nil || !strings.Contains(err.Error(), "nenhum servidor ligado") {
 		t.Fatalf("sem servidor: %v", err)
 	}
 	srv := httptest.NewServer(fixture.NewFakeRomM())

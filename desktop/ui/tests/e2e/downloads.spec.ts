@@ -6,8 +6,8 @@ test.use({ rommSlow: '1500' })
 
 async function connect(page: Page, app: App) {
   await settings(page)
-  await pickItem(page, 'Servidor RomM')
-  const form = page.getByRole('form', { name: 'Entrar no servidor RomM' })
+  await pickItem(page, 'Servidor')
+  const form = page.getByRole('form', { name: 'Entrar no servidor' })
   await form.getByLabel('Endereço').fill(`${app.url}/fake-romm`)
   await form.getByLabel('Usuário').fill('stanley')
   await form.getByLabel('Senha').fill('senha123')

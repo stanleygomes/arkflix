@@ -21,7 +21,7 @@ const SETTINGS: Entry[] = [
   { label: 'Protetor de tela', hint: 'cobrinha, vitrine e descanso', words: 'protetor tela cobrinha vitrine descanso', go: { name: 'settings', tab: 'a11y' }, adult: true },
   { label: 'Conquistas', hint: 'RetroAchievements', words: 'conquistas conquista trofeus trofeu retroachievements achievements', go: { name: 'settings', tab: 'cheevos' }, adult: true },
   { label: 'Biblioteca', hint: 'pastas de jogos e capas', words: 'biblioteca pasta pastas roms capas', go: { name: 'settings', tab: 'library' }, adult: true },
-  { label: 'Servidor RomM', hint: 'jogos e saves na nuvem', words: 'servidor romm nuvem sincronizar sincronia saves', go: { name: 'settings', tab: 'server' }, adult: true },
+  { label: 'Servidor', hint: 'jogos e saves na nuvem', words: 'servidor romm nuvem sincronizar sincronia saves', go: { name: 'settings', tab: 'server' }, adult: true },
   { label: 'Armazenamento', hint: 'espaço em disco', words: 'armazenamento espaco disco livre tamanho', go: { name: 'settings', tab: 'storage' }, adult: true },
   { label: 'Emuladores', hint: 'instalar e atualizar', words: 'emuladores emulador retroarch ppsspp pcsx2 cores core instalar', go: { name: 'settings', tab: 'emulators' }, adult: true },
   { label: 'Bluetooth', hint: 'parear controle sem fio', words: 'bluetooth parear pareamento sem fio wireless', go: { name: 'settings', tab: 'bluetooth' }, adult: true },

@@ -84,7 +84,7 @@ func (s *Service) biosError(system string) error {
 	if info.OK {
 		return nil
 	}
-	return fmt.Errorf("Falta a BIOS do %s (%s): coloque em %s ou suba no seu RomM (console › Firmware), que o app baixa sozinho", info.Name, r.Hint, info.Dir)
+	return fmt.Errorf("Falta a BIOS do %s (%s): coloque em %s ou suba no seu servidor (console › Firmware), que o app baixa sozinho", info.Name, r.Hint, info.Dir)
 }
 
 // OpenBiosFolder abre a pasta da BIOS do console no gerenciador de arquivos
@@ -175,7 +175,7 @@ func (s *Service) syncBiosLater() {
 		case errors.Is(err, romm.ErrAuth):
 			biosAuthWarned.Do(func() {
 				s.opt.Emitter.Emit("task", TaskEvent{ID: "bios", Label: "BIOS do servidor", State: "error",
-					Message: "o app não tem permissão de ler a BIOS do RomM: entre de novo no servidor (Você › Servidor RomM)"})
+					Message: "o app não tem permissão de ler a BIOS do servidor: entre de novo no servidor (Você › Servidor)"})
 			})
 		case err != nil:
 			log.Printf("bios do servidor: %v", err)

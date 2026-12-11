@@ -13,12 +13,12 @@ test.describe('primeira vez', () => {
     await page.keyboard.press('Escape') // sem "voltar" aqui
     await expect(page.getByRole('heading', { name: 'Entre na sua conta' })).toBeVisible()
     const kinds = page.getByRole('radiogroup', { name: 'Entrar em' })
-    await expect(kinds.getByRole('radio')).toHaveText([/Arkflix/, /Jellyfin/, /Navidrome/, /RomM/])
+    await expect(kinds.getByRole('radio')).toHaveText([/Arkflix/, /Jellyfin/, /Navidrome/, /Servidor de jogos/])
     await expect(kinds.getByRole('radio', { name: /^Arkflix/ })).toHaveAttribute('aria-checked', 'true')
     await axe(page, 'login')
 
-    await kinds.getByRole('radio', { name: /^RomM/ }).click()
-    const form = entrar(page, 'RomM')
+    await kinds.getByRole('radio', { name: /^Servidor de jogos/ }).click()
+    const form = entrar(page, 'Servidor de jogos')
     await form.getByRole('button', { name: 'Entrar' }).click()
     await expect(page.getByRole('alert')).toContainText('Preencha')
     await fill(form, /^Servidor/, `${app.url}/fake-romm`)

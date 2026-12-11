@@ -192,7 +192,7 @@
         {#if bios}
           <p class="bios-warn" role="note">
             <Icon name="warn" />
-            <span>Falta a BIOS do {bios.name} ({orList(bios.missing.map((m) => m.file))}). Suba no seu RomM (página do console › Firmware) que o app baixa sozinho, ou coloque em <span class="path">{bios.dir}</span></span>
+            <span>Falta a BIOS do {bios.name} ({orList(bios.missing.map((m) => m.file))}). Suba no seu servidor (página do console › Firmware) que o app baixa sozinho, ou coloque em <span class="path">{bios.dir}</span></span>
           </p>
         {/if}
         <div class="actions">

@@ -129,7 +129,7 @@ func (s *Service) LinkRomM(profile string) (Accounts, error) {
 	conn := s.remote.conn
 	if conn == nil {
 		s.remote.mu.Unlock()
-		return Accounts{}, errors.New("nenhum servidor RomM ligado: conecte em Configurações > Servidor")
+		return Accounts{}, errors.New("nenhum servidor ligado: conecte em Configurações > Servidor")
 	}
 	next := *conn
 	next.Owner = profile

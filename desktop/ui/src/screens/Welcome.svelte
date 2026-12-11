@@ -17,7 +17,7 @@
     arkflix: { label: 'Arkflix', hint: 'Um login só abre Games, Cinema e Music.', host: 'https://servidor.exemplo.com', icon: 'cloud' },
     jellyfin: { label: 'Jellyfin', hint: 'Só o Cinema, com o login do seu Jellyfin.', host: 'https://servidor.exemplo.com', icon: 'film' },
     navidrome: { label: 'Navidrome', hint: 'Só o Music, com o login do seu Navidrome.', host: 'https://servidor.exemplo.com', icon: 'music' },
-    romm: { label: 'RomM', hint: 'Só o Games e os saves, com o login do seu RomM.', host: 'https://servidor.exemplo.com', icon: 'pad' },
+    romm: { label: 'Servidor de jogos', hint: 'Só o Games e os saves, com o login do seu servidor.', host: 'https://servidor.exemplo.com', icon: 'pad' },
   }
   let kind = $state<Kind>('arkflix')
   const k = $derived(KINDS[kind])

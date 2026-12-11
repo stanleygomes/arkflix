@@ -133,7 +133,7 @@
         subs: [
           { id: 'library', label: 'Biblioteca', panel: LibraryPanel },
           { id: 'import', label: 'Importar jogos', panel: ImportScreen },
-          { id: 'server', label: 'Servidor RomM', panel: ServerPanel },
+          { id: 'server', label: 'Servidor', panel: ServerPanel },
           { id: 'emulators', label: 'Emuladores e BIOS', panel: EmulatorsPanel },
         ],
       },

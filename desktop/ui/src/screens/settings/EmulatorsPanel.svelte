@@ -157,7 +157,7 @@
         {/each}
       </ul>
       <p class="muted small">
-        A BIOS é da fabricante e vem do seu console, então o app não traz junto. O jeito fácil: suba uma vez no seu RomM (página do
+        A BIOS é da fabricante e vem do seu console, então o app não traz junto. O jeito fácil: suba uma vez no seu servidor (página do
         console › Firmware) e todo aparelho com o arkflix baixa sozinho. O PS1 joga mesmo sem ela, com um core que imita a BIOS.
       </p>
     </section>

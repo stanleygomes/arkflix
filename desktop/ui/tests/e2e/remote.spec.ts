@@ -3,11 +3,11 @@ import { axe, expect, open, test, settings, pickItem } from './fixtures'
 test('servidor RomM: entra, lista, baixa um jogo e sai', async ({ page, app }) => {
   await open(page, app)
   await settings(page)
-  await pickItem(page, 'Servidor RomM')
-  await expect(page.getByRole('heading', { name: 'Servidor RomM' })).toBeVisible()
+  await pickItem(page, 'Servidor')
+  await expect(page.getByRole('heading', { name: 'Servidor' })).toBeVisible()
   await axe(page, 'servidor desconectado')
 
-  const form = page.getByRole('form', { name: 'Entrar no servidor RomM' })
+  const form = page.getByRole('form', { name: 'Entrar no servidor' })
   await form.getByLabel('Endereço').fill(`${app.url}/fake-romm`)
   await form.getByLabel('Usuário').fill('stanley')
   const pass = form.getByLabel('Senha')
@@ -48,7 +48,7 @@ test('servidor RomM: entra, lista, baixa um jogo e sai', async ({ page, app }) =
   // sair do servidor tira os remotos (o baixado fica)
   await page.keyboard.press('Escape')
   await settings(page)
-  await pickItem(page, 'Servidor RomM')
+  await pickItem(page, 'Servidor')
   await page.getByRole('button', { name: 'Sair do servidor' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Sair do servidor' }).click()
   await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible()

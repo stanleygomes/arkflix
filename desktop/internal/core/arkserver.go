@@ -180,7 +180,7 @@ func (s *Service) arkRef(c arkConn, kind, id string) (string, error) {
 		return id, nil
 	case "game":
 		if !s.arkRomM(c) {
-			return "", errors.New("o servidor RomM ligado não é este servidor arkflix")
+			return "", errors.New("o servidor ligado não é este servidor arkflix")
 		}
 		e, _, err := s.find(id)
 		if err != nil {

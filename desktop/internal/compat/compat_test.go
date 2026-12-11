@@ -509,7 +509,7 @@ func TestRaizSemPrefixo(t *testing.T) {
 	if err != nil || info.Product != arkserver.Product {
 		t.Fatalf("info na raiz: %+v %v", info, err)
 	}
-	if _, err := romm.Login(ctx, s.base, "stanley", "senha123", "pc"); err == nil || !strings.Contains(err.Error(), "Não achei um servidor RomM") {
+	if _, err := romm.Login(ctx, s.base, "stanley", "senha123", "pc"); err == nil || !strings.Contains(err.Error(), "Não achei um servidor de jogos") {
 		t.Fatalf("romm na raiz: %v", err)
 	}
 	if _, err := jellyfin.Login(ctx, s.base, "stanley", "senha123", jellyfin.Account{DeviceID: "d"}); err == nil || !strings.Contains(err.Error(), "Não achei um servidor Jellyfin") {

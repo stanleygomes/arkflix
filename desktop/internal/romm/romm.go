@@ -28,7 +28,7 @@ var Scopes = []string{"me.read", "roms.read", "platforms.read", "assets.read", "
 var (
 	ErrAuth = errors.New("o servidor recusou o acesso: conecte de novo nas configurações")
 	// ErrNotFound: o endereço não tem um RomM (404).
-	ErrNotFound = errors.New("Não achei um servidor RomM nesse endereço")
+	ErrNotFound = errors.New("Não achei um servidor de jogos nesse endereço")
 	ErrHost     = errors.New("endereço do servidor inválido")
 )
 
@@ -195,7 +195,7 @@ func Login(ctx context.Context, base, user, pass, device string) (Account, error
 	err = json.NewDecoder(resp.Body).Decode(&tok)
 	resp.Body.Close()
 	if err != nil || tok.Access == "" {
-		return Account{}, errors.New("isso não parece um servidor RomM")
+		return Account{}, errors.New("isso não parece um servidor de jogos")
 	}
 	c.Token = tok.Access
 	body, _ := json.Marshal(map[string]any{"name": device, "scopes": Scopes})
@@ -209,7 +209,7 @@ func Login(ctx context.Context, base, user, pass, device string) (Account, error
 		Raw string `json:"raw_token"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&ct); err != nil || ct.Raw == "" {
-		return Account{}, errors.New("o servidor não devolveu o token do app (RomM 4.4 ou mais novo?)")
+		return Account{}, errors.New("o servidor não devolveu o token do app (servidor 4.4 ou mais novo?)")
 	}
 	return Account{Base: base, User: user, Token: ct.Raw, TokenID: ct.ID}, nil
 }
