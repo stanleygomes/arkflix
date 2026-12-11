@@ -358,15 +358,19 @@ function AdminTools({ item }: { item: Item }) {
         <h2 className="font-display text-[24px] font-medium tracking-tight m-0">Gerenciar este título</h2>
       </header>
       <div className="flex flex-wrap gap-2.5">
-        <button type="button" className="am-btn" onClick={() => setEditing(true)}>
-          <Pencil className="h-4 w-4" aria-hidden="true" /> Editar metadados
-        </button>
-        <button type="button" className="am-btn" disabled={busy !== null} onClick={() => void refresh(false)}>
-          <RefreshCw className={`h-4 w-4 ${busy === 'quick' ? 'animate-spin' : ''}`} aria-hidden="true" /> Atualizar
-        </button>
-        <button type="button" className="am-btn" disabled={busy !== null} onClick={() => void refresh(true)}>
-          <RefreshCw className={`h-4 w-4 ${busy === 'full' ? 'animate-spin' : ''}`} aria-hidden="true" /> Substituir tudo
-        </button>
+        {item.Type !== 'BoxSet' && (
+          <>
+          <button type="button" className="am-btn" onClick={() => setEditing(true)}>
+            <Pencil className="h-4 w-4" aria-hidden="true" /> Editar metadados
+          </button>
+          <button type="button" className="am-btn" disabled={busy !== null} onClick={() => void refresh(false)}>
+            <RefreshCw className={`h-4 w-4 ${busy === 'quick' ? 'animate-spin' : ''}`} aria-hidden="true" /> Atualizar
+          </button>
+          <button type="button" className="am-btn" disabled={busy !== null} onClick={() => void refresh(true)}>
+            <RefreshCw className={`h-4 w-4 ${busy === 'full' ? 'animate-spin' : ''}`} aria-hidden="true" /> Substituir tudo
+          </button>
+          </>
+        )}
         {item.CanDelete !== false && (
           <button
             type="button"
