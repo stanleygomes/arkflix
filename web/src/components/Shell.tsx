@@ -93,7 +93,7 @@ export function Shell({
       </a>
 
       {!bare && (
-        <header className="sticky top-0 z-40 border-b border-outline/70 bg-bg/80 backdrop-blur-xl text-text">
+        <header className="sticky top-0 z-40 border-b border-outline/70 bg-bg/80 backdrop-blur-xl text-text pt-[env(safe-area-inset-top)]">
           <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-4 py-1.5`}>
             {app ? (
               <div className="flex items-center gap-2 min-w-0">
@@ -140,6 +140,9 @@ export function Shell({
           )}
         </header>
       )}
+
+      {/* app instalado (PWA): sem cabeçalho, a barra de status do celular não cobre o topo */}
+      {bare && <div aria-hidden="true" className="h-[env(safe-area-inset-top)]" />}
 
       <main id="conteudo" className={`flex-1 mx-auto ${wide ? 'w-[min(980px,calc(100%-32px))]' : 'w-[min(var(--col),calc(100%-32px))]'} pb-16`}>
         {children}
