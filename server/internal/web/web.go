@@ -4,6 +4,7 @@
 //	              /music/api/* (API nativa)
 //	/cinema/...   Jellyfin (como se o BaseUrl dele fosse /cinema)
 //	/games/...    RomM: /games/api/*, /games/assets/romm/*
+//	/emulator/... emulador do Arkflix (EmulatorJS) e a página de jogar
 //	/api/v1/...   API própria (OpenAPI em /api/v1/openapi.json, Swagger em /api/v1/docs)
 //	/app/...      o web (só com --web-dir)
 //	/health       saúde (sem login)
@@ -27,6 +28,7 @@ import (
 	"github.com/stanleygomes/arkflix/server/internal/api/romm"
 	"github.com/stanleygomes/arkflix/server/internal/api/subsonic"
 	"github.com/stanleygomes/arkflix/server/internal/deps"
+	"github.com/stanleygomes/arkflix/server/internal/emulator"
 )
 
 // Prefixos dos serviços.
@@ -34,6 +36,8 @@ const (
 	MusicPrefix  = "/music"
 	CinemaPrefix = "/cinema"
 	GamesPrefix  = "/games"
+	// EmulatorPrefix é o emulador do Arkflix (EmulatorJS) na mesma origem.
+	EmulatorPrefix = "/emulator"
 )
 
 // New devolve o handler raiz.
@@ -47,6 +51,7 @@ func New(d *deps.Deps) http.Handler {
 		}
 		nat.ServeHTTP(w, r)
 	})
+	emu := emulator.New(d)
 	var app http.Handler
 	if d.Config.WebDir != "" {
 		app = spa(d.Config.WebDir, "/app/")
@@ -77,6 +82,8 @@ func New(d *deps.Deps) http.Handler {
 			strip(CinemaPrefix, jf).ServeHTTP(w, r)
 		case under(p, GamesPrefix):
 			strip(GamesPrefix, rm).ServeHTTP(w, r)
+		case under(p, EmulatorPrefix):
+			strip(EmulatorPrefix, emu).ServeHTTP(w, r)
 		case app != nil && p == "/":
 			http.Redirect(w, r, "/app/", http.StatusFound)
 		default:

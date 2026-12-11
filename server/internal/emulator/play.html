@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arkflix Games</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0a09; color: #f3ecdc; font: 16px system-ui, sans-serif; }
+  #game { width: 100%; height: 100%; }
+  #msg { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; }
+  #msg[hidden] { display: none; }
+  a { color: #f3ecdc; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="msg">Carregando o jogo…</div>
+<script>
+// #api=<servidor de jogos>&token=<acesso>&rom=<id>&slug=<console>&file=<arquivo>&name=<título>
+const p = new URLSearchParams(location.hash.slice(1))
+history.replaceState(null, '', location.pathname)
+const msg = document.getElementById('msg')
+const say = (t) => { msg.hidden = false; msg.textContent = t }
+const CORES = {
+  nes: 'fceumm', famicom: 'fceumm', fds: 'fceumm', snes: 'snes9x', sfam: 'snes9x',
+  n64: 'mupen64plus_next', gb: 'gambatte', gbc: 'gambatte', gba: 'mgba', nds: 'melonds',
+  psx: 'pcsx_rearmed', ps: 'pcsx_rearmed', psp: 'ppsspp',
+  genesis: 'genesis_plus_gx', 'sega-mega-drive': 'genesis_plus_gx', megadrive: 'genesis_plus_gx',
+  sms: 'genesis_plus_gx', gamegear: 'genesis_plus_gx', segacd: 'genesis_plus_gx', sega32: 'picodrive',
+  saturn: 'yabause', atari2600: 'stella2014', atari7800: 'prosystem', lynx: 'handy',
+  pcengine: 'mednafen_pce', tg16: 'mednafen_pce', ngp: 'mednafen_ngp', ngpc: 'mednafen_ngp',
+  wonderswan: 'mednafen_wswan', wonderswancolor: 'mednafen_wswan', virtualboy: 'beetle_vb',
+  arcade: 'fbneo', neogeo: 'fbneo', mame: 'mame2003_plus', '3do': 'opera', jaguar: 'virtualjaguar',
+}
+const api = p.get('api'), token = p.get('token'), rom = p.get('rom'), slug = (p.get('slug') || '').toLowerCase()
+const file = p.get('file'), name = p.get('name') || file || 'Jogo'
+document.title = name + ' · Arkflix Games'
+async function main() {
+  if (!api || !token || !rom || !file) return say('Abra o jogo pela página dele no Arkflix.')
+  const core = CORES[slug]
+  if (!core) return say('Este console ainda não roda no emulador do Arkflix.')
+  const res = await fetch(`${api}/api/roms/${encodeURIComponent(rom)}/content/${encodeURIComponent(file)}`, { headers: { Authorization: 'Bearer ' + token } })
+  if (!res.ok) return say(res.status === 401 ? 'Sessão expirada: abra o jogo de novo.' : 'Não consegui baixar o jogo (HTTP ' + res.status + ').')
+  const blob = await res.blob()
+  const data = new URL('data/', location.href).href
+  window.EJS_player = '#game'
+  window.EJS_core = core
+  window.EJS_gameUrl = URL.createObjectURL(blob)
+  window.EJS_gameName = name
+  window.EJS_pathtodata = data
+  window.EJS_startOnLoaded = true
+  window.EJS_color = '#d9a441'
+  window.EJS_language = 'pt-BR'
+  window.EJS_threads = typeof SharedArrayBuffer !== 'undefined'
+  const s = document.createElement('script')
+  s.src = data + 'loader.js'
+  s.onload = () => { msg.hidden = true }
+  s.onerror = () => say('Não consegui carregar o emulador.')
+  document.body.appendChild(s)
+}
+main().catch((e) => say('Erro: ' + e.message))
+</script>
+</body>
+</html>
