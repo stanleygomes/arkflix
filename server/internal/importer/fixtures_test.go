@@ -56,6 +56,13 @@ CREATE TABLE "BaseItems" (
   "IsVirtualItem" INTEGER NOT NULL DEFAULT 0,
   "DateCreated" TEXT NULL
 );
+CREATE TABLE "LinkedChildren" (
+  "ParentId" TEXT NOT NULL,
+  "ChildId" TEXT NOT NULL,
+  "ChildType" INTEGER NOT NULL DEFAULT 0,
+  "SortOrder" INTEGER NOT NULL DEFAULT 0,
+  CONSTRAINT "PK_LinkedChildren" PRIMARY KEY ("ParentId", "ChildId")
+);
 CREATE TABLE "UserData" (
   "ItemId" TEXT NOT NULL,
   "UserId" TEXT NOT NULL,

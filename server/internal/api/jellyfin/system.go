@@ -110,7 +110,7 @@ func (s *Server) userDto(u *auth.User) map[string]any {
 			"RememberSubtitleSelections": true, "EnableNextEpisodeAutoPlay": true, "AudioLanguagePreference": "",
 		},
 		"Policy": map[string]any{
-			"IsAdministrator": u.Admin, "IsHidden": false, "EnableCollectionManagement": false,
+			"IsAdministrator": u.Admin, "IsHidden": false, "EnableCollectionManagement": true,
 			"EnableSubtitleManagement": false, "EnableLyricManagement": false, "IsDisabled": false,
 			"BlockedTags": []string{}, "AllowedTags": []string{}, "EnableUserPreferenceAccess": true,
 			"AccessSchedules": []any{}, "BlockUnratedItems": []string{}, "EnableRemoteControlOfOtherUsers": false,

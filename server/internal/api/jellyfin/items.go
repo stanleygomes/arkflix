@@ -56,7 +56,7 @@ func (c *rc) itemsQuery() (query, string) {
 
 // GET /Items e /Users/{userId}/Items
 func (s *Server) getItems(c *rc) {
-	if s.playlistQuery(c) {
+	if s.boxQuery(c) || s.playlistQuery(c) {
 		return
 	}
 	q, mode := c.itemsQuery()
@@ -74,6 +74,8 @@ func (s *Server) getItems(c *rc) {
 		for _, id := range ids {
 			if v, ok := s.viewByID(id); ok {
 				views = append(views, c.viewDto(v))
+			} else if b, ok := c.ownBox(id); ok {
+				views = append(views, c.boxDto(b))
 			} else if p, ok := c.userList(id); ok {
 				views = append(views, c.playlistDto(p))
 			}
@@ -105,6 +107,10 @@ func (s *Server) getItem(c *rc) {
 			return
 		}
 		c.json(c.playlistsViewDto(len(ps)))
+		return
+	}
+	if b, ok := c.ownBox(id); ok {
+		c.json(c.boxDto(b))
 		return
 	}
 	if p, ok := c.userList(id); ok {
@@ -589,7 +595,7 @@ func (s *Server) counts(c *rc) {
 	c.json(map[string]int{
 		"MovieCount": n[store.KindMovie], "SeriesCount": n[store.KindSeries], "EpisodeCount": n[store.KindEpisode],
 		"ArtistCount": n[store.KindArtist], "ProgramCount": 0, "TrailerCount": 0, "SongCount": n[store.KindTrack],
-		"AlbumCount": n[store.KindAlbum], "MusicVideoCount": 0, "BoxSetCount": 0, "BookCount": 0, "ItemCount": total,
+		"AlbumCount": n[store.KindAlbum], "MusicVideoCount": 0, "BoxSetCount": c.boxCount(), "BookCount": 0, "ItemCount": total,
 	})
 }
 

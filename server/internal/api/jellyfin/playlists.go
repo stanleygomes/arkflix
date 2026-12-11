@@ -384,6 +384,14 @@ func (s *Server) movePlaylistItem(c *rc) {
 
 // DELETE /Items/{id}: só playlist (mídia não se apaga por aqui).
 func (s *Server) deleteItem(c *rc) {
+	if b, ok := c.ownBox(c.pid("id")); ok {
+		if err := c.boxes().Delete(c.ctx(), b.c.ID); err != nil {
+			c.err(err)
+			return
+		}
+		c.noContent()
+		return
+	}
 	if _, ok := c.userList(c.pid("id")); !ok {
 		c.fail(http.StatusForbidden, "Forbidden")
 		return

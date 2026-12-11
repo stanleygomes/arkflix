@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/stanleygomes/arkflix/server/internal/auth"
+	"github.com/stanleygomes/arkflix/server/internal/collections"
 	"github.com/stanleygomes/arkflix/server/internal/store"
 )
 
@@ -38,6 +39,9 @@ func (im *Importer) Jellyfin(ctx context.Context, file string) error {
 		return err
 	}
 	if err := im.jellyfinUserData(ctx, db, users); err != nil {
+		return err
+	}
+	if err := im.jellyfinCollections(ctx, db, users); err != nil {
 		return err
 	}
 	if im.MetaDir != "" {
@@ -126,4 +130,80 @@ WHERE b.Path IS NOT NULL AND b.Path <> ''`)
 		im.addUserData(u.ID, it.Kind, it, d)
 	}
 	return rows.Err()
+}
+
+// jellyfinCollections traz as coleções (BoxSet). No Jellyfin elas são
+// do servidor; aqui cada conta importada ganha a sua. Rodar de novo
+// junta pelo nome e não repete item.
+func (im *Importer) jellyfinCollections(ctx context.Context, db *sql.DB, users map[string]userRef) error {
+	if !hasTable(ctx, db, "LinkedChildren") {
+		return nil
+	}
+	rows, err := db.QueryContext(ctx, `SELECT p.Id, COALESCE(p.Name,''), c.Path
+FROM BaseItems p JOIN LinkedChildren l ON l.ParentId = p.Id JOIN BaseItems c ON c.Id = l.ChildId
+WHERE p.Type LIKE '%.BoxSet' AND c.Path IS NOT NULL AND c.Path <> ''
+ORDER BY p.Name, p.Id, l.SortOrder`)
+	if err != nil {
+		return err
+	}
+	type box struct {
+		name string
+		ids  []string
+	}
+	var order []string
+	boxes := map[string]*box{}
+	for rows.Next() {
+		var id, name, p string
+		if err := rows.Scan(&id, &name, &p); err != nil {
+			rows.Close()
+			return err
+		}
+		b := boxes[id]
+		if b == nil {
+			b = &box{name: name}
+			boxes[id], order = b, append(order, id)
+		}
+		mapped := im.Maps.Apply(p)
+		it := im.idx.byPath[mapped]
+		if it == nil || (it.Kind != store.KindMovie && it.Kind != store.KindSeries) {
+			im.rep.Add("itens de coleção sem par", 1)
+			continue
+		}
+		b.ids = append(b.ids, it.ID)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	cols := collections.New(im.D.Store)
+	for _, id := range order {
+		b := boxes[id]
+		if strings.TrimSpace(b.name) == "" || len(b.ids) == 0 {
+			continue
+		}
+		for _, u := range users {
+			im.rep.Add("coleções", 1)
+			if im.Dry {
+				continue
+			}
+			if err := im.jellyfinBox(ctx, cols, u.ID, b.name, b.ids); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (im *Importer) jellyfinBox(ctx context.Context, cols *collections.Collections, user, name string, ids []string) error {
+	own, err := cols.Own(ctx, user)
+	if err != nil {
+		return err
+	}
+	for _, c := range own {
+		if strings.EqualFold(c.Name, name) {
+			return cols.Add(ctx, c.ID, ids)
+		}
+	}
+	_, err = cols.Create(ctx, user, name, ids)
+	return err
 }

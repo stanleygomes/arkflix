@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stanleygomes/arkflix/server/internal/collections"
 	"github.com/stanleygomes/arkflix/server/internal/testkit"
 )
 
@@ -20,6 +21,7 @@ const (
 	jfEp1     = "11111111-0000-0000-0000-000000000002"
 	jfSeries  = "11111111-0000-0000-0000-000000000003"
 	jfGone    = "11111111-0000-0000-0000-000000000004"
+	jfBox     = "11111111-0000-0000-0000-000000000005"
 	jfHolder  = "00000000-0000-0000-0000-000000000001" // PlaceholderId: estado de item apagado
 )
 
@@ -36,7 +38,10 @@ func jellyfinFixture(t *testing.T) string {
   ('`+jfEp1+`', 'MediaBrowser.Controller.Entities.TV.Episode', 'O Começo', '/media/Shows/Série de Teste/Season 01/Série de Teste - S01E01 - O Começo.webm'),
   ('`+jfSeries+`', 'MediaBrowser.Controller.Entities.TV.Series', 'Série de Teste', '/media/Shows/Série de Teste'),
   ('`+jfGone+`', 'MediaBrowser.Controller.Entities.Movies.Movie', 'Sumiu', '/media/Movies/Sumiu (1999)/Sumiu (1999).mkv'),
+  ('`+jfBox+`', 'MediaBrowser.Controller.Entities.Movies.BoxSet', 'Coleção Teste', NULL),
   ('`+jfHolder+`', 'PLACEHOLDER', NULL, NULL)`,
+		`INSERT INTO LinkedChildren (ParentId, ChildId, ChildType, SortOrder) VALUES
+  ('`+jfBox+`', '`+jfSeries+`', 0, 1), ('`+jfBox+`', '`+jfMovie+`', 0, 0), ('`+jfBox+`', '`+jfGone+`', 0, 2)`,
 		`INSERT INTO UserData (ItemId, UserId, CustomDataKey, Rating, PlaybackPositionTicks, PlayCount, IsFavorite, LastPlayedDate, Played) VALUES
   ('`+jfMovie+`', '`+jfJoana+`', 'k1', 8.0, 0, 2, 0, '2025-03-01 20:15:00.1234567', 1),
   ('`+jfEp1+`', '`+jfJoana+`', 'k1', NULL, 15000000, 0, 0, '2025-04-02 10:00:00', 0),
@@ -122,6 +127,18 @@ func TestJellyfin(t *testing.T) {
 	}
 	if d, _ = k.Store.UserData(ctx, joana.ID, ids.Series); !d.Favorite {
 		t.Fatalf("série favorita: %+v", d)
+	}
+
+	// a coleção do Jellyfin vira coleção da conta (os filmes sem par ficam de fora)
+	for _, u := range []string{joana.ID, k.AdminUser.ID} {
+		cs, _ := collections.New(k.Store).Own(ctx, u)
+		if len(cs) != 1 || cs[0].Name != "Coleção Teste" {
+			t.Fatalf("coleção de %s: %+v", u, cs)
+		}
+		got, _ := collections.New(k.Store).Items(ctx, cs[0].ID)
+		if len(got) != 2 || got[0] != ids.MovieBig || got[1] != ids.Series {
+			t.Fatalf("itens da coleção: %v", got)
+		}
 	}
 
 	// relatório do import de verdade: o filme sumido aparece pra ajustar o --map
