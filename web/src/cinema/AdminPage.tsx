@@ -122,7 +122,7 @@ function Dashboard() {
             <p className="m-0 font-display text-[28px] font-medium text-text">{info.data?.ServerName ?? '…'}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {info.data && <Ticket tone="gold">Jellyfin {info.data.Version}</Ticket>}
+            {info.data && <Ticket tone="gold">Servidor {info.data.Version}</Ticket>}
             {info.data?.OperatingSystemDisplayName && <Ticket>{info.data.OperatingSystemDisplayName}</Ticket>}
             {info.data?.HasUpdateAvailable && <Ticket tone="gold">Atualização disponível</Ticket>}
           </div>
@@ -133,7 +133,7 @@ function Dashboard() {
             type="button"
             className="am-btn"
             onClick={() =>
-              confirmAction('Reiniciar o Jellyfin?', 'Quem estiver assistindo perde a conexão por alguns segundos.', 'Reiniciar', async () => {
+              confirmAction('Reiniciar o servidor?', 'Quem estiver assistindo perde a conexão por alguns segundos.', 'Reiniciar', async () => {
                 await restartServer()
                 toast('Reiniciando… volta em instantes.')
               })

@@ -548,6 +548,129 @@
   a.cx-btn-light:hover {
     background: #fff;
   }
+  .cx-btn-ghost {
+    background: rgb(255 255 255 / 0.12);
+    border-color: rgb(255 255 255 / 0.35);
+    color: #fff;
+  }
+  .cx-btn-ghost:hover:enabled {
+    background: rgb(255 255 255 / 0.24);
+  }
+  .cx-bgtrailer {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+    pointer-events: none;
+  }
+  .cx-bgtrailer.is-on {
+    opacity: 1;
+  }
+  .cx-bgtrailer__frame {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(var(--cw, 100%), calc(var(--ch, 0px) * 16 / 9));
+    height: max(var(--ch, 100%), calc(var(--cw, 0px) * 9 / 16));
+    transform: translate(-50%, -50%);
+  }
+  .cx-bgtrailer__frame iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  .cx-bgtrailer__ctl {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    z-index: 3;
+    display: flex;
+    gap: 8px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cx-bgtrailer {
+      transition: none;
+    }
+  }
+  .cx-trailer {
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #000;
+  }
+  .cx-trailer iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  .cx-details {
+    display: grid;
+    gap: 18px;
+  }
+  @media (min-width: 900px) {
+    .cx-details {
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+  .cx-details__main,
+  .cx-details__side {
+    display: grid;
+    gap: 18px;
+  }
+  .cx-card {
+    display: grid;
+    gap: 10px;
+    padding: 20px;
+    border: 1px solid var(--outline);
+    border-radius: 14px;
+    background: var(--card);
+  }
+  .cx-card__h {
+    margin: 0;
+    color: var(--text-soft);
+    font: 700 11px/16px var(--font-sans);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .cx-more {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-dark);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .cx-credits {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+  }
+  .cx-credits dt {
+    color: var(--text-soft);
+    font: 700 11px/16px var(--font-sans);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .cx-credits dd {
+    margin: 0;
+    color: var(--text);
+    font-size: 15px;
+  }
+  .cx-rating {
+    display: inline-grid;
+    place-items: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--cx-velvet);
+    color: #fff;
+    font-weight: 800;
+  }
   .cx-btn-glass {
     background: rgb(255 255 255 / 0.12);
     border-color: rgb(255 255 255 / 0.3);

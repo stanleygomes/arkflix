@@ -42,6 +42,7 @@ export interface MediaStream {
   Codec?: string
   DisplayTitle?: string
   Language?: string
+  DisplayLanguage?: string
   Width?: number
   Height?: number
   Index: number
@@ -79,6 +80,8 @@ export interface Item {
   Tags?: string[]
   Studios?: Array<{ Name: string }>
   OfficialRating?: string
+  RatingDescriptors?: string[]
+  RemoteTrailers?: Array<{ Url: string; Name?: string }>
   CommunityRating?: number
   CriticRating?: number
   RunTimeTicks?: number
@@ -290,8 +293,8 @@ export async function login(serverInput: string, username: string, password: str
     throw new CinemaError('Não deu pra falar com esse servidor. Confira o endereço.', 0)
   }
   if (res.status === 401 || res.status === 403) throw new CinemaError('Usuário ou senha incorretos.', res.status)
-  if (res.status === 404) throw new CinemaError('Não achei um servidor Jellyfin nesse endereço.', 404)
-  if (!res.ok) throw new CinemaError(`O Jellyfin respondeu HTTP ${res.status}.`, res.status)
+  if (res.status === 404) throw new CinemaError('Não achei um servidor do Cinema nesse endereço.', 404)
+  if (!res.ok) throw new CinemaError(`O servidor respondeu HTTP ${res.status}.`, res.status)
   const data = (await res.json()) as { AccessToken: string; User: { Id: string; Name: string; Policy?: { IsAdministrator?: boolean } } }
   const session: CinemaSession = {
     server,
@@ -347,13 +350,13 @@ export async function jf<T>(path: string, opts: { method?: string; query?: Query
     })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
-    throw new CinemaError('Sem conexão com o Jellyfin.', 0)
+    throw new CinemaError('Sem conexão com o servidor.', 0)
   }
   if (res.status === 401) {
     setSession(null) // token revogado (Sair em outro lugar, senha trocada)
     throw new CinemaError('Sessão expirada. Entre de novo.', 401)
   }
-  if (res.status === 403) throw new CinemaError('Sem permissão pra isso no Jellyfin.', 403)
+  if (res.status === 403) throw new CinemaError('Sem permissão pra isso no servidor.', 403)
   if (!res.ok) {
     const text = await res.text().catch(() => '')
     throw new CinemaError(text.slice(0, 200) || `HTTP ${res.status}`, res.status)
@@ -364,7 +367,7 @@ export async function jf<T>(path: string, opts: { method?: string; query?: Query
 
 const uid = () => getSession()?.userId ?? ''
 
-export const FIELDS = 'Overview,Genres,Taglines,Studios,OfficialRating,CommunityRating,CriticRating,ProductionYear,PremiereDate,People,ProviderIds,MediaSources,DateCreated,Tags,ChildCount,RecursiveItemCount,CanDelete,Path,EndDate,Status'
+export const FIELDS = 'Overview,Genres,Taglines,Studios,OfficialRating,RatingDescriptors,RemoteTrailers,CommunityRating,CriticRating,ProductionYear,PremiereDate,People,ProviderIds,MediaSources,DateCreated,Tags,ChildCount,RecursiveItemCount,CanDelete,Path,EndDate,Status'
 
 // ---------- imagens (públicas no Jellyfin) ----------
 

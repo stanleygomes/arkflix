@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import { canPlayBackground, languages, peopleOf, ratingLabel, trailerEmbed, trailerKey } from './details'
+
+describe('trailer', () => {
+  it('lê a chave do YouTube', () => {
+    expect(trailerKey({ RemoteTrailers: [{ Url: 'https://www.youtube.com/watch?v=abc123XYZ_-' }] })).toBe('abc123XYZ_-')
+    expect(trailerKey({ RemoteTrailers: [{ Url: 'https://youtu.be/abc123XYZ' }] })).toBe('abc123XYZ')
+  })
+  it('sem trailer ou com URL de outro site, nada', () => {
+    expect(trailerKey({})).toBeNull()
+    expect(trailerKey({ RemoteTrailers: [{ Url: 'lixo' }, { Url: 'https://vimeo.com/123456789' }] })).toBeNull()
+  })
+  it('o embed é o domínio sem cookies', () => {
+    expect(trailerEmbed('abc123')).toBe('https://www.youtube-nocookie.com/embed/abc123?autoplay=1&rel=0')
+  })
+})
+
+describe('classificação', () => {
+  it('por extenso', () => {
+    expect(ratingLabel('L')).toBe('Livre')
+    expect(ratingLabel('14')).toBe('14 anos')
+    expect(ratingLabel('PG-13')).toBe('PG-13')
+  })
+})
+
+describe('idiomas', () => {
+  const s = [
+    { Type: 'Video', Index: 0 },
+    { Type: 'Audio', Index: 1, Language: 'por' },
+    { Type: 'Audio', Index: 2, Language: 'eng' },
+    { Type: 'Audio', Index: 3, Language: 'por' },
+    { Type: 'Subtitle', Index: 4, Language: 'jpn' },
+    { Type: 'Subtitle', Index: 5, Language: 'und' },
+    { Type: 'Subtitle', Index: 6, Language: 'xx', DisplayLanguage: 'Klingon' },
+  ]
+  it('nomes em pt-BR, sem repetir nem lixo', () => {
+    expect(languages(s, 'Audio')).toEqual(['Português', 'Inglês'])
+    expect(languages(s, 'Subtitle')).toEqual(['Japonês', 'Klingon'])
+    expect(languages(undefined, 'Audio')).toEqual([])
+  })
+})
+
+describe('pessoas', () => {
+  it('filtra o tipo e tira repetido', () => {
+    const p = [
+      { Id: '1', Name: 'A', Type: 'Actor' },
+      { Id: '2', Name: 'A', Type: 'Actor' },
+      { Id: '3', Name: 'B', Type: 'Director' },
+    ]
+    expect(peopleOf(p, 'Actor').map((x) => x.Name)).toEqual(['A'])
+    expect(peopleOf(undefined, 'Actor')).toEqual([])
+  })
+})
+
+describe('trailer de fundo', () => {
+  const ok = { reducedMotion: false, saveData: false, castActive: false, key: 'abc123' }
+  it('toca quando nada impede', () => expect(canPlayBackground(ok)).toBe(true))
+  it.each([
+    ['sem trailer', { key: null }],
+    ['menos movimento', { reducedMotion: true }],
+    ['economia de dados', { saveData: true }],
+    ['Cast ativo', { castActive: true }],
+  ])('não toca: %s', (_n, o) => expect(canPlayBackground({ ...ok, ...o })).toBe(false))
+})

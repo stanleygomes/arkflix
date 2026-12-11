@@ -1,0 +1,61 @@
+import type { Item, MediaStream, Person } from './api'
+
+/** Chave do vídeo do YouTube no RemoteTrailers do item (a URL guarda `v=<chave>`). */
+export function trailerKey(item: Pick<Item, 'RemoteTrailers'>): string | null {
+  for (const t of item.RemoteTrailers ?? []) {
+    try {
+      const u = new URL(t.Url)
+      const host = u.hostname.replace(/^www\./, '')
+      const key = host === 'youtu.be' ? u.pathname.slice(1) : host.endsWith('youtube.com') ? u.searchParams.get('v') : null
+      if (key && /^[\w-]{6,20}$/.test(key)) return key
+    } catch {
+      // URL inválida: ignora
+    }
+  }
+  return null
+}
+
+export const trailerEmbed = (key: string) => `https://www.youtube-nocookie.com/embed/${encodeURIComponent(key)}?autoplay=1&rel=0`
+
+/** Classificação indicativa do Brasil por extenso ("14" → "14 anos"). */
+export function ratingLabel(r: string): string {
+  const v = r.trim().toUpperCase()
+  if (v === 'L' || v === 'LIVRE') return 'Livre'
+  return /^\d{1,2}$/.test(v) ? `${v} anos` : r
+}
+
+const names = new Intl.DisplayNames(['pt-BR'], { type: 'language', fallback: 'none' })
+
+function langName(s: MediaStream): string {
+  if (s.DisplayLanguage) return s.DisplayLanguage
+  const code = (s.Language ?? '').toLowerCase()
+  if (!code || code === 'und') return ''
+  try {
+    const n = names.of(code)
+    return n ? n.charAt(0).toUpperCase() + n.slice(1) : code.toUpperCase()
+  } catch {
+    return code.toUpperCase()
+  }
+}
+
+/** Idiomas distintos das faixas de áudio ou de legenda, em pt-BR, na ordem do arquivo. */
+export function languages(streams: MediaStream[] | undefined, type: 'Audio' | 'Subtitle'): string[] {
+  const out: string[] = []
+  for (const s of streams ?? []) {
+    if (s.Type !== type) continue
+    const n = langName(s)
+    if (n && !out.includes(n)) out.push(n)
+  }
+  return out
+}
+
+/** Pessoas de um tipo, sem repetir o nome. */
+export function peopleOf(people: Person[] | undefined, type: string): Person[] {
+  const seen = new Set<string>()
+  return (people ?? []).filter((p) => p.Type === type && !seen.has(p.Name) && !!seen.add(p.Name))
+}
+
+/** O trailer de fundo só toca se a pessoa não pediu menos movimento/dados e não há Cast. */
+export function canPlayBackground(o: { reducedMotion: boolean; saveData: boolean; castActive: boolean; key: string | null }): boolean {
+  return !!o.key && !o.reducedMotion && !o.saveData && !o.castActive
+}

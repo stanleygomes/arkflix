@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Download, FolderPlus, Heart, LoaderCircle, Pencil, Play, RefreshCw, Trash, X } from 'lucide-react'
+import { Check, Clapperboard, Download, FolderPlus, Heart, LoaderCircle, Pencil, Play, RefreshCw, Trash, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -25,10 +25,12 @@ import {
   thumbUrl,
   type Item,
 } from './api'
-import { CastButton } from './cast/CastButton'
+import { CastButton, useCastState } from './cast/CastButton'
+import { HeroTrailer } from './HeroTrailer'
+import { canPlayBackground, languages, peopleOf, ratingLabel, trailerEmbed, trailerKey } from './details'
 import { CinemaLayout, useCinemaSession } from './CinemaLayout'
 import { confirmAction, markFavorite, markPlayed, openCollection, refreshCinema } from './manage'
-import { Empty, ErrorBox, Grid, Img, Modal, PersonCard, PosterCard, ProgressLine, Row, Ticket, toast } from './ui'
+import { Empty, ErrorBox, Grid, Img, Modal, PosterCard, ProgressLine, Row, Ticket, toast } from './ui'
 
 export function DetailPage() {
   const { id = '' } = useParams()
@@ -60,9 +62,22 @@ function TitleHero({ item }: { item: Item }) {
   const played = !!item.UserData?.Played
   const pct = progressOf(item)
   const isBox = item.Type === 'BoxSet'
+  const [trailerOpen, setTrailerOpen] = useState(false)
+  const [bgDone, setBgDone] = useState(false)
+  const cast = useCastState()
+  const key = trailerKey(item)
+  const playBg =
+    !bgDone &&
+    canPlayBackground({
+      key,
+      reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+      saveData: (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ?? false,
+      castActive: cast.phase !== 'off',
+    })
   return (
     <section className={`cx-title ${bg ? '' : 'is-flat'}`}>
       {bg && <img src={bg} alt="" aria-hidden="true" className="cx-title__bg" />}
+      {playBg && key && <HeroTrailer videoKey={key} hold={trailerOpen} onEnd={() => setBgDone(true)} />}
       <div className="cx-hero__shade" aria-hidden="true" />
       <div className="cx-title__body">
         <Img src={posterUrl(item, 500)} alt={`Pôster de ${item.Name}`} className="cx-title__poster" eager />
@@ -89,6 +104,7 @@ function TitleHero({ item }: { item: Item }) {
             )}
             {item.Type === 'Movie' && <CastButton item={item} />}
             {item.Type === 'Series' && <NextEpisodeButton series={item} />}
+            <TrailerButton item={item} open={trailerOpen} setOpen={setTrailerOpen} />
             {!isBox && (
               <button type="button" className={`am-icon-btn cx-round ${played ? 'is-on' : ''}`} aria-pressed={played} title={played ? 'Marcar como não assistido' : 'Marcar como assistido'} aria-label={played ? 'Marcar como não assistido' : 'Marcar como assistido'} onClick={() => void markPlayed(qc, [item], !played)}>
                 <Check className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -107,6 +123,31 @@ function TitleHero({ item }: { item: Item }) {
         </div>
       </div>
     </section>
+  )
+}
+
+function TrailerButton({ item, open, setOpen }: { item: Item; open: boolean; setOpen: (v: boolean) => void }) {
+  const key = trailerKey(item)
+  if (!key) return null
+  return (
+    <>
+      <button type="button" className="am-btn cx-btn-ghost" onClick={() => setOpen(true)}>
+        <Clapperboard className="h-4 w-4" aria-hidden="true" /> Trailer
+      </button>
+      {open && (
+        <Modal title={`Trailer: ${item.Name}`} onClose={() => setOpen(false)} wide>
+          <div className="cx-trailer">
+            <iframe
+              src={trailerEmbed(key)}
+              title={`Trailer de ${item.Name}`}
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          </div>
+        </Modal>
+      )}
+    </>
   )
 }
 
@@ -140,57 +181,13 @@ function NextEpisodeButton({ series }: { series: Item }) {
 function Body({ item }: { item: Item }) {
   const session = useCinemaSession()
   const similar = useQuery({ queryKey: ['cinema', 'similar', item.Id], queryFn: () => getSimilar(item.Id), enabled: item.Type !== 'BoxSet' })
-  const cast = (item.People ?? []).filter((p) => p.Type === 'Actor').slice(0, 16)
-  const crew = [
-    ...(item.People ?? []).filter((p) => p.Type === 'Director').slice(0, 3),
-    ...(item.People ?? []).filter((p) => p.Type === 'Writer').slice(0, 3),
-  ]
-  const source = item.MediaSources?.[0]
-  const video = source?.MediaStreams?.find((s) => s.Type === 'Video')
-  const audio = source?.MediaStreams?.find((s) => s.Type === 'Audio')
 
   return (
     <>
-      <div className="grid gap-10 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <section className="space-y-3">
-          <h2 className="font-display text-[26px] font-medium tracking-tight m-0">Sinopse</h2>
-          {item.Overview ? <p className="m-0 whitespace-pre-line text-[17px] leading-relaxed text-body">{item.Overview}</p> : <p className="m-0 text-soft">Sem sinopse no Jellyfin.</p>}
-          {crew.length > 0 && (
-            <p className="m-0 pt-2 text-[15px] text-soft">
-              {crew.map((p, i) => (
-                <span key={p.Id + p.Type}>
-                  {i > 0 && ' · '}
-                  <span className="text-text">{p.Name}</span> ({p.Type === 'Director' ? 'direção' : 'roteiro'})
-                </span>
-              ))}
-            </p>
-          )}
-        </section>
-        <section className="space-y-3">
-          <h2 className="font-display text-[26px] font-medium tracking-tight m-0">Ficha técnica</h2>
-          <dl className="cx-spec">
-            {item.OriginalTitle && item.OriginalTitle !== item.Name && <Spec label="Título original" value={item.OriginalTitle} />}
-            {item.Studios?.length ? <Spec label="Estúdio" value={item.Studios.map((s) => s.Name).join(', ')} /> : null}
-            {item.PremiereDate && <Spec label="Estreia" value={new Date(item.PremiereDate).toLocaleDateString('pt-BR')} />}
-            {video && <Spec label="Vídeo" value={`${video.Codec?.toUpperCase()} · ${video.Width}×${video.Height}`} />}
-            {audio && <Spec label="Áudio" value={audio.DisplayTitle ?? audio.Codec ?? ''} />}
-            {source?.Size ? <Spec label="Arquivo" value={`${source.Container?.toUpperCase()} · ${formatBytes(source.Size)}`} /> : null}
-            {item.UserData?.PlayCount ? <Spec label="Você viu" value={`${item.UserData.PlayCount}×`} /> : null}
-            {session?.isAdmin && item.Path && <Spec label="Caminho" value={item.Path} mono />}
-          </dl>
-        </section>
-      </div>
+      <Details item={item} />
 
       {item.Type === 'Series' && <Seasons series={item} />}
       {item.Type === 'BoxSet' && <BoxSetItems box={item} />}
-
-      {cast.length > 0 && (
-        <Row title="Elenco" kicker="No palco">
-          {cast.map((p) => (
-            <PersonCard key={p.Id + (p.Role ?? '')} person={p} />
-          ))}
-        </Row>
-      )}
 
       {!!similar.data?.Items.length && (
         <Row title="Se você gostou" kicker="Na mesma sessão">
@@ -202,6 +199,109 @@ function Body({ item }: { item: Item }) {
 
       {session?.isAdmin && <AdminTools item={item} />}
     </>
+  )
+}
+
+// ---------- detalhes em cartões ----------
+
+function Details({ item }: { item: Item }) {
+  const session = useCinemaSession()
+  const [more, setMore] = useState(false)
+  const source = item.MediaSources?.[0]
+  const streams = source?.MediaStreams
+  const video = streams?.find((s) => s.Type === 'Video')
+  const audio = languages(streams, 'Audio')
+  const subs = languages(streams, 'Subtitle')
+  const groups: Array<[string, string[]]> = [
+    [item.Type === 'Series' ? 'Criação' : 'Direção', peopleOf(item.People, item.Type === 'Series' ? 'Creator' : 'Director').map((p) => p.Name)],
+    ['Roteiro', peopleOf(item.People, 'Writer').map((p) => p.Name)],
+    ['Produção', peopleOf(item.People, 'Producer').map((p) => p.Name)],
+    ['Elenco', peopleOf(item.People, 'Actor').map((p) => p.Name)],
+    ['Estúdio', (item.Studios ?? []).map((s) => s.Name)],
+  ]
+  const credits = groups.filter(([, v]) => v.length > 0)
+  const long = (item.Overview?.length ?? 0) > 320
+  const facts = [
+    item.ProductionYear ? String(item.ProductionYear) : '',
+    item.Type === 'Movie' && item.RunTimeTicks ? runtime(item.RunTimeTicks) : '',
+    item.Type === 'Series' && item.ChildCount ? plural(item.ChildCount, 'temporada', 'temporadas') : '',
+    video?.Height ? `${video.Width}×${video.Height}` : '',
+  ].filter(Boolean)
+
+  return (
+    <div className="cx-details">
+      <div className="cx-details__main">
+        <section className="cx-card" aria-label="Resumo">
+          <h2 className="cx-card__h">Resumo</h2>
+          <p className="m-0 font-display text-[22px] font-medium">{item.Name}</p>
+          {item.OriginalTitle && item.OriginalTitle !== item.Name && <p className="m-0 text-soft">{item.OriginalTitle}</p>}
+          <p className="m-0 text-soft">
+            {[item.Genres?.join(', '), item.CommunityRating ? `★ ${item.CommunityRating.toFixed(1)}` : '', ...facts].filter(Boolean).join(' · ')}
+          </p>
+          {item.Overview ? (
+            <>
+              <p className={`m-0 whitespace-pre-line text-[16px] leading-relaxed text-body ${long && !more ? 'line-clamp-4' : ''}`}>{item.Overview}</p>
+              {long && (
+                <button type="button" className="cx-more" aria-expanded={more} onClick={() => setMore(!more)}>
+                  {more ? 'Menos' : 'Mais'}
+                </button>
+              )}
+            </>
+          ) : (
+            <p className="m-0 text-soft">Sem sinopse.</p>
+          )}
+        </section>
+        {credits.length > 0 && (
+          <section className="cx-card" aria-label="Criadores e elenco">
+            <h2 className="cx-card__h">Criadores e elenco</h2>
+            <dl className="cx-credits">
+              {credits.map(([label, names]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{names.join(', ')}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+      </div>
+      <div className="cx-details__side">
+        {item.OfficialRating && (
+          <section className="cx-card" aria-label="Classificação">
+            <h2 className="cx-card__h">Classificação</h2>
+            <p className="m-0 flex items-center gap-2.5">
+              <span className="cx-rating" aria-hidden="true">
+                {item.OfficialRating.toUpperCase() === 'L' ? 'L' : item.OfficialRating}
+              </span>
+              <span className="text-text">{ratingLabel(item.OfficialRating)}</span>
+            </p>
+            {!!item.RatingDescriptors?.length && <p className="m-0 text-soft">{item.RatingDescriptors.join(', ')}</p>}
+          </section>
+        )}
+        {audio.length > 0 && (
+          <section className="cx-card" aria-label="Idiomas de áudio">
+            <h2 className="cx-card__h">Idiomas de áudio</h2>
+            <p className="m-0 text-text">{audio.join(', ')}</p>
+          </section>
+        )}
+        {subs.length > 0 && (
+          <section className="cx-card" aria-label="Legendas">
+            <h2 className="cx-card__h">Legendas</h2>
+            <p className="m-0 text-text">{subs.join(', ')}</p>
+          </section>
+        )}
+        <section className="cx-card" aria-label="Ficha técnica">
+          <h2 className="cx-card__h">Ficha técnica</h2>
+          <dl className="cx-credits">
+            {item.PremiereDate && <Spec label="Estreia" value={new Date(item.PremiereDate).toLocaleDateString('pt-BR')} />}
+            {video && <Spec label="Vídeo" value={`${video.Codec?.toUpperCase()} · ${video.Width}×${video.Height}`} />}
+            {source?.Size ? <Spec label="Arquivo" value={`${source.Container?.toUpperCase()} · ${formatBytes(source.Size)}`} /> : null}
+            {item.UserData?.PlayCount ? <Spec label="Você viu" value={`${item.UserData.PlayCount}×`} /> : null}
+            {session?.isAdmin && item.Path && <Spec label="Caminho" value={item.Path} mono />}
+          </dl>
+        </section>
+      </div>
+    </div>
   )
 }
 
@@ -380,7 +480,7 @@ function AdminTools({ item }: { item: Item }) {
                 'Excluir do servidor?',
                 item.Type === 'BoxSet'
                   ? `A coleção “${item.Name}” some. Os filmes continuam.`
-                  : `Apaga “${item.Name}” do Jellyfin E os arquivos do disco. Não tem volta.`,
+                  : `Apaga “${item.Name}” do servidor E os arquivos do disco. Não tem volta.`,
                 'Excluir de vez',
                 async () => {
                   await deleteItem(item.Id)
@@ -429,7 +529,7 @@ function EditDialog({ item, onClose }: { item: Item; onClose: () => void }) {
         LockData: lock,
       })
       refreshCinema(qc)
-      toast('Metadados salvos no Jellyfin.')
+      toast('Metadados salvos no servidor.')
       onClose()
     } catch (err) {
       toast(err instanceof CinemaError ? err.message : 'Não deu pra salvar.', true)
