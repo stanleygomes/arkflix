@@ -229,13 +229,20 @@ export function GameCard({ rom, showPlatform = true }: { rom: Rom; showPlatform?
 
 export function PlatformCard({ platform }: { platform: Platform }) {
   const color = consoleColor(platform.slug)
+  const photo = assetUrl(platform.logo_path)
   return (
     <Link to={`/games/console/${platform.id}`} className="ag-console" style={{ '--ag-c': color } as React.CSSProperties}>
-      <span className="ag-console__cart" aria-hidden="true">
-        <span className="ag-console__label">
-          {platform.url_logo ? <img src={platform.url_logo} alt="" loading="lazy" /> : <Gamepad2 className="h-8 w-8" />}
+      {photo ? (
+        <span className="ag-console__cart ag-console__cart--photo" aria-hidden="true">
+          <img src={photo} alt="" loading="lazy" />
         </span>
-      </span>
+      ) : (
+        <span className="ag-console__cart" aria-hidden="true">
+          <span className="ag-console__label">
+            {platform.url_logo ? <img src={platform.url_logo} alt="" loading="lazy" /> : <Gamepad2 className="h-8 w-8" />}
+          </span>
+        </span>
+      )}
       <span className="ag-console__name">{platform.custom_name || platform.display_name}</span>
       <span className="ag-console__count">{String(platform.rom_count).padStart(2, '0')} jogos</span>
     </Link>

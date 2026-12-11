@@ -176,7 +176,7 @@ function CollectionDialog({ collection, roms, onClose }: { collection?: Collecti
         <label className="flex cursor-pointer items-center justify-between gap-3 rounded-[10px] border border-outline bg-bg px-3 py-2.5">
           <span>
             <span className="block text-sm font-semibold text-text">Pública</span>
-            <span className="block text-[13px] text-soft">Outros usuários do RomM veem.</span>
+            <span className="block text-[13px] text-soft">Outros usuários veem.</span>
           </span>
           <input type="checkbox" className="am-switch" checked={isPublic} onChange={(e) => setPublic(e.target.checked)} />
         </label>
@@ -200,7 +200,23 @@ function AddDialog({ roms, onClose }: { roms: Rom[]; onClose: () => void }) {
   const me = getSession()?.username
   const q = useQuery({ queryKey: ['games', 'collections'], queryFn: getCollections })
   const mine = (q.data ?? []).filter((c) => !c.is_favorite && (!c.owner_username || c.owner_username === me))
-  const [busy, setBusy] = useState<number | null>(null)
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState<number | 'new' | null>(null)
+  async function create(e: FormEvent) {
+    e.preventDefault()
+    if (!name.trim()) return
+    setBusy('new')
+    try {
+      const c = await createCollection(name.trim(), '', false)
+      await addToCollection(c.id, roms.map((r) => r.id))
+      refreshGames(qc)
+      toast(`${plural(roms.length, 'jogo', 'jogos')} em “${c.name}”.`)
+      onClose()
+    } catch (err) {
+      toast(msg(err, 'Não deu pra criar a coleção.'), true)
+      setBusy(null)
+    }
+  }
   async function add(c: Collection) {
     setBusy(c.id)
     try {
@@ -217,13 +233,14 @@ function AddDialog({ roms, onClose }: { roms: Rom[]; onClose: () => void }) {
   return (
     <Modal title="Pôr na coleção" onClose={onClose}>
       <p className="m-0 -mt-1 text-sm text-soft">{roms.length === 1 ? roms[0].name : plural(roms.length, 'jogo', 'jogos')}</p>
-      <div className="am-pick">
-        <button type="button" className="am-pick__item" onClick={() => setDialog({ kind: 'collection', roms })}>
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[8px] bg-ink text-on-ink">
-            <Plus className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span className="font-semibold">Nova coleção…</span>
+      <form onSubmit={create} className="flex gap-2">
+        <input className="input min-w-0 flex-1" placeholder="Nova coleção (ex.: Mario)" aria-label="Nome da nova coleção" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+        <button type="submit" className="am-btn am-btn--ink !min-w-0" disabled={!name.trim() || busy !== null}>
+          {busy === 'new' ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
+          Criar
         </button>
+      </form>
+      <div className="am-pick">
         {q.isLoading && <p className="m-0 p-3 text-sm text-soft">Carregando…</p>}
         {mine.map((c) => (
           <button key={c.id} type="button" className="am-pick__item" disabled={busy !== null} onClick={() => void add(c)}>

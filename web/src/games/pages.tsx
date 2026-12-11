@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Dices, Pencil, Search } from 'lucide-react'
-import { useDeferredValue, useMemo, useState } from 'react'
+import { Dices, Pencil } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
+  assetUrl,
   formatBytes,
   getPlatform,
   getPlatforms,
@@ -18,13 +19,9 @@ import {
 } from './api'
 import { firstName } from '../lib/profiles'
 import { SketchArrow } from '../components/Sketch'
-import { GamesLayout, PageTitle, useGamesSession } from './GamesLayout'
+import { GamesLayout, useGamesSession } from './GamesLayout'
 import { BatchBar, refreshGames } from './manage'
 import { BoxArt, ConsoleTag, consoleColor, Empty, ErrorBox, GameCard, GameGrid, GameSelection, GridSkeleton, Hearts, PlatformCard, Score, toast } from './ui'
-
-function norm(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-}
 
 /** A biblioteca inteira numa chamada (RomM pagina até 500): filtros e prateleiras no navegador. */
 export function useLibrary() {
@@ -127,7 +124,7 @@ export function GamesHomePage() {
 
       <Shelf title="Continue jogando" kicker="CONTINUE?" roms={played} href="/games/jogos?ordem=last_played" />
       <Shelf title="Jogando agora" kicker="NOW PLAYING" roms={playing} href="/games/jogos?status=incomplete" />
-      <Shelf title="Na fila" kicker="NEXT STAGE" roms={backlog} href="/games/jogos?fila=1" />
+      <Shelf title="Na fila" kicker="NEXT STAGE" roms={backlog} href="/games/jogos?status=fila" />
 
       {!!platforms.data?.length && (
         <section className="am-shelf">
@@ -178,14 +175,13 @@ export function GamesListPage() {
   const lib = useLibrary()
   const platforms = useQuery({ queryKey: ['games', 'platforms'], queryFn: getPlatforms })
   const [params, setParams] = useSearchParams()
-  const [text, setText] = useState(params.get('q') ?? '')
-  const q = useDeferredValue(text)
   const order = params.get('ordem') ?? 'name'
   const platform = Number(params.get('console') || 0)
-  const status = (params.get('status') || '') as RomStatus | ''
+  // Status também carrega "Na fila" e "Escondidos" (antes eram caixinhas)
+  const status = params.get('status') || ''
   const genre = params.get('genero') ?? ''
-  const backlog = params.get('fila') === '1'
-  const hidden = params.get('escondidos') === '1'
+  const backlog = status === 'fila'
+  const hidden = status === 'escondidos'
 
   function setParam(key: string, value: string) {
     const next = new URLSearchParams(params)
@@ -197,28 +193,21 @@ export function GamesListPage() {
   const all = useMemo(() => lib.data?.items ?? [], [lib.data])
   const genres = useMemo(() => [...new Set(all.flatMap((r) => r.metadatum?.genres ?? []))].sort(), [all])
   const roms = useMemo(() => {
-    const t = norm(q.trim())
     let list = all.filter((r) => (hidden ? r.rom_user.hidden : !r.rom_user.hidden))
-    if (t) list = list.filter((r) => norm(`${r.name} ${r.platform_display_name} ${(r.metadatum?.franchises ?? []).join(' ')}`).includes(t))
     if (platform) list = list.filter((r) => r.platform_id === platform)
-    if (status) list = list.filter((r) => r.rom_user.status === status || (status === 'incomplete' && r.rom_user.now_playing))
+    if (status && !backlog && !hidden) list = list.filter((r) => r.rom_user.status === status || (status === 'incomplete' && r.rom_user.now_playing))
     if (genre) list = list.filter((r) => r.metadatum?.genres?.includes(genre))
     if (backlog) list = list.filter((r) => r.rom_user.backlogged)
     return sortRoms(list, order)
-  }, [all, q, platform, status, genre, backlog, hidden, order])
+  }, [all, platform, status, genre, backlog, hidden, order])
 
   return (
     <GamesLayout title="Jogos">
-      <PageTitle kicker="LIBRARY" title="Jogos">
-        <label className="relative block w-full sm:w-[280px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-soft" aria-hidden="true" />
-          <input type="search" className="input w-full !pl-9" placeholder="Filtrar jogos" aria-label="Filtrar jogos" value={text} onChange={(e) => setText(e.target.value)} />
-        </label>
-      </PageTitle>
-
-      <div className="ag-filters">
+      <h1 className="sr-only">Jogos</h1>
+      {/* a aba já diz onde está e a busca é a global: aqui só uma linha de seletores */}
+      <div className="ag-filters ag-filters--row" role="group" aria-label="Filtros">
         <select className="input ag-select" aria-label="Console" value={platform || ''} onChange={(e) => setParam('console', e.target.value)}>
-          <option value="">Todos os consoles</option>
+          <option value="">Consoles</option>
           {platforms.data?.map((p) => (
             <option key={p.id} value={p.id}>
               {platformName(p)}
@@ -226,42 +215,30 @@ export function GamesListPage() {
           ))}
         </select>
         <select className="input ag-select" aria-label="Status" value={status} onChange={(e) => setParam('status', e.target.value)}>
-          <option value="">Qualquer status</option>
+          <option value="">Todos</option>
           {(Object.keys(STATUS_LABEL) as RomStatus[]).map((s) => (
             <option key={s} value={s}>
               {STATUS_LABEL[s]}
             </option>
           ))}
+          <option value="fila">Na fila</option>
+          <option value="escondidos">Escondidos</option>
         </select>
         <select className="input ag-select" aria-label="Gênero" value={genre} onChange={(e) => setParam('genero', e.target.value)}>
-          <option value="">Todos os gêneros</option>
+          <option value="">Gêneros</option>
           {genres.map((g) => (
             <option key={g} value={g}>
               {g}
             </option>
           ))}
         </select>
-        <label className="ag-check">
-          <input type="checkbox" checked={backlog} onChange={(e) => setParam('fila', e.target.checked ? '1' : '')} /> Na fila
-        </label>
-        <label className="ag-check">
-          <input type="checkbox" checked={hidden} onChange={(e) => setParam('escondidos', e.target.checked ? '1' : '')} /> Escondidos
-        </label>
-      </div>
-      <div className="am-nav w-fit" role="group" aria-label="Ordenar">
-        {ORDERS.map(([k, label]) => (
-          <a
-            key={k}
-            href={`?ordem=${k}`}
-            aria-current={order === k ? 'page' : undefined}
-            onClick={(e) => {
-              e.preventDefault()
-              setParam('ordem', k === 'name' ? '' : k)
-            }}
-          >
-            {label}
-          </a>
-        ))}
+        <select className="input ag-select" aria-label="Ordenar" value={order} onChange={(e) => setParam('ordem', e.target.value === 'name' ? '' : e.target.value)}>
+          {ORDERS.map(([k, label]) => (
+            <option key={k} value={k}>
+              {label}
+            </option>
+          ))}
+        </select>
       </div>
 
       {lib.isError && <ErrorBox error={lib.error} />}
@@ -290,7 +267,7 @@ export function PlatformsPage() {
   const list = useMemo(() => [...(q.data ?? [])].sort((a, b) => (a.generation ?? 0) - (b.generation ?? 0) || a.name.localeCompare(b.name)), [q.data])
   return (
     <GamesLayout title="Consoles">
-      <PageTitle kicker="SELECT CONSOLE" title="Consoles" />
+      <h1 className="sr-only">Consoles</h1>
       {q.isError && <ErrorBox error={q.error} />}
       {q.isLoading ? (
         <GridSkeleton count={6} />
@@ -322,7 +299,9 @@ export function PlatformPage() {
     <GamesLayout title={platform ? platformName(platform) : 'Console'}>
       {p.isError && <ErrorBox error={p.error} />}
       <section className="ag-console-hero" style={{ '--ag-c': color } as React.CSSProperties}>
-        <div className="ag-console-hero__logo">{platform?.url_logo ? <img src={platform.url_logo} alt="" /> : null}</div>
+        <div className={`ag-console-hero__logo ${platform?.logo_path ? 'is-photo' : ''}`}>
+          {platform?.logo_path ? <img src={assetUrl(platform.logo_path) ?? ''} alt="" /> : platform?.url_logo ? <img src={platform.url_logo} alt="" /> : null}
+        </div>
         <div className="min-w-0 flex-1 space-y-2">
           <p className="ag-pixel ag-kicker m-0 !text-white/80">{platform?.generation && platform.generation > 0 ? `GEN ${platform.generation}` : 'CONSOLE'}</p>
           {renaming && platform ? (

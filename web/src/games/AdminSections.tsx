@@ -222,7 +222,7 @@ export function DevicesSection() {
     <>
       <section className="space-y-4">
         <Head title="Dispositivos" kicker="CONTROLLERS" />
-        <p className="m-0 -mt-2 text-sm text-soft">Navegadores e apps que sincronizam saves com o RomM.</p>
+        <p className="m-0 -mt-2 text-sm text-soft">Navegadores e apps que sincronizam saves com o servidor.</p>
         {devices.isError && <AdminError error={devices.error} />}
         <ul className="am-panel list-none !p-2">
           {(devices.data ?? []).map((d) => (

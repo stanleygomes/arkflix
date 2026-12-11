@@ -66,7 +66,7 @@ function saudacao(): string {
 
 const SECTION: Record<AppId, { blurb: string; kind: string }> = {
   music: { blurb: 'Seus álbuns, artistas e playlists.', kind: 'Navidrome ou Arkflix' },
-  games: { blurb: 'Sua biblioteca de jogos, com saves na nuvem.', kind: 'RomM ou Arkflix' },
+  games: { blurb: 'Sua biblioteca de jogos, com saves na nuvem.', kind: 'Arkflix' },
   cinema: { blurb: 'Filmes e séries pra continuar de onde parou.', kind: 'Jellyfin ou Arkflix' },
 }
 

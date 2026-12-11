@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Globe, Lock, Pencil, Plus, RefreshCw, Trash } from 'lucide-react'
+import { Globe, Lock, Pencil, RefreshCw, Trash } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AuditSection, DevicesSection, TasksSection, UsersSection } from './AdminSections'
@@ -15,33 +15,24 @@ import {
   getStats,
   getTasks,
   getVersion,
-  getVirtualCollections,
   plural,
   startScan,
   updateCollection,
   type Collection,
   type ScanType,
 } from './api'
-import { GamesLayout, PageTitle } from './GamesLayout'
+import { GamesLayout } from './GamesLayout'
 import { BatchBar, confirmAction, openCollectionForm, refreshGames, useFavorites } from './manage'
 import { CollectionCard, Empty, ErrorBox, GameCard, GameGrid, GameSelection, GridSkeleton, Score, toast } from './ui'
-
-type VirtualType = 'franchise' | 'genre' | 'collection'
 
 // ---------- lista ----------
 
 export function CollectionsPage() {
   const mine = useQuery({ queryKey: ['games', 'collections'], queryFn: getCollections })
-  const [type, setType] = useState<VirtualType>('franchise')
-  const auto = useQuery({ queryKey: ['games', 'virtual', type], queryFn: () => getVirtualCollections(type), staleTime: 5 * 60_000 })
   const list = useMemo(() => [...(mine.data ?? [])].sort((a, b) => Number(!!b.is_favorite) - Number(!!a.is_favorite) || a.name.localeCompare(b.name)), [mine.data])
   return (
     <GamesLayout title="Coleções">
-      <PageTitle kicker="INVENTORY" title="Coleções">
-        <button type="button" className="am-btn am-btn--ink" onClick={() => openCollectionForm()}>
-          <Plus className="h-4 w-4" aria-hidden="true" /> Nova coleção
-        </button>
-      </PageTitle>
+      <h1 className="sr-only">Coleções</h1>
       {mine.isError && <ErrorBox error={mine.error} />}
       {mine.isLoading ? (
         <GridSkeleton count={5} />
@@ -52,47 +43,8 @@ export function CollectionsPage() {
           ))}
         </div>
       ) : (
-        <Empty title="EMPTY INVENTORY">Crie uma coleção ou marque jogos e use “Coleção”.</Empty>
+        <Empty title="EMPTY INVENTORY">Abra um jogo e use “Coleção” pra criar a primeira.</Empty>
       )}
-
-      <section className="space-y-4">
-        <header className="flex flex-wrap items-end justify-between gap-3">
-          <div className="space-y-1.5">
-            <p className="ag-pixel ag-kicker m-0">AUTO</p>
-            <h2 className="font-display text-[26px] font-medium tracking-tight m-0">Montadas pelo RomM</h2>
-          </div>
-          <div className="am-nav w-fit" role="group" aria-label="Tipo">
-            {(
-              [
-                ['franchise', 'Franquias'],
-                ['genre', 'Gêneros'],
-                ['collection', 'Séries'],
-              ] as Array<[VirtualType, string]>
-            ).map(([k, label]) => (
-              <a
-                key={k}
-                href="#"
-                aria-current={type === k ? 'page' : undefined}
-                onClick={(e) => {
-                  e.preventDefault()
-                  setType(k)
-                }}
-              >
-                {label}
-              </a>
-            ))}
-          </div>
-        </header>
-        {auto.isLoading ? (
-          <GridSkeleton count={5} />
-        ) : (
-          <div className="am-grid">
-            {(auto.data ?? []).map((c) => (
-              <CollectionCard key={String(c.id)} c={c} to={`/games/colecao-auto/${encodeURIComponent(String(c.id))}?nome=${encodeURIComponent(c.name)}`} />
-            ))}
-          </div>
-        )}
-      </section>
     </GamesLayout>
   )
 }
@@ -146,7 +98,7 @@ function CollectionHeader({ c, editable }: { c: Collection; editable: boolean })
                 type="button"
                 className="am-btn hover:!text-[var(--danger)]"
                 onClick={() =>
-                  confirmAction('Excluir coleção?', `“${c.name}” some do RomM. Os jogos continuam na biblioteca.`, 'Excluir', async () => {
+                  confirmAction('Excluir coleção?', `“${c.name}” some daqui. Os jogos continuam na biblioteca.`, 'Excluir', async () => {
                     await deleteCollection(c.id)
                     refreshGames(qc)
                     toast('Coleção excluída.')
@@ -164,16 +116,15 @@ function CollectionHeader({ c, editable }: { c: Collection; editable: boolean })
   )
 }
 
-function CollectionGames({ collection, virtualId }: { collection?: Collection; virtualId?: string }) {
+function CollectionGames({ collection }: { collection: Collection }) {
   const q = useQuery({
-    queryKey: ['games', 'roms', collection ? `c${collection.id}` : `v${virtualId}`, collection?.rom_ids.length],
-    queryFn: () => getRoms(collection ? { collectionId: collection.id } : { virtualCollectionId: virtualId }),
-    enabled: !!collection || !!virtualId,
+    queryKey: ['games', 'roms', `c${collection.id}`, collection.rom_ids.length],
+    queryFn: () => getRoms({ collectionId: collection.id }),
   })
   const roms = q.data?.items ?? []
   if (q.isLoading) return <GridSkeleton />
   if (q.isError) return <ErrorBox error={q.error} />
-  if (!roms.length) return <Empty title="EMPTY">Marque jogos em qualquer lista e use “Coleção”.</Empty>
+  if (!roms.length) return <Empty title="EMPTY">Abra um jogo e use “Coleção”.</Empty>
   return (
     <GameSelection
       roms={roms}
@@ -203,17 +154,6 @@ export function CollectionPage() {
   )
 }
 
-export function VirtualCollectionPage() {
-  const { id = '' } = useParams()
-  const name = new URLSearchParams(location.search).get('nome') ?? 'Coleção'
-  return (
-    <GamesLayout title={name}>
-      <PageTitle kicker="AUTO · MONTADA PELO RomM" title={name} />
-      <CollectionGames virtualId={id} />
-    </GamesLayout>
-  )
-}
-
 export function FavoritesPage() {
   const fav = useFavorites()
   return (
@@ -222,12 +162,12 @@ export function FavoritesPage() {
         <GridSkeleton count={5} />
       ) : fav.data ? (
         <>
-          <CollectionHeader c={fav.data} editable />
+          <h1 className="sr-only">Favoritos</h1>
           <CollectionGames collection={fav.data} />
         </>
       ) : (
         <>
-          <PageTitle kicker="♥ ♥ ♥" title="Favoritos" />
+          <h1 className="sr-only">Favoritos</h1>
           <Empty title="NO FAVORITES YET">Toque no coração de um jogo (ou marque vários e use “Favoritar”).</Empty>
         </>
       )}
@@ -278,7 +218,7 @@ export function ManagePage() {
 
   return (
     <GamesLayout title="Gerenciar">
-      <PageTitle kicker="OPTIONS" title="Gerenciar" />
+      <h1 className="sr-only">Gerenciar</h1>
       <div className="am-nav w-fit max-w-full" role="tablist" aria-label="Seções">
         {tabs.map(([k, label]) => (
           <a
@@ -305,7 +245,7 @@ export function ManagePage() {
       <section className="ag-window space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="ag-pixel ag-pixel--16 m-0">BIBLIOTECA</h2>
-          {version.data && <span className="ag-pixel text-soft">ROMM V{version.data}</span>}
+          {version.data && <span className="ag-pixel text-soft">V{version.data}</span>}
         </div>
         <div className="ag-scoreboard">
           <Score label="JOGOS" value={stats.data?.ROMS ?? 0} />

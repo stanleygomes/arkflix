@@ -125,6 +125,8 @@ export interface Platform {
   rom_count: number
   fs_size_bytes?: number
   url_logo?: string | null
+  /** foto do console, caminho relativo ao servidor (vazio = sem foto) */
+  logo_path?: string
   description?: string | null
 }
 
@@ -237,13 +239,13 @@ async function tokenRequest(server: string, body: Record<string, string>): Promi
     })
   } catch {
     throw new GamesError(
-      'Não deu pra falar com esse servidor. Confira o endereço e se o RomM libera este site (ROMM_CORS_ALLOWED_ORIGINS).',
+      'Não deu pra falar com esse servidor. Confira o endereço e se o servidor libera este site.',
       0,
     )
   }
   if (res.status === 401 || res.status === 403 || res.status === 400) throw new GamesError('Usuário ou senha incorretos.', res.status)
-  if (res.status === 404) throw new GamesError('Não achei um servidor RomM nesse endereço.', 404)
-  if (!res.ok) throw new GamesError(`O RomM respondeu HTTP ${res.status}.`, res.status)
+  if (res.status === 404) throw new GamesError('Não achei um servidor de jogos nesse endereço.', 404)
+  if (!res.ok) throw new GamesError(`O servidor respondeu HTTP ${res.status}.`, res.status)
   return (await res.json()) as TokenResponse
 }
 
@@ -348,7 +350,7 @@ export async function api<T>(path: string, opts: CallOptions = {}, retry = true)
     res = await fetch(`${s.server}${path}${qs(opts.query)}`, { method: opts.method ?? 'GET', headers, body, signal: opts.signal, cache: 'no-store' })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
-    throw new GamesError('Sem conexão com o RomM.', 0)
+    throw new GamesError('Sem conexão com o servidor.', 0)
   }
   if (res.status === 401 && retry) {
     const again = await freshSession(true)
@@ -362,7 +364,7 @@ export async function api<T>(path: string, opts: CallOptions = {}, retry = true)
     } catch {
       /* sem corpo */
     }
-    if (res.status === 403) throw new GamesError(detail || 'Sem permissão pra isso no RomM.', 403)
+    if (res.status === 403) throw new GamesError(detail || 'Sem permissão pra isso.', 403)
     throw new GamesError(detail || `HTTP ${res.status}`, res.status)
   }
   const text = await res.text()
@@ -377,15 +379,13 @@ export function assetUrl(path: string | null | undefined): string | null {
   return `${s.server}${encodeURI(path).replace(/%25/g, '%')}`
 }
 
-/** Página do jogo no RomM (onde o EmulatorJS roda). */
-export function playUrl(rom: Pick<Rom, 'id'>): string | null {
+/** O emulador do Arkflix (EmulatorJS, servido pelo próprio servidor). O acesso vai no
+ * fragmento (#), que não chega aos logs; a página lê e apaga da barra de endereço. */
+export function playUrl(rom: Pick<Rom, 'id' | 'fs_name' | 'name' | 'platform_slug'>): string | null {
   const s = getSession()
-  return s ? `${s.server}/rom/${rom.id}/ejs` : null
-}
-
-export function romPageUrl(rom: Pick<Rom, 'id'>): string | null {
-  const s = getSession()
-  return s ? `${s.server}/rom/${rom.id}` : null
+  if (!s) return null
+  const frag = new URLSearchParams({ api: s.server, token: s.access, rom: String(rom.id), slug: rom.platform_slug, file: rom.fs_name, name: rom.name })
+  return `${new URL(s.server).origin}/emulator/play#${frag}`
 }
 
 // ---------- leitura ----------

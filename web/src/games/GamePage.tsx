@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, FolderPlus, Heart, LoaderCircle, Pencil, Play, Plus, Trash, X } from 'lucide-react'
+import { FolderPlus, Heart, LoaderCircle, Pencil, Play, Plus, Trash, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
@@ -15,7 +15,6 @@ import {
   playUrl,
   releaseYear,
   removeFromCollection,
-  romPageUrl,
   setProps,
   STATUS_LABEL,
   updateNote,
@@ -94,8 +93,8 @@ export function GamePage() {
           ) : null}
           <div className="flex flex-wrap items-center gap-2.5 pt-2">
             {play && (
-              <a href={play} target="_blank" rel="noopener noreferrer" className="am-btn am-btn--ink no-underline">
-                <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Jogar no RomM
+              <a href={play} target="_blank" rel="noopener noreferrer" className="am-btn am-btn--ink no-underline" onClick={(e) => (e.currentTarget.href = playUrl(rom) ?? play)}>
+                <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Jogar
               </a>
             )}
             <button
@@ -115,11 +114,6 @@ export function GamePage() {
               <button type="button" className="am-icon-btn !h-11 !w-11 border border-outline bg-card text-soft" aria-label="Editar nome e resumo" title="Editar nome e resumo" onClick={() => setEditing(true)}>
                 <Pencil className="h-[18px] w-[18px]" aria-hidden="true" />
               </button>
-            )}
-            {romPageUrl(rom) && (
-              <a href={romPageUrl(rom)!} target="_blank" rel="noopener noreferrer" className="am-link inline-flex items-center gap-1 text-[13px]">
-                Abrir no RomM <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
             )}
           </div>
         </div>
@@ -143,7 +137,7 @@ export function GamePage() {
       <div className="grid gap-10 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section className="space-y-3">
           <h2 className="font-display text-[26px] font-medium tracking-tight m-0">Sobre</h2>
-          {rom.summary ? <p className="m-0 whitespace-pre-line text-[16px] leading-relaxed text-body">{rom.summary}</p> : <p className="m-0 text-soft">Sem resumo no RomM.</p>}
+          {rom.summary ? <p className="m-0 whitespace-pre-line text-[16px] leading-relaxed text-body">{rom.summary}</p> : <p className="m-0 text-soft">Sem resumo.</p>}
           <Collections rom={rom} />
         </section>
         <section className="space-y-3">
@@ -335,7 +329,7 @@ function Notes({ rom }: { rom: Rom }) {
         </button>
       </header>
       {notes.length === 0 ? (
-        <p className="m-0 text-soft">Senha de fase, onde parou, macete: anota aqui e fica no RomM.</p>
+        <p className="m-0 text-soft">Senha de fase, onde parou, macete: anota aqui e fica salvo aqui.</p>
       ) : (
         <ul className="grid list-none gap-3 m-0 p-0 sm:grid-cols-2">
           {notes.map((n) => (
@@ -352,7 +346,7 @@ function Notes({ rom }: { rom: Rom }) {
                       className="am-icon-btn !h-8 !w-8 text-soft hover:!text-[var(--danger)]"
                       aria-label="Apagar nota"
                       onClick={() =>
-                        confirmAction('Apagar nota?', `“${n.title || 'Sem título'}” some do RomM.`, 'Apagar', async () => {
+                        confirmAction('Apagar nota?', `“${n.title || 'Sem título'}” some daqui.`, 'Apagar', async () => {
                           await deleteNote(rom.id, n.id)
                           refreshGames(qc)
                           toast('Nota apagada.')
@@ -414,7 +408,7 @@ function NoteDialog({ rom, note, onClose }: { rom: Rom; note?: Note; onClose: ()
         </label>
         <label className="ag-check">
           <input type="checkbox" className="am-switch" checked={isPublic} onChange={(e) => setPublic(e.target.checked)} />
-          Outros usuários do RomM veem
+          Outros usuários veem
         </label>
         <div className="flex justify-end gap-2.5">
           <button type="button" className="am-btn" onClick={onClose}>
@@ -444,7 +438,7 @@ function EditDialog({ rom, onClose }: { rom: Rom; onClose: () => void }) {
     try {
       await editRom(rom.id, { name: name.trim(), summary })
       refreshGames(qc)
-      toast('Jogo atualizado no RomM.')
+      toast('Jogo atualizado.')
       onClose()
     } catch (err) {
       toast(err instanceof GamesError ? err.message : 'Não deu pra salvar.', true)
@@ -462,7 +456,7 @@ function EditDialog({ rom, onClose }: { rom: Rom; onClose: () => void }) {
           <span className="text-sm font-semibold text-text">Resumo</span>
           <textarea className="input min-h-[160px] resize-y" value={summary} onChange={(e) => setSummary(e.target.value)} />
         </label>
-        <p className="m-0 text-[13px] text-soft">Muda só no RomM (o arquivo continua com o mesmo nome). Uma nova busca de metadados pode sobrescrever.</p>
+        <p className="m-0 text-[13px] text-soft">Muda só no servidor (o arquivo continua com o mesmo nome). Uma nova busca de metadados pode sobrescrever.</p>
         <div className="flex justify-end gap-2.5">
           <button type="button" className="am-btn" onClick={onClose}>
             Cancelar

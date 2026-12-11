@@ -1,6 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import { ArkAdminRedirect } from '../components/ArkAdminRedirect'
-import { CollectionPage, CollectionsPage, FavoritesPage, ManagePage, VirtualCollectionPage } from './CollectionPages'
+import { CollectionPage, CollectionsPage, FavoritesPage, ManagePage } from './CollectionPages'
 import { GamePage } from './GamePage'
 import { GamesLayout } from './GamesLayout'
 import { GamesHomePage, GamesListPage, PlatformPage, PlatformsPage } from './pages'
@@ -17,7 +17,6 @@ export default function GamesRoutes() {
       <Route path="console/:id" element={<PlatformPage />} />
       <Route path="colecoes" element={<CollectionsPage />} />
       <Route path="colecao/:id" element={<CollectionPage />} />
-      <Route path="colecao-auto/:id" element={<VirtualCollectionPage />} />
       <Route path="favoritos" element={<FavoritesPage />} />
       <Route
         path="gerenciar"
