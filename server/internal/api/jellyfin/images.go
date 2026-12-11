@@ -152,7 +152,7 @@ func (s *Server) itemImage(c *rc) {
 		}
 	} else if it := c.lookup(id); it != nil {
 		src = c.imageSrc(it, c.p["type"])
-	} else if b, ok := c.ownBox(id); ok && strings.EqualFold(c.p["type"], "primary") {
+	} else if b, ok := c.imageBox(id); ok && strings.EqualFold(c.p["type"], "primary") {
 		src = c.boxImage(b)
 	} else if p, ok := c.userList(id); ok && strings.EqualFold(c.p["type"], "primary") {
 		src = c.playlistImage(p)

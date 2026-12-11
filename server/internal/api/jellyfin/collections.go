@@ -24,11 +24,21 @@ func (c *rc) boxes() *collections.Collections { return collections.New(c.s.d.Sto
 
 // ownBox carrega uma coleção da conta (ok=false: não é coleção dela).
 func (c *rc) ownBox(id string) (box, bool) {
-	if id == "" || c.user == nil {
+	if c.user == nil {
+		return box{}, false
+	}
+	return c.loadBox(id, c.uid())
+}
+
+// imageBox: a imagem é pública (como a dos itens); o id não se adivinha.
+func (c *rc) imageBox(id string) (box, bool) { return c.loadBox(id, "") }
+
+func (c *rc) loadBox(id, owner string) (box, bool) {
+	if id == "" {
 		return box{}, false
 	}
 	col, err := c.boxes().Get(c.ctx(), id)
-	if err != nil || col.UserID != c.uid() {
+	if err != nil || (owner != "" && col.UserID != owner) {
 		return box{}, false
 	}
 	ids, err := c.boxes().Items(c.ctx(), col.ID)

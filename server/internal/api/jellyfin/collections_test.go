@@ -35,6 +35,9 @@ func TestCollections(t *testing.T) {
 	if b.ImageTags["Primary"] == "" {
 		t.Fatal("capa = pôster do 1º item")
 	}
+	if resp, _ := e.req("GET", "/Items/"+id+"/Images/Primary", nil, "Authorization", ""); resp.StatusCode != 200 {
+		t.Fatalf("capa sem login: %d", resp.StatusCode)
+	}
 	var one plItemT
 	e.get("/Items/"+id, &one)
 	eq(t, "detalhe", one.Type, "BoxSet")
