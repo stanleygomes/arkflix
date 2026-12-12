@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { KINDS, landingPath, safeNext, signIn, type Logins } from './accounts'
+import { KINDS, landingPath, readLastApp, safeNext, saveLastApp, signIn, type Logins } from './accounts'
 
 const ok = () => vi.fn().mockResolvedValue({})
 const fail = (msg: string) => vi.fn().mockRejectedValue(new Error(msg))
@@ -37,9 +37,22 @@ describe('accounts', () => {
     expect(KINDS.navidrome.apps).toEqual(['music'])
   })
 
-  it('vai direto pro app quando só um abriu', () => {
-    expect(landingPath(['cinema'])).toBe('/cinema/')
-    expect(landingPath(['music', 'games', 'cinema'])).toBe('/')
+  it('vai direto pro app quando só um abriu ou pro último usado no dispositivo', () => {
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    })
+    try {
+      expect(landingPath(['cinema'])).toBe('/cinema/')
+      expect(landingPath(['music', 'games', 'cinema'])).toBe('/')
+      saveLastApp('games')
+      expect(readLastApp(['music', 'games', 'cinema'])).toBe('games')
+      expect(landingPath(['music', 'games', 'cinema'])).toBe('/games/')
+      expect(readLastApp(['music', 'cinema'])).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('só aceita destino dentro dos apps', () => {

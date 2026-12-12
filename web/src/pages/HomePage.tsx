@@ -2,10 +2,10 @@ import { setPageTitle } from '../lib/nowPlaying'
 import { useQuery } from '@tanstack/react-query'
 import { Clapperboard, Disc3, Download, Gamepad2, Pencil, Plus, Users } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { LoginScreen } from '../components/LoginScreen'
 import { Shell } from '../components/Shell'
-import { APP_LABEL, APP_PATH, KINDS, landingPath, safeNext, type AppId, type SignInResult } from '../lib/accounts'
+import { APP_LABEL, APP_PATH, KINDS, landingPath, readLastApp, safeNext, type AppId, type SignInResult } from '../lib/accounts'
 import { getResume } from '../cinema/api'
 import { getRoms } from '../games/api'
 import { getAlbumList } from '../music/api'
@@ -148,9 +148,13 @@ const WHO_SQUARE = 'relative grid h-[120px] w-[120px] place-items-center overflo
 function Hub() {
   const { profile } = useProfiles()
   const arkAdmin = useArk().isAdmin
+  const location = useLocation()
   const [editing, setEditing] = useState(false)
   if (!profile) return null
   const apps = appsOf(profile)
+  const stayOnHub = Boolean((location.state as { hub?: boolean } | null)?.hub)
+  const lastApp = !stayOnHub ? readLastApp(apps) : null
+  if (lastApp) return <Navigate to={APP_PATH[lastApp]} replace />
   const expired = profile.expired
   const data = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
 import { useArk } from '../lib/useArk'
+import { saveLastApp } from '../lib/accounts'
 import { isAdmin } from './api'
 import { useMusicSession } from './PlayerBar'
 import { onStarChange } from './store'
@@ -35,6 +36,10 @@ export function MusicLayout({ children, title }: { children: ReactNode; title: s
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [pathname])
+
+  useEffect(() => {
+    if (session) saveLastApp('music')
+  }, [session])
 
   if (!session) {
     const next = encodeURIComponent(`${pathname}${search}`)

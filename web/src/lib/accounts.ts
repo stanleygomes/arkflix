@@ -118,7 +118,28 @@ export function signOutAll() {
 
 /** Pra onde ir depois de entrar: o app, se só abriu um; senão a home. */
 export function landingPath(apps: AppId[]): string {
-  return apps.length === 1 ? APP_PATH[apps[0]] : '/'
+  if (apps.length === 1) return APP_PATH[apps[0]]
+  const last = readLastApp(apps)
+  return last ? APP_PATH[last] : '/'
+}
+
+const LAST_APP_KEY = 'arkflix.last_app'
+
+export function saveLastApp(app: AppId): void {
+  try {
+    localStorage.setItem(LAST_APP_KEY, app)
+  } catch {
+    // ignore storage quota/private mode errors
+  }
+}
+
+export function readLastApp(allowed: AppId[]): AppId | null {
+  try {
+    const raw = localStorage.getItem(LAST_APP_KEY) as AppId | null
+    return raw && allowed.includes(raw) ? raw : null
+  } catch {
+    return null
+  }
 }
 
 /** Só caminhos dos apps valem como destino; nada de URL de fora. */

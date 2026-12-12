@@ -9,6 +9,7 @@ export function ProfileLink() {
   return (
     <Link
       to="/"
+      state={{ hub: true }}
       aria-label={`Início, perfil ${profile.name}`}
       title={profile.name}
       className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full no-underline hover:bg-muted-bg"

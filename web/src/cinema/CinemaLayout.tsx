@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
 import { useArk } from '../lib/useArk'
+import { saveLastApp } from '../lib/accounts'
 import './cinema.css'
 import { getSession, subscribeSession } from './api'
 import { CinemaHost } from './manage'
@@ -21,6 +22,10 @@ export function CinemaLayout({ children, title, bleed }: { children: ReactNode; 
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [pathname])
+
+  useEffect(() => {
+    if (session) saveLastApp('cinema')
+  }, [session])
 
   if (!session) return <Navigate to={`/?next=${encodeURIComponent(pathname + search)}`} replace />
 
