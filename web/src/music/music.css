@@ -235,6 +235,13 @@
 .am-shelf__track > * {
   scroll-snap-align: start;
 }
+@media (max-width: 719px) {
+  .am-shelf__track {
+    margin-inline: -16px;
+    padding-inline: 16px;
+    scroll-padding-inline: 16px;
+  }
+}
 @media (min-width: 720px) {
   .am-shelf__track {
     grid-auto-columns: calc((100% - 4 * 18px) / 5);
