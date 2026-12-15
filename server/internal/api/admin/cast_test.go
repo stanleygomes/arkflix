@@ -77,3 +77,11 @@ func TestCastToken(t *testing.T) {
 	e.must(401, "GET", "/api/v1/me", "Bearer "+c.Token, nil, nil)
 	e.must(401, "POST", "/api/v1/items/"+e.ids.MovieBig+"/cast", "Bearer "+c.Token, nil, nil)
 }
+
+func TestCastLog(t *testing.T) {
+	e := setup(t)
+	ev := map[string]any{"event": "load-failed", "itemId": e.ids.MovieBig,
+		"data": map[string]any{"code": "session_error", "mediaPath": "/Videos/x/stream?api_key=cast_abc&static=true"}}
+	e.must(204, "POST", "/api/v1/cast/log", e.nina, ev, nil)
+	e.must(401, "POST", "/api/v1/cast/log", "", ev, nil)
+}

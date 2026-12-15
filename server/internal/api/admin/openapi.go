@@ -16,6 +16,7 @@ var schemas = map[string]any{
 	"NewList":   obj(map[string]any{"name": str(), "comment": str(), "public": map[string]any{"type": "boolean"}}),
 	"ListPatch": obj(map[string]any{"name": str(), "comment": str(), "public": map[string]any{"type": "boolean"}}),
 	"ItemIDs":   obj(map[string]any{"ids": map[string]any{"type": "array", "items": str()}}),
+	"CastEvent": obj(map[string]any{"event": str(), "itemId": str(), "data": map[string]any{"type": "object"}}),
 }
 
 func str() map[string]any { return map[string]any{"type": "string"} }

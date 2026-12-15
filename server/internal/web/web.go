@@ -167,10 +167,29 @@ func logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rec := &recorder{ResponseWriter: w}
+		tv := fromChromecast(r)
+		if tv {
+			// o stream só loga no fim (20+ min): marca a hora em que a TV pediu
+			slog.Info("cast: tv pediu", "method", r.Method, "url", Redact(r.URL), "range", r.Header.Get("Range"),
+				"origin", r.Header.Get("Origin"), "ip", r.RemoteAddr, "ua", r.UserAgent())
+		}
 		next.ServeHTTP(rec, r)
-		slog.Info("http", "method", r.Method, "url", Redact(r.URL), "status", rec.status, "bytes", rec.bytes,
-			"ms", time.Since(start).Milliseconds(), "ua", r.UserAgent())
+		attrs := []any{"method", r.Method, "url", Redact(r.URL), "status", rec.status, "bytes", rec.bytes,
+			"ms", time.Since(start).Milliseconds(), "ua", r.UserAgent()}
+		if tv {
+			attrs = append(attrs, "cast", true, "range", r.Header.Get("Range"), "ctx", r.Context().Err())
+		}
+		if tv && rec.status >= 400 {
+			slog.Warn("http", attrs...)
+			return
+		}
+		slog.Info("http", attrs...)
 	})
+}
+
+// fromChromecast: pedido do receptor (token de cast ou o navegador da TV).
+func fromChromecast(r *http.Request) bool {
+	return isCastToken(r) || strings.Contains(r.UserAgent(), "CrKey")
 }
 
 func recoverPanics(next http.Handler) http.Handler {

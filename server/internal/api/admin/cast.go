@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -54,8 +56,38 @@ func (a *api) cast(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		internal(w, err)
 		return
 	}
-	l := a.castLink(r, it, tok, r.URL.Query().Get("mode") == "hls")
+	forceHLS := r.URL.Query().Get("mode") == "hls"
+	l := a.castLink(r, it, tok, forceHLS)
+	_, why := castDecision(it)
+	slog.Info("cast: link", append([]any{"user", u.Name, "item", it.ID, "name", it.Name, "mode", l.Mode,
+		"forceHLS", forceHLS, "why", why, "subs", len(l.Subtitles), "duration", it.Duration}, mediaAttrs(it)...)...)
 	writeJSON(w, http.StatusOK, l)
+}
+
+// mediaAttrs: o que o ffprobe viu do arquivo, pro log do cast.
+func mediaAttrs(it *store.Item) []any {
+	out := []any{"container", it.Container}
+	v, au := firstStreams(it)
+	if v != nil {
+		out = append(out, "vcodec", v.Codec, "pixfmt", v.PixFmt, "level", v.Level, "res", fmt.Sprintf("%dx%d", v.Width, v.Height))
+	}
+	if au != nil {
+		out = append(out, "acodec", au.Codec, "channels", au.Channels)
+	}
+	return out
+}
+
+func firstStreams(it *store.Item) (v, au *store.Stream) {
+	for i := range it.Streams {
+		s := &it.Streams[i]
+		switch {
+		case s.Type == "video" && v == nil:
+			v = s
+		case s.Type == "audio" && au == nil:
+			au = s
+		}
+	}
+	return v, au
 }
 
 // forceHLS: "tentar de novo" depois que a TV recusou o arquivo direto.
@@ -100,36 +132,40 @@ func (a *api) castLink(r *http.Request, it *store.Item, tok auth.Token, forceHLS
 // castDirect: o Chromecast toca o arquivo como está (mp4 com H.264 8 bits até
 // 1080p/nível 4.1 e áudio AAC ou MP3 de até 2 canais); o resto passa pelo HLS do servidor.
 func castDirect(it *store.Item) bool {
+	ok, _ := castDecision(it)
+	return ok
+}
+
+// castDecision diz se vai direto e, se não, por quê (vai pro log).
+func castDecision(it *store.Item) (bool, string) {
 	c := strings.ToLower(it.Container)
 	if !strings.Contains(c, "mp4") && !strings.Contains(c, "mov") && !strings.Contains(c, "m4v") {
-		return false
+		return false, "container " + it.Container
 	}
-	var v, au *store.Stream
-	for i := range it.Streams {
-		s := &it.Streams[i]
-		switch {
-		case s.Type == "video" && v == nil:
-			v = s
-		case s.Type == "audio" && au == nil:
-			au = s
-		}
-	}
-	if v == nil || au == nil || !strings.EqualFold(v.Codec, "h264") {
-		return false
-	}
-	if v.PixFmt != "" && v.PixFmt != "yuv420p" || v.Level > 41 || v.Width > 1920 || v.Height > 1088 {
-		return false
-	}
+	v, au := firstStreams(it)
+	switch {
+	case v == nil:
+		return false, "sem vídeo"
+	case au == nil:
+		return false, "sem áudio"
+	case !strings.EqualFold(v.Codec, "h264"):
+		return false, "vídeo " + v.Codec
+	case v.PixFmt != "" && v.PixFmt != "yuv420p":
+		return false, "pixfmt " + v.PixFmt
+	case v.Level > 41:
+		return false, "nível " + strconv.Itoa(v.Level)
+	case v.Width > 1920 || v.Height > 1088:
+		return false, fmt.Sprintf("resolução %dx%d", v.Width, v.Height)
 	// o Default Media Receiver do Chromecast 3ª geração falha (IDLE/ERROR) com
 	// AAC multicanal: só estéreo (ou mono) vai direto; 5.1 passa pelo HLS
-	if au.Channels > 2 {
-		return false
+	case au.Channels > 2:
+		return false, "áudio com " + strconv.Itoa(au.Channels) + " canais"
 	}
 	switch strings.ToLower(au.Codec) {
 	case "aac", "mp3":
-		return true
+		return true, "direto"
 	}
-	return false
+	return false, "áudio " + au.Codec
 }
 
 func textSubtitle(codec string) bool {
