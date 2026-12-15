@@ -47,6 +47,7 @@ export function resetCastForTests() {
   ready = false
   last = null
   started = ''
+  lastIdle = ''
   if (timer !== undefined) clearInterval(timer)
   timer = undefined
 }
@@ -61,6 +62,51 @@ export function dispatch(e: CastEvent) {
   state = next
   progressFor(before, next)
   notify()
+}
+
+// ---------- log no servidor ----------
+
+/**
+ * Manda um evento do cast pro log do arkflix-server (POST /cast/log): o
+ * servidor não vê a conversa celular ↔ TV, só o que a TV pede depois. Nunca
+ * derruba nada: servidor de terceiros ou rede fora = só o console.
+ */
+export function castLog(event: string, itemId = '', data: Record<string, unknown> = {}) {
+  const payload = { event, itemId, data: { ...data, phase: state.phase } }
+  console.info('[cast]', event, itemId, payload.data)
+  void ark('/cast/log', { method: 'POST', json: payload }).catch(() => {})
+}
+
+/** O SDK rejeita com chrome.cast.Error ({code, description, details}), não string. */
+export function castErrorInfo(e: unknown): { code: string; description: string; details: string } {
+  if (typeof e === 'string') return { code: e, description: '', details: '' }
+  if (e && typeof e === 'object') {
+    const o = e as { code?: unknown; description?: unknown; details?: unknown; message?: unknown }
+    let details = ''
+    try {
+      details = o.details === undefined || o.details === null ? '' : JSON.stringify(o.details)
+    } catch {
+      details = String(o.details)
+    }
+    return {
+      code: String(o.code ?? (e instanceof Error ? e.name : 'desconhecido')),
+      description: String(o.description ?? o.message ?? ''),
+      details,
+    }
+  }
+  return { code: String(e), description: '', details: '' }
+}
+
+/** Retrato da sessão pro log: aparelho, id, estado e o app aberto na TV. */
+function sessionInfo(session: cast.framework.CastSession | null | undefined): Record<string, unknown> {
+  if (!session) return { session: null }
+  const s = session as Partial<cast.framework.CastSession>
+  return {
+    device: session.getCastDevice?.()?.friendlyName ?? '',
+    sessionId: s.getSessionId?.() ?? '',
+    sessionState: s.getSessionState?.() ?? '',
+    appStatus: s.getApplicationStatus?.() ?? '',
+  }
 }
 
 // ---------- SDK ----------
@@ -104,6 +150,12 @@ export function attachFramework() {
   const S = cast.framework.SessionState
   ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, (e) => {
     const device = ctx.getCurrentSession()?.getCastDevice().friendlyName ?? ''
+    const failed = e.sessionState === S.SESSION_START_FAILED
+    castLog(failed ? 'session-failed' : 'session', state.media?.itemId ?? '', {
+      sessionState: e.sessionState,
+      errorCode: e.errorCode ?? '',
+      ...sessionInfo(ctx.getCurrentSession()),
+    })
     switch (e.sessionState) {
       case S.SESSION_STARTING:
         dispatch({ type: 'session-starting' })
@@ -124,6 +176,7 @@ export function attachFramework() {
   notify()
   // sessão guardada (resumeSavedSession) já pode ter chegado antes do listener
   if (ctx.getCurrentSession()) {
+    castLog('session-restored', '', sessionInfo(ctx.getCurrentSession()))
     dispatch({ type: 'session-started', device: ctx.getCurrentSession()!.getCastDevice().friendlyName })
     snapshot()
   }
@@ -140,6 +193,7 @@ function snapshot() {
   }
   dispatch({ type: 'connection', connected: true })
   const ms = session.getMediaSession()
+  watchIdle(player.playerState, ms?.idleReason ?? null, session)
   dispatch({
     type: 'player',
     p: {
@@ -153,6 +207,23 @@ function snapshot() {
       activeTrack: ms?.activeTrackIds?.[0] ?? null,
       media: mediaFrom(player.mediaInfo, player.duration),
     },
+  })
+}
+
+let lastIdle = ''
+
+/** A TV parou sozinha (IDLE com ERROR/INTERRUPTED): é o erro que só ela vê. */
+function watchIdle(playerState: string | null, idleReason: string | null, session: cast.framework.CastSession) {
+  const key = playerState === 'IDLE' && idleReason ? idleReason : ''
+  if (key === lastIdle) return
+  lastIdle = key
+  if (!key) return
+  const m = state.media
+  castLog(key === 'ERROR' || key === 'INTERRUPTED' ? 'idle-error' : 'idle', m?.itemId ?? '', {
+    idleReason: key,
+    time: Math.round(state.time),
+    duration: Math.round(state.duration),
+    ...sessionInfo(session),
   })
 }
 
@@ -190,13 +261,24 @@ const castBase = () => {
 export async function castItem(item: Item, startSeconds = 0, compatible = false): Promise<void> {
   await initCast()
   const ctx = cast.framework.CastContext.getInstance()
-  if (!ctx.getCurrentSession()) await ctx.requestSession()
+  const hadSession = !!ctx.getCurrentSession()
+  castLog('cast-start', item.Id, { name: item.Name ?? '', type: item.Type ?? '', startSeconds, compatible, hadSession, ...sessionInfo(ctx.getCurrentSession()) })
+  if (!hadSession) {
+    try {
+      await ctx.requestSession()
+    } catch (e) {
+      // fechar o seletor também cai aqui (code "cancel")
+      castLog('session-request-failed', item.Id, castErrorInfo(e))
+      throw e
+    }
+  }
   const session = ctx.getCurrentSession()
   if (!session) throw new Error('Nenhum Chromecast escolhido.')
   const base = castBase()
   if (!base.startsWith('https://')) throw new Error('O Chromecast só alcança servidor com https público.')
 
   const link = await ark<CastLink>(`/items/${item.Id}/cast${compatible ? '?mode=hls' : ''}`, { method: 'POST' })
+  castLog('link', item.Id, { mode: link.mode, contentType: link.contentType, mediaPath: link.mediaPath, duration: link.duration, subs: link.subtitles.length, base })
   const custom: CustomData = { itemId: item.Id, mediaSourceId: item.MediaSources?.[0]?.Id ?? item.Id, playSessionId: crypto.randomUUID(), mode: link.mode }
   const info = new chrome.cast.media.MediaInfo(base + link.mediaPath, link.contentType)
   info.streamType = chrome.cast.media.StreamType.BUFFERED
@@ -229,11 +311,15 @@ export async function castItem(item: Item, startSeconds = 0, compatible = false)
   const req = new chrome.cast.media.LoadRequest(info)
   req.autoplay = true
   req.currentTime = startSeconds
+  const t0 = Date.now()
   try {
     await session.loadMedia(req)
+    castLog('load-ok', item.Id, { mode: link.mode, ms: Date.now() - t0, ...sessionInfo(session) })
   } catch (e) {
+    const err = castErrorInfo(e)
+    castLog('load-failed', item.Id, { ...err, mode: link.mode, contentType: link.contentType, startSeconds, ms: Date.now() - t0, ...sessionInfo(session) })
     dispatch({ type: 'load-failed' })
-    throw new Error(`O Chromecast não abriu o vídeo (${typeof e === 'string' ? e : 'erro'}).`)
+    throw new Error(`O Chromecast não abriu o vídeo (${err.code}${err.description ? `: ${err.description}` : ''}).`)
   }
 }
 
@@ -241,6 +327,7 @@ export async function castItem(item: Item, startSeconds = 0, compatible = false)
 export async function castRetry() {
   const m = state.media
   if (!m) return
+  castLog('retry-hls', m.itemId, { time: Math.round(state.time) })
   await castItem(await getItem(m.itemId), Math.floor(state.time), true)
 }
 
@@ -363,9 +450,11 @@ async function playNext(m: CastMedia) {
     const eps = await getEpisodes(cur.SeriesId, cur.SeasonId)
     const i = eps.Items.findIndex((e) => e.Id === cur.Id)
     const next = i >= 0 ? eps.Items[i + 1] : undefined
+    castLog('next', m.itemId, { next: next?.Id ?? '' })
     if (next) await castItem(await getItem(next.Id), 0)
-  } catch {
-    /* sem próximo ou falhou: fica no "terminou" */
+  } catch (e) {
+    // sem próximo ou falhou: fica no "terminou"
+    castLog('next-failed', m.itemId, castErrorInfo(e))
   }
 }
 

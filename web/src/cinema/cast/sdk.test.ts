@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Receptor falso: o mesmo contrato do Cast Web Sender, na medida do que usamos.
-const calls = vi.hoisted(() => ({ start: [] as string[], progress: [] as Array<{ pos: number; paused: boolean }>, stopped: [] as number[], loads: [] as any[], server: 'https://ark.exemplo.com/cinema' }))
+const calls = vi.hoisted(() => ({ start: [] as string[], progress: [] as Array<{ pos: number; paused: boolean }>, stopped: [] as number[], loads: [] as any[], logs: [] as Array<{ event: string; data: any }>, server: 'https://ark.exemplo.com/cinema' }))
 const SESSION_TOKEN = 'sessao-secreta'
 
 vi.mock('../api', () => ({
@@ -15,7 +15,7 @@ vi.mock('../api', () => ({
   getEpisodes: async () => ({ Items: [{ Id: 'e1' }, { Id: 'e2' }] }),
 }))
 vi.mock('../../lib/ark', () => ({
-  ark: async (path: string) => ({
+  ark: async (path: string, init?: { json?: any }) => path === '/cast/log' ? void calls.logs.push(init?.json) : ({
     token: 'cast_abc',
     mode: path.includes('e1') ? 'direct' : 'hls',
     contentType: 'video/mp4',
@@ -126,9 +126,10 @@ describe('Cast com receptor falso', () => {
   let sdk: typeof import('./sdk')
   beforeEach(async () => {
     vi.resetModules()
-    calls.start.length = calls.progress.length = calls.stopped.length = calls.loads.length = 0
+    calls.start.length = calls.progress.length = calls.stopped.length = calls.loads.length = calls.logs.length = 0
     calls.server = 'https://ark.exemplo.com/cinema'
     install()
+    vi.spyOn(console, 'info').mockImplementation(() => {})
     sdk = await import('./sdk')
     sdk.resetCastForTests()
     sdk.attachFramework()
@@ -214,5 +215,25 @@ describe('Cast com receptor falso', () => {
     await sdk.castItem(item('e1'), 0)
     fw.ctxListeners.forEach((fn) => fn({ sessionState: 'SESSION_ENDED' }))
     expect(sdk.getCast().phase).toBe('off')
+  })
+
+  it('erro do loadMedia: mostra o código e loga no servidor sem token', async () => {
+    await sdk.castItem(item('e1'), 0)
+    fw.session!.loadMedia.mockRejectedValueOnce({ code: 'session_error', description: 'sessão morta', details: null })
+    await expect(sdk.castItem(item('e2'), 0)).rejects.toThrow('session_error: sessão morta')
+    const fail = calls.logs.find((l) => l.event === 'load-failed')
+    expect(fail?.data.code).toBe('session_error')
+    expect(fail?.data.device).toBe('Sala')
+    expect(calls.logs.map((l) => l.event)).toContain('link')
+    expect(JSON.stringify(calls.logs)).not.toContain(SESSION_TOKEN)
+  })
+
+  it('TV parou com IDLE/ERROR: loga uma vez', async () => {
+    await sdk.castItem(item('e1'), 0)
+    Object.assign(fw.player, { isMediaLoaded: true, playerState: 'IDLE' })
+    fw.idle = 'ERROR'
+    fire()
+    fire()
+    expect(calls.logs.filter((l) => l.event === 'idle-error')).toHaveLength(1)
   })
 })
