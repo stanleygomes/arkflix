@@ -25,6 +25,8 @@ import {
   type RomStatus,
   type RomUser,
 } from './api'
+import { useDesktop } from '../lib/desktop'
+import { DesktopPlay } from './DesktopPlay'
 import { GamesLayout } from './GamesLayout'
 import { confirmAction, openAddToCollection, refreshGames, setFavorite, useFavorites } from './manage'
 import { BoxArt, ConsoleTag, consoleColor, ErrorBox, GameCard, Hearts, LifeBar, Modal, toast } from './ui'
@@ -42,6 +44,7 @@ export function GamePage() {
   const [editing, setEditing] = useState(false)
   const [shot, setShot] = useState<string | null>(null)
   const canEdit = getSession()?.role !== 'viewer'
+  const desktop = useDesktop()
 
   if (q.isError) {
     return (
@@ -70,6 +73,13 @@ export function GamePage() {
   const play = canPlayInBrowser(rom.platform_slug) ? playUrl(rom) : null
   const wash = assetUrl(rom.path_cover_small)
   const shots = rom.merged_screenshots ?? []
+  const browserPlay = play ? (
+    <a href={play} target="_blank" rel="noopener noreferrer" className="am-btn am-btn--ink no-underline" onClick={(e) => (e.currentTarget.href = playUrl(rom) ?? play)}>
+      <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Jogar
+    </a>
+  ) : (
+    <span className="ag-pixel text-[12px] text-soft" title="Este console ainda não roda no navegador">Só no app desktop</span>
+  )
 
   return (
     <GamesLayout title={rom.name}>
@@ -93,14 +103,7 @@ export function GamePage() {
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-2.5 pt-2">
-            {play && (
-              <a href={play} target="_blank" rel="noopener noreferrer" className="am-btn am-btn--ink no-underline" onClick={(e) => (e.currentTarget.href = playUrl(rom) ?? play)}>
-                <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Jogar
-              </a>
-            )}
-            {!play && (
-              <span className="ag-pixel text-[12px] text-soft" title="Este console ainda não roda no navegador">Só no app desktop</span>
-            )}
+            {desktop ? <DesktopPlay rom={rom} fallback={browserPlay} /> : browserPlay}
             <button
               type="button"
               className={`am-icon-btn !h-11 !w-11 border border-outline bg-card ${isFav ? 'text-[var(--danger)]' : 'text-soft'}`}

@@ -94,6 +94,8 @@ export interface Rom {
   summary?: string | null
   platform_id: number
   platform_slug: string
+  /** pasta do console no disco (o app desktop acha o jogo por ela) */
+  platform_fs_slug?: string
   platform_display_name: string
   fs_name: string
   fs_size_bytes: number

@@ -1,0 +1,87 @@
+/**
+ * Ponte com o app desktop. Instalado no PC, o app serve este mesmo web e
+ * expõe o núcleo local (emuladores, downloads, saves) em /api/call/<Método>.
+ * No navegador comum ou servido pelo arkflix-server, nada disso existe:
+ * desktopInfo() devolve null e o web segue como sempre.
+ */
+import { useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
+
+export interface DesktopInfo {
+  app: 'arkflix-desktop'
+  version: string
+  platform: string
+}
+
+/** Jogo como o núcleo do desktop vê (só o que o web usa). */
+export interface LocalGame {
+  id: string
+  name: string
+  system: string
+  remote: boolean // só no servidor: baixar antes de jogar
+  onServer: boolean
+  hasSaves: boolean
+}
+
+export function parseInfo(raw: unknown): DesktopInfo | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  if (r.app !== 'arkflix-desktop') return null
+  return { app: 'arkflix-desktop', version: String(r.version ?? ''), platform: String(r.platform ?? '') }
+}
+
+let probe: Promise<DesktopInfo | null> | null = null
+
+/** O app desktop serve o web na raiz: /api/info responde só lá. */
+export function desktopInfo(): Promise<DesktopInfo | null> {
+  if (typeof fetch === 'undefined' || typeof location === 'undefined') return Promise.resolve(null)
+  probe ??= fetch('/api/info', { headers: { Accept: 'application/json' } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then(parseInfo)
+    .catch(() => null)
+  return probe
+}
+
+/** Chama um método do núcleo do desktop. O cabeçalho barra site de fora. */
+export async function desktopCall<T>(method: string, ...args: unknown[]): Promise<T> {
+  const r = await fetch(`/api/call/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Arkflix': '1' },
+    body: JSON.stringify(args),
+  })
+  const body = (await r.json().catch(() => ({}))) as { result?: T; error?: string }
+  if (!r.ok) throw new Error(body.error || `O app respondeu ${r.status}.`)
+  return body.result as T
+}
+
+export function useDesktop() {
+  return useQuery({ queryKey: ['desktop', 'info'], queryFn: desktopInfo, staleTime: Infinity, gcTime: Infinity }).data ?? null
+}
+
+/** Eventos do núcleo (library, task, game...) enquanto o componente vive. */
+export function useDesktopEvents(on: boolean, handler: (name: string, data: unknown) => void) {
+  useEffect(() => {
+    if (!on || typeof EventSource === 'undefined') return
+    const es = new EventSource('/api/events')
+    es.onmessage = (e) => {
+      try {
+        const msg = JSON.parse(e.data) as { name: string; data: unknown }
+        handler(msg.name, msg.data)
+      } catch {
+        // mensagem quebrada: ignora
+      }
+    }
+    return () => es.close()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on])
+}
+
+/** Liga a conta de jogos ao app, pra ele baixar e sincronizar saves. Só no login (a senha não fica). */
+export async function linkGamesAccount(server: string, username: string, password: string): Promise<void> {
+  if (!(await desktopInfo())) return
+  try {
+    await desktopCall('ConnectRemote', server, username, password)
+  } catch (e) {
+    console.warn('app desktop: não deu pra ligar a conta de jogos', e)
+  }
+}

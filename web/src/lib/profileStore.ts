@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react'
 import { adoptSession as cinemaAdopt, getSession as cinemaSession, logout as cinemaLogout, subscribeSession as cinemaSub } from '../cinema/api'
 import { adoptSession as gamesAdopt, getSession as gamesSession, subscribeSession as gamesSub } from '../games/api'
 import { adoptSession as musicAdopt, getSession as musicSession, subscribeSession as musicSub } from '../music/api'
+import { linkGamesAccount } from './desktop'
 import { signIn, type AppId, type ServerKind, type SignInResult } from './accounts'
 import {
   APPS, captureSession, currentProfile, migrateSessions, parseState, removeProfile as dropProfile, renameProfile,
@@ -161,6 +162,7 @@ export async function signInAndRegister(kind: ServerKind, server: string, userna
     let at = first ? first.server : server
     if (kind === 'arkflix') at = at.replace(/\/(music|games|cinema)\/?$/, '')
     commit(signInProfile(state, { kind, server: at, username, sessions }))
+    if (sessions.games) void linkGamesAccount(sessions.games.server, username, password)
     setWho(true)
     return r
   } finally {
