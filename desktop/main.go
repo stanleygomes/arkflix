@@ -35,10 +35,8 @@ import (
 
 var version = "dev"
 
-//go:embed all:ui/dist
-var dist embed.FS
-
-// webui: o app web (web/) compilado pra raiz, que a janela abre (make desktop-web).
+// webui: o app web (web/) compilado pra raiz, que a janela e o --web abrem
+// (make desktop-web).
 //
 //go:embed all:webui
 var webDist embed.FS
@@ -68,7 +66,7 @@ func parseFlags() flags {
 	flag.StringVar(&f.cores, "cores", "", "pasta dos cores do RetroArch (padrão: a do Flatpak)")
 	flag.StringVar(&f.fixture, "fixture", "", "monta um ambiente falso nesta pasta (testes)")
 	flag.BoolVar(&f.test, "test", false, "libera rotas de teste (/api/test/*) no modo web")
-	flag.StringVar(&f.assets, "assets", "", "serve a interface desta pasta em vez da embutida (desenvolvimento; na janela, um build do web)")
+	flag.StringVar(&f.assets, "assets", "", "serve um build do web desta pasta em vez do embutido (desenvolvimento)")
 	flag.StringVar(&f.input, "input", "/dev/input", "pasta dos dispositivos de entrada")
 	showVersion := flag.Bool("version", false, "mostra a versão")
 	flag.Parse()
@@ -103,7 +101,7 @@ func legacyDir(base, what string) string {
 	return dir
 }
 
-// webAssets: o app web que a janela abre (ou o de --assets, em desenvolvimento).
+// webAssets: o app web embutido (ou o de --assets, em desenvolvimento).
 func webAssets(f flags) (fs.FS, error) {
 	if f.assets != "" {
 		return os.DirFS(f.assets), nil
@@ -114,20 +112,6 @@ func webAssets(f flags) (fs.FS, error) {
 	}
 	if _, err := fs.Stat(sub, "index.html"); err != nil {
 		return nil, errors.New("app web não compilado: rode make desktop-web")
-	}
-	return sub, nil
-}
-
-func assets(f flags) (fs.FS, error) {
-	if f.assets != "" {
-		return os.DirFS(f.assets), nil
-	}
-	sub, err := fs.Sub(dist, "ui/dist")
-	if err != nil {
-		return nil, err
-	}
-	if _, err := fs.Stat(sub, "index.html"); err != nil {
-		return nil, errors.New("interface não compilada: rode make desktop-ui")
 	}
 	return sub, nil
 }
@@ -179,7 +163,7 @@ func main() {
 	defer pads.Close()
 
 	if f.web != "" {
-		ui, err := assets(f)
+		ui, err := webAssets(f)
 		if err != nil {
 			log.Fatal(err)
 		}

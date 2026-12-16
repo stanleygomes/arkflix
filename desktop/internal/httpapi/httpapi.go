@@ -89,7 +89,7 @@ func (noFlush) Flush() {}
 
 // Options configura o servidor.
 type Options struct {
-	Assets fs.FS // interface compilada (ui/dist)
+	Assets fs.FS // o app web compilado (webui)
 	Test   bool  // libera /api/test/* (injetar botão do controle)
 	Pads   *gamepad.Manager
 	// Version vai em GET /api/info: é por ele que o app web descobre que roda

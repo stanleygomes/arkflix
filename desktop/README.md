@@ -35,40 +35,19 @@ instaladores oficiais. Este repositório é só o app; os emuladores vêm pronto
 
 ## Recursos
 
-- Navegação de console (estilo PS5) e visual 16-bit: biblioteca por console,
-  busca, filtros, coleções, listas, estatísticas e importação de ROMs.
-- Pontos salvos com miniatura, mídia em tela cheia, vídeo do jogo e protetor de
-  tela retrô.
-- Cinema (Jellyfin ou arkflix-server): continuar assistindo, próximos episódios,
-  temporadas, Minha lista e player embutido (controle, áudio, legendas e
-  próximo episódio automático).
-- Music (Navidrome/Subsonic ou arkflix-server): artistas, álbuns, playlists, favoritas,
-  fila com aleatório e repetir, barrinha que segue em toda tela e cópia no PC
-  pra ouvir sem internet.
-- Transmitir pro Chromecast: botão "Transmitir" no player do Cinema, barra fixa com
-  controles e reconexão automática; sem a TV tocar, mostra o erro e tenta de novo.
-- Perfis estilo Netflix (cada conta é um perfil), com PIN opcional e modo infantil; cada perfil vincula
-  a própria conta de Cinema e de Music e escolhe se sincroniza os saves
-  do RomM.
-- A janela é o app web, com a moldura do sistema; o que é local (jogar,
-  baixar, emuladores) fica em Games, na aba "Este PC".
-- Configuração de controle com prévia ao vivo e opções de acessibilidade.
-- Guia rápido no botão Home, até por cima do jogo: voltar, salvar ou carregar
-  estado e fechar o jogo.
-- Central de downloads e avisos: fila, pausar/continuar, limite de velocidade,
-  só de madrugada, cancelar e histórico.
-- Conquistas do RetroAchievements por perfil, com troféus na página do jogo.
-- Descrição, ano e gêneros que faltam vindos do Wikidata e da Wikipedia
-  (abertos, sem conta), no editor do jogo ou em lote.
-- Pareamento de controle Bluetooth pela tela (Linux).
-- Emuladores instalados e atualizados pelo próprio app, nos três sistemas.
+- A janela é o [app web](../web/) do arkflix (Games, Cinema e Music), com a
+  moldura do sistema; o mesmo código que roda no navegador.
+- Em Games, dentro do app: "Jogar no PC" abre o jogo no emulador local e
+  "Baixar pro PC" traz o jogo do servidor, com o progresso no próprio botão.
+- Aba "Este PC" em Games: instala e atualiza RetroArch, PPSSPP, PCSX2 e os
+  cores do RetroArch, nos três sistemas.
+- Saves do RetroArch sincronizados com o servidor: antes de jogar desce o mais
+  novo, ao fechar sobe o que mudou.
+- Emuladores do Flathub no Linux: mesma configuração, saves e BIOS de quem já
+  usa os Flatpaks.
 - Atualização automática do app pela última release.
-- Busca global (jogos, filmes, séries, consoles, listas e configurações), sons de interface,
-  tela de boot e modo descanso.
-- Emuladores do Flathub: mesma configuração, saves e BIOS de quem já usa os
-  Flatpaks.
-- Testes automatizados do app (Go, interface e ponta a ponta com axe).
-- Versão semântica e changelog gerados a partir de Conventional Commits.
+- Testes automatizados (Go, ponta a ponta do web no app com axe e a janela de
+  verdade).
 - Instalação em um comando.
 
 ## Compatibilidade
@@ -171,72 +150,41 @@ arkflix             # após a instalação
 make run            # dentro do repositório
 ```
 
-O app abre numa janela maximizada (não em tela cheia); F11 (ou o botão de
-energia) alterna a tela cheia. A barra do topo é a de título: arrasta a janela,
-o duplo clique maximiza e os botões à direita minimizam, maximizam e fecham. O
-botão de energia minimiza, sai da tela cheia ou fecha o app (com confirmação),
-também pelo controle. `--fullscreen` (ou `make run ARGS=--fullscreen`) abre em
-tela cheia, bom pra TV.
+O app abre numa janela maximizada; F11 alterna a tela cheia e `--fullscreen`
+(ou `make run ARGS=--fullscreen`) já abre assim. A primeira tela é o login do
+web: Arkflix (um login só abre Games, Cinema e Music do
+[arkflix-server](../server/README.md)), Jellyfin, Navidrome ou RomM.
 
-Campos de texto (login, busca, nomes) se digitam direto no teclado físico; não há
-teclado na tela. O controle segue navegando por tudo o mais (`data-nav`). No login,
-o endereço pode ser só a raiz do servidor: se for um arkflix-server, o app acha o
-`/games`, `/cinema` ou `/music` sozinho; sem servidor ali, avisa "Não achei um
-servidor ..." (só senha recusada vira "usuário ou senha errados").
-
-O app procura jogos em `~/Games/roms/<console>/` (`snes/`, `psx/`, `ps2/`...) e
-traz ROMs de qualquer outra pasta pela tela de importação. As BIOS ficam nas
-pastas dos Flatpaks (veja [Emuladores](#emuladores)); Configurações ›
-Emuladores › BIOS mostra o que falta de cada console e abre a pasta certa.
+Ao entrar com uma conta de jogos, o login também liga essa conta ao app: ele
+cria um token próprio no servidor ("arkflix (<computador>)") e guarda só ele,
+em `~/.config/arkflix/romm.json` (permissão 600). A senha não fica em lugar
+nenhum. Com isso o app sabe quais jogos do servidor já estão no PC, baixa os
+outros pra `~/Games/roms/<console>/` (confere o espaço antes) e sincroniza os
+saves do RetroArch. Saves de PSP e PS2 não sincronizam. Sem internet, os jogos
+baixados abrem normalmente. HTTP sem TLS só é aceito pra servidor nesta
+máquina.
 
 ## O app
 
-Interface pensada pra controle, com cara de cinema dos anos 30 (sistema
-noemi-ui): tema escuro de papel carvão, terracota como destaque, borda de 1px,
-títulos em Fraunces, texto em Inter e código em IBM Plex Mono. Nada fica
-animando parado. Sons de menu e trilha chiptune, tudo desligável.
+Um binário Go com duas partes:
 
-| Tela | O que faz |
-| --- | --- |
-| Games › Início | Seções (Games, Cinema, Music) e consoles no topo; jogo em destaque com capa, ano, jogadores e descrição; fileira de jogos embaixo. No Início: "Continuar jogando" e "Favoritos" |
-| Jogo | Jogar do início, continuar de onde parou, favoritar, mídia em tela cheia (capa, prints, miniaturas dos saves e manual em PDF) e os pontos salvos com miniatura: carregar ou apagar (com confirmação) |
-| Importar | Arquivos ou pastas de qualquer lugar: detecta o console (extensão, conteúdo do zip, ISO de PSP/PS2), avisa o que não dá e copia pra `~/Games/roms` |
-| Configurações | Pastas de jogos, controle (prévia ao vivo e remapeamento botão a botão, controle ou teclado), acessibilidade e atalhos |
+- **A janela** ([Wails](https://wails.io): WebKitGTK no Linux, WebView2 no
+  Windows, WebKit no macOS) abre o build do `web/` embutido no binário.
+- **O núcleo** (`internal/core`) cuida do que é deste PC: biblioteca em
+  `~/Games/roms`, emuladores, downloads, saves e a ligação com o servidor de
+  jogos.
 
-**Controles.** Xbox, PlayStation, 8BitDo e teclado. O app lê o controle direto do
-kernel (evdev), reconhece o fabricante e mostra os símbolos certos (A/B, ✕/○).
-Confirma com o botão de baixo, volta com o da direita; L1/R1 trocam de console.
-Dentro do jogo, igual em todos os emuladores: Esc ou Select + botão de cima
+O web descobre que está dentro do app por `GET /api/info` e só então mostra o
+que é local (o botão "Jogar no PC" e a aba "Este PC"). No navegador comum, ou
+servido pelo arkflix-server em `/app/`, nada disso aparece.
+
+**Dentro do jogo**, igual em todos os emuladores: Esc ou Select + botão de cima
 abre o menu do emulador (pausa, salvar, carregar); F10 ou Select + Start sai e
 volta pro app. Fora do PSP e do PS2, Select + R salva e Select + L carrega. No
-PPSSPP e no PCSX2 do Flatpak, o app ajusta só esses atalhos e a saída (sem
-pergunta de confirmação; "sair" no menu de pausa fecha o emulador) e guarda o
-arquivo original como `<arquivo>.arkflix-backup`. Esses dois só ficam ajustados
-depois de abertos uma vez (o PCSX2 pede a BIOS no primeiro uso). Num jogo
-aberto pelo app, o RetroArch não grava a config ao sair: um ajuste feito no
-menu dele nessa hora vale só pra sessão.
-
-**Acessibilidade.** Texto de 100% a 175%, alto contraste (preto, branco e amarelo),
-reduzir animações e foco sempre visível. Toda tela é testada com o
-[axe](https://github.com/dequelabs/axe-core) (WCAG 2.1 AA) e as cores do tema
-têm contraste AA verificado em teste.
-
-**Capas e descrições.** Com "Baixar capas" ligado (configurações da biblioteca),
-o app baixa capa, print e tela de título do acervo aberto do RetroArch
-([thumbnails.libretro.com](https://thumbnails.libretro.com)), sem conta: o jogo é
-reconhecido pelo CRC da ROM (cartuchos), pelo serial do disco (PS1, PS2, PSP) ou
-pelo nome do zip (arcade), usando o banco do libretro, e tudo fica em cache em
-`~/.cache/arkflix`. Uma imagem com o nome do jogo em
-`<pasta>/<console>/covers/` tem prioridade (prints em `screenshots/` e manual em
-`manuals/<nome>.pdf` também entram, e um vídeo em `videos/<nome>.mp4` toca
-mudo no fundo do Início depois de 2 s parado no jogo), assim como os `gamelist.xml` e a
-mídia de uma instalação antiga do ES-DE em `~/ES-DE`, se existir. Sem capa, o app
-desenha um cartaz de cinema com o título, o console e a mídia.
-
-**Protetor de tela.** Depois de alguns minutos parado (5 por padrão, ajustável
-ou desligável), aparece o letreiro de "Intervalo": a cobrinha joga sozinha
-num tabuleiro creme, ou as capas passam como cartaz "Em cartaz". Nunca liga com jogo aberto; qualquer botão,
-tecla ou clique só acorda a tela, sem executar a ação.
+PPSSPP e no PCSX2 do Flatpak, o app ajusta só esses atalhos e a saída e guarda
+o arquivo original como `<arquivo>.arkflix-backup`. Num jogo aberto pelo app,
+o RetroArch não grava a config ao sair: um ajuste feito no menu dele nessa hora
+vale só pra sessão.
 
 **Scripts de evento.** Executáveis em
 `~/.config/arkflix/scripts/game-start/` e `.../game-end/` rodam em segundo
@@ -251,146 +199,34 @@ jogo.
 rsync -a --update ~/.var/app/org.libretro.RetroArch/config/retroarch/saves/ /mnt/backup/saves/
 ```
 
-**Servidor RomM.** Em Configurações > Servidor, entre no seu
-[RomM](https://romm.app) (endereço, usuário e senha). A senha só é usada no
-login: o app cria um token próprio no RomM ("arkflix (<computador>)") e
-guarda só ele, em `~/.config/arkflix/romm.json` (permissão 600). Os jogos
-do servidor aparecem na biblioteca com um selo de nuvem e na coleção
-"Servidor"; "Baixar do servidor" copia o jogo pra `~/Games/roms/<console>/`
-(confere o espaço em disco antes). Os downloads entram numa fila, um por vez:
-na Central dá pra pausar, continuar de onde parou (mesmo depois de fechar o
-app) e cancelar; em "Opções de download", limitar a velocidade e baixar só de
-madrugada (0h às 6h, com "Baixar agora mesmo assim" por jogo). Os saves do RetroArch do perfil que conectou
-sincronizam sozinhos: antes de jogar, desce o que estiver mais novo no servidor;
-ao fechar, sobe o que mudou. Um arquivo daqui nunca é trocado por um mais velho.
-Saves de PSP e PS2 não sincronizam. Sem internet, os jogos baixados abrem
-normalmente. HTTP sem TLS só é aceito pra servidor nesta máquina.
-
-**Cinema (Jellyfin).** No topo, "Cinema" troca de seção. A conta é por perfil: em Você › Perfil › Editar perfil › Contas
-vinculadas, informe o endereço, o usuário e a senha do Jellyfin. A senha só
-serve pro login: fica um token em `<pasta do perfil>/jellyfin.json`
-(permissão 600), invalidado no servidor ao desvincular. O que cada perfil
-assistiu, a Minha lista e o controle dos pais vêm da conta dele (pro perfil
-infantil, vincule uma conta com controle dos pais; só um adulto vincula).
-Imagens e vídeo passam por um proxy em 127.0.0.1 com o token no cabeçalho: a
-interface nunca vê o token. O Jellyfin decide se o arquivo toca direto ou se
-transcodifica em HLS (H.264/AAC). No player: A toca/pausa, esquerda e direita
-pulam 10 s, LB/RB 30 s, X abre áudio e legendas, B sai. O progresso vai pro
-servidor ao começar, a cada 10 s, ao pausar e ao sair. HTTP sem TLS só na rede
-de casa (localhost, IP privado, `.local`, `.lan`).
-
-**Music (Navidrome/Subsonic).** No topo, "Music" é a terceira seção. A conta é por perfil (Você › Perfil › Editar perfil › Contas
-vinculadas, ou "Music" na tela de entrada): endereço, usuário e
-senha de um servidor Subsonic (Navidrome 0.64 ou o arkflix-server). A senha
-só confere o login: fica em `<pasta do perfil>/subsonic.json` (permissão 600)
-o par salgado do Subsonic (`t` = md5(senha + sal), `s`), e nenhuma chamada
-depois do login leva a senha. Áudio e capas passam pelo mesmo tipo de proxy
-em 127.0.0.1 dos filmes, que põe a autenticação: a interface nunca vê o
-token. Abas: Início (adicionados, tocados há pouco, mais tocados, favoritos,
-aleatório), Artistas (índice por letra), Álbuns (com ordem), Playlists,
-Favoritas e No PC; a busca global também acha artista, álbum e faixa. Na
-página do álbum, do artista e da playlist: tocar, aleatório, tocar a seguir,
-pôr na fila, favoritar e adicionar à playlist (criar, renomear, apagar, tirar
-e mudar faixa de lugar; no arkflix-server, são as mesmas listas do servidor).
-O áudio toca o arquivo original; se o sistema não abre o formato, pede mp3 ao
-servidor. Enquanto toca, uma barrinha fica embaixo de toda tela (faixa,
-tocar/pausar, próxima, progresso); "Tocando agora" (R3 ou R) tem a linha do
-tempo, a fila, aleatório, repetir e favorita. No controle, igual ao player de
-filmes: A toca/pausa, Start também, esquerda e direita na linha do tempo
-pulam 10 s, LB/RB trocam de faixa, Y favorita, X abre as opções da faixa, B
-volta. O servidor fica sabendo do que tocou (scrobble: "tocando" no começo,
-"tocou" depois de metade ou 4 min) e guarda a fila ao parar e ao sair, pra
-continuar de onde parou. Abrir um jogo ou começar um filme pausa a música, que
-volta depois. "Baixar pro PC" (álbum ou playlist) baixa os arquivos originais
-pra `~/Music/arkflix/<Artista>/<Álbum>/` (playlist: as faixas e um `.m3u8` em
-`Playlists/`), na Central, cancelável e continuando o que ficou pela metade;
-o que está no PC ganha o selo "No PC", toca do disco e abre sem internet.
-O perfil infantil ouve com a conta que o adulto vinculou, sem mexer em
-playlists, downloads nem no servidor. A administração (scan, usuários, envio)
-é feita no web, não no app.
-
-**arkflix-server (caminho principal).** Na tela de entrada ou em Contas
-vinculadas, informe só o endereço raiz do servidor, com o mesmo usuário e
-senha em cada seção: o app acrescenta `/games`, `/cinema` e `/music` e percebe
-sozinho que é um arkflix-server (pelo `/api/v1/info`), então usa o mesmo token,
-sem guardar nada novo. Jellyfin, Navidrome e RomM seguem valendo, cada um com o
-próprio endereço. A administração (estado, usuários, envio de arquivos) fica no
-web; o app só consome. As listas são do usuário do servidor: aba Listas em
-Cinema, fileiras no Início dos jogos e "Adicionar à lista" nas páginas (o
-perfil infantil só vê).
-
-**Chromecast.** Com o arkflix-server, o player do Cinema tem "Transmitir": o app procura os
-Chromecasts da rede (mDNS), manda um link de stream de token curto e só leitura
-e fica num mini player fixo em toda tela. Se o sinal cai, mostra "Reconectando…"
-e volta sozinho; se a TV não tocar o arquivo, avisa e oferece "Tentar de novo" no
-modo compatível. Filmes com áudio 5.1 passam por HLS. O servidor precisa ser
-https público ou da rede de casa.
-
-**Primeira vez.** O app abre em "Entre na sua conta" com quatro opções: Arkflix
-(a padrão: um login só abre Games, Cinema e Music do arkflix-server), Jellyfin
-(só Cinema), Navidrome (só Music) e RomM (só Games e saves). Informe servidor,
-usuário e senha (digite direto; não há teclado na tela). A conta vira o perfil,
-com nome e cor tirados do usuário, e o app abre no Início. Conta que já existe
-volta ao perfil dela, sem perder saves, configurações nem tokens.
-
-**Início.** Saudação e três cartões (Games, Cinema, Music; o que não tem conta
-pede entrada), com Trocar, Editar e Sair. Tudo navega por controle. Sair tira a
-conta do perfil neste computador.
-
-**Perfis.** Na primeira vez, o app pede nome e avatar (34 personagens clássicos,
-de Pac-Man e Mario a Sonic e Mega Man, ou um desenho em pixel art). Com mais de
-um perfil, abre em "Quem está usando?" (avatar, cor e PIN opcional de 4 números). Cada perfil tem os próprios
-favoritos, listas, histórico, estatísticas, acessibilidade, mapeamento de
-controle e saves do RetroArch. Saves de PSP e PS2 são compartilhados: o PPSSPP e
-o PCSX2 não deixam trocar a pasta de saves por linha de comando. Troque de
-perfil pelo avatar no topo; "Entrar com outra conta" adiciona outro perfil.
-
-**Modo infantil.** Um perfil pode ser marcado como infantil na edição do perfil.
-Nele só aparecem os jogos liberados ("Liberado no perfil infantil", no editor de
-cada jogo), os botões ficam maiores e não há configurações, importação, apagar
-saves nem edição de metadados, nem por atalho nem pela API. Para sair dele, vale
-o PIN do perfil adulto: defina um.
-
-**Dados.** Configurações, favoritos e tempo de jogo ficam em
-`~/.config/arkflix` (antes do nome novo, `~/.config/arkflix-games`: a pasta é
-movida sozinha na primeira vez que o arkflix abre, e o cache também). O primeiro perfil usa essa pasta (quem já usava o
-app não perde nada); os outros ficam em `profiles/<id>/`, com os saves do
-RetroArch em `profiles/<id>/saves/retroarch/`. Apagar um perfil move a pasta
-dele para `profiles/apagados/`. Os saves do primeiro perfil continuam nas pastas
-dos emuladores.
+**Dados.** Configurações e tempo de jogo ficam em `~/.config/arkflix` (antes do
+nome novo, `~/.config/arkflix-games`: a pasta é movida sozinha na primeira vez,
+e o cache também). O login do web fica no armazenamento da própria janela.
 
 ### Arquitetura
 
 ```text
 desktop/
-├── main.go, desktop.go     janela (Wails/WebKitGTK) ou servidor web (--web)
-├── internal/
-│   ├── core/               API do app; tudo que a interface chama
-│   ├── library/ meta/ saves/  fonte de jogos, metadados e saves (implementações locais)
-│   ├── importer/ archive/ isoinfo/  importação: detecção e cópia
-│   ├── launcher/           comando de cada emulador
-│   ├── jellyfin/           cliente do Jellyfin e proxy local de mídia
-│   ├── subsonic/           cliente Subsonic (Navidrome) e proxy local de áudio
-│   ├── romm/               cliente do RomM (jogos e saves no servidor)
-│   ├── arkserver/          cliente da API própria do arkflix-server (listas)
-│   ├── gamepad/ input/     controle (evdev) e mapeamento pro RetroArch
-│   ├── httpapi/            a mesma API por HTTP + eventos (SSE)
-│   └── fixture/            ambiente falso dos testes
-├── webui/                  build do web/ que a janela abre (make desktop-web)
-└── ui/                     interface antiga (Svelte), só no --web, de saída
+├── main.go, desktop.go     janela (Wails) ou servidor web (--web)
+├── webui/                  build do web/ embutido no binário (make desktop-web)
+└── internal/
+    ├── core/               API do app; tudo que o web chama
+    ├── library/ meta/ saves/  fonte de jogos, metadados e saves (implementações locais)
+    ├── importer/ archive/ isoinfo/  importação: detecção e cópia
+    ├── launcher/ emuinstall/ emucfg/  abrir, instalar e ajustar os emuladores
+    ├── romm/               cliente do RomM (jogos e saves no servidor)
+    ├── httpapi/            a API por HTTP: /api/call, /api/info, eventos
+    └── fixture/            ambiente falso dos testes (RomM, emuladores...)
 ```
 
-A interface fala com o Go por uma API única, `POST /api/call/<Método>`: na
-janela pelo asset server do Wails, no navegador pelo `--web`. Os eventos saem
-pelo runtime do Wails (`arkflix:event`) na janela e em `/api/events` no
-navegador. A fonte de jogos, os
-metadados e os saves entram no núcleo por interface (`GameSource`, `MetaProvider`
-e `SaveStore`), hoje com implementações locais. Levar a biblioteca e os saves
-pra um servidor é escrever outras implementações dessas três interfaces e servir
-a mesma API: a interface e o resto do núcleo não mudam.
+O web fala com o Go por uma API única, `POST /api/call/<Método>` (cabeçalho
+`X-Arkflix: 1`): na janela pelo asset server do Wails, no navegador pelo
+`--web`. Os eventos (progresso de download e instalação, biblioteca mudou)
+saem pelo runtime do Wails (`arkflix:event`) na janela e em `/api/events`
+(SSE) no navegador. No web, a ponte é `web/src/lib/desktop.ts`.
 
-Pra mexer na interface: `make run-desktop-web` sobe o app em http://127.0.0.1:8484 e
-`cd desktop/ui && npm run dev` recarrega a cada mudança (a API vem do Go).
+Pra mexer: `make run-desktop-web` sobe o app em http://127.0.0.1:8484 com o
+web embutido; com `--assets <pasta>` ele serve outro build do web.
 
 ## Compilação
 
@@ -431,8 +267,8 @@ cores do RetroArch e libera leitura da home pro PCSX2, cujo Flatpak não enxerga
 os jogos por padrão. Rodar de novo só instala o que falta; atualizar os
 emuladores é com `flatpak update`.
 
-O mesmo dá pra fazer de dentro do app: **Você › Emuladores** instala o que falta
-ou atualiza tudo. No Windows e no macOS, baixa os pacotes oficiais (RetroArch do
+O mesmo dá pra fazer de dentro do app: **Games › Este PC** instala o que falta
+ou atualiza cada um. No Windows e no macOS, baixa os pacotes oficiais (RetroArch do
 buildbot, PPSSPP do ppsspp.org, PCSX2 do GitHub) e os cores do buildbot.
 
 | Emulador | Saves e BIOS |
@@ -441,10 +277,8 @@ buildbot, PPSSPP do ppsspp.org, PCSX2 do GitHub) e os cores do buildbot.
 | PPSSPP | `~/.var/app/org.ppsspp.PPSSPP/config/ppsspp/PSP` |
 | PCSX2 | `~/.var/app/net.pcsx2.PCSX2/config/PCSX2/{memcards,sstates,bios}` |
 
-No RetroArch, o app acrescenta à configuração do Flatpak só o mapeamento da tela
-de controles, nos perfis extras as pastas de save do perfil, a conta do
-RetroAchievements (se o perfil entrou) e, no Linux, a porta de comandos local
-que o guia usa pra salvar, carregar e fechar o jogo (`--appendconfig`).
+No RetroArch, o app acrescenta à configuração do Flatpak só o que precisa pra
+abrir o jogo (`--appendconfig`), sem gravar no arquivo dele.
 
 ## Testes
 
@@ -452,11 +286,11 @@ que o guia usa pra salvar, carregar e fechar o jogo (`--appendconfig`).
 
 | Alvo | Verificação |
 | --- | --- |
-| `check-desktop` | `go vet`, testes Go com detector de race, tipos (svelte-check), testes unitários da interface, testes de ponta a ponta no Chromium com axe em toda tela e, se o app desktop estiver compilado, a janela de verdade |
+| `check-desktop` | `go vet`, testes Go com detector de race, testes de ponta a ponta do web dentro do app (`web/e2e`, Chromium com axe) e, se o app desktop estiver compilado, a janela de verdade |
 | `check-emulators` | os três Flatpaks e os oito cores estão instalados |
 
 Os testes de ponta a ponta sobem o app com um ambiente falso (`--fixture`):
-biblioteca, saves e emuladores que só registram a chamada.
+biblioteca, saves, um RomM falso e emuladores que só registram a chamada.
 
 ## Versionamento e releases
 
@@ -493,7 +327,8 @@ manualmente no GitHub (Actions › release › Run workflow) informando a tag.
 ```text
 .
 ├── .github/workflows/  release automático
-├── desktop/            o app desktop: backend Go (internal) e interface (ui)
+├── desktop/            o app desktop: núcleo Go e a janela que abre o web
+├── web/                o app web (a interface do desktop também)
 ├── server/             arkflix-server (Go)
 ├── docs/img/           capturas de tela
 ├── bin/                scripts: versão, empacotamento e download de release
@@ -505,11 +340,6 @@ manualmente no GitHub (Actions › release › Run workflow) informando a tag.
 `build/` (compilação) é gerado e ignorado pelo Git.
 
 ## Solução de problemas
-
-**O app não reconhece o controle.** Veja se ele aparece em
-`/proc/bus/input/devices`. O sistema libera `/dev/input/event*` pro usuário
-logado quando o dispositivo é um controle; se não liberar, adicione o usuário ao
-grupo `input`. Conectar com o app aberto funciona (ele procura a cada 2 s).
 
 **`make desktop` reclama do WebKitGTK.** Faltam os pacotes de desenvolvimento:
 `make deps`.
@@ -525,10 +355,13 @@ Ele também exige uma BIOS em `~/.var/app/net.pcsx2.PCSX2/config/PCSX2/bios`.
 a `scph5501.bin`, em
 `~/.var/app/org.libretro.RetroArch/config/retroarch/system`.
 
-**Filme não toca ("formato que o sistema não abre").** No Linux a webview toca
-vídeo pelo GStreamer: instale `gstreamer1.0-plugins-good`, `-bad` e `-libav`.
-Sem eles, o Jellyfin ainda pode transcodificar (confira se a transcodificação
-está ligada no servidor).
+**Filme não toca na janela.** No Linux a webview toca vídeo pelo GStreamer:
+instale `gstreamer1.0-plugins-good`, `-bad` e `-libav`.
+
+**Login falha só dentro do app.** A janela chama o servidor com a origem
+`wails://wails` (ou `http://wails.localhost` no Windows); o arkflix-server
+libera essas duas sempre. Num RomM, Jellyfin ou Navidrome de fora, libere o
+CORS pra elas.
 
 **Atualizei de uma versão "arkflix-games".** O updater antigo baixa a release
 nova pelo nome antigo e o app migra as pastas de dados e cache sozinho. No
@@ -552,14 +385,6 @@ Linux, rodar o `install.sh` de novo troca o comando `arkflix-games` por
 Os emuladores e cores não fazem parte deste repositório: cada um é distribuído
 pelo Flathub ou pelo libretro sob a própria licença. Snes9x, Genesis Plus GX e
 FinalBurn Neo proíbem uso comercial.
-
-Os avatares de personagens (`desktop/ui/public/avatars/`) são os ícones do Super
-Smash Bros. Ultimate, via [SmashWiki](https://www.ssbwiki.com); os personagens
-pertencem à Nintendo, Sega, Bandai Namco, Konami, Capcom, Square Enix, SNK e
-Microsoft, e são usados aqui sem fins comerciais.
-
-As fontes do app (Inter, Fraunces e IBM Plex Mono, SIL Open Font License) ficam
-em `ui/src/fonts/` e são servidas pelo próprio app.
 
 Os arquivos próprios deste repositório ainda não têm uma licença definida.
 

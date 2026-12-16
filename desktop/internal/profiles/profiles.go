@@ -29,7 +29,7 @@ const Main = "main"
 // Max é quantos perfis cabem na tela de escolha.
 const Max = 8
 
-// Characters são os personagens clássicos (imagens em desktop/ui/public/avatars),
+// Characters são os personagens clássicos (ids de avatar dos perfis do núcleo),
 // em ordem de estreia; PixelAvatars, os desenhos em pixel art da interface.
 var (
 	Characters   = []string{"pac-man", "mario", "luigi", "donkey-kong", "mr-game-watch", "ice-climbers", "duck-hunt", "rob", "link", "zelda", "samus", "simon", "little-mac", "mega-man", "peach", "bowser", "ness", "kirby", "sonic", "yoshi", "fox", "wario", "ryu", "pikachu", "jigglypuff", "mewtwo", "captain-falcon", "diddy-kong", "king-k-rool", "ganondorf", "cloud", "snake", "terry", "banjo-kazooie"}

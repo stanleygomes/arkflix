@@ -40,7 +40,7 @@ arkflix-server ── APIs: /cinema   Jellyfin
 | --- | --- | --- |
 | Servidor (núcleo + 3 APIs) | [`server/`](server/README.md) | funciona ao lado dos três (lê as mesmas pastas); migração de dados em `import` |
 | Web: login único (Arkflix, Jellyfin, Navidrome, RomM); Games, Cinema e Music; perfil = conta | [`web/`](web/) | funciona; é onde fica a administração (usuários, envio, metadados) |
-| App desktop (Linux, Windows, macOS) | [`desktop/`](desktop/README.md) | funciona com o servidor ou os três; só consome (sem administração); jogos locais com emuladores |
+| App desktop (Linux, Windows, macOS) | [`desktop/`](desktop/README.md) | a janela é o web; joga, baixa e instala emuladores no PC |
 
 ## Roteiro
 

@@ -10,7 +10,6 @@ ROOT    := $(CURDIR)
 BUILD   := $(ROOT)/build
 PREFIX  := $(BUILD)/prefix
 DESKTOP := $(ROOT)/desktop
-UI      := $(DESKTOP)/ui
 WEBUI   := $(DESKTOP)/webui
 APP_BIN := $(PREFIX)/bin/arkflix
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
@@ -25,8 +24,8 @@ BUILDBOT  := https://buildbot.libretro.com/nightly/linux/x86_64/latest
 APT_DEPS := build-essential pkg-config curl unzip flatpak \
   libgtk-3-dev libwebkit2gtk-4.1-dev
 
-.PHONY: help up down dev check check-infra clean web-deps web-dev web-build web-check server check-server deps emulators desktop-deps \
-        desktop-ui desktop-web desktop desktop-entry run run-desktop-web check-desktop \
+.PHONY: help up down dev check check-infra clean web-deps web-dev web-build web-check server check-server deps emulators \
+        desktop-web desktop desktop-entry run run-desktop-web check-desktop \
         check-desktop-window check-emulators release-notes release-binaries \
         release-install package
 
@@ -118,15 +117,6 @@ emulators: ## RetroArch, PPSSPP e PCSX2 do Flathub + os 8 cores (sem sudo)
 	@echo "✅ emuladores prontos"
 
 
-desktop-deps: ## Dependências da interface (npm; Node 20+ e Go 1.26+)
-	@command -v npm >/dev/null || { echo "❌ falta Node.js (npm) pra compilar a interface"; exit 1; }
-	@command -v go >/dev/null || { echo "❌ falta Go pra compilar o app"; exit 1; }
-	cd $(UI) && npm ci --no-fund --no-audit
-
-desktop-ui: ## Compila a interface (Svelte + TypeScript) em desktop/ui/dist
-	@test -d $(UI)/node_modules || $(MAKE) --no-print-directory desktop-deps
-	cd $(UI) && npm run build
-
 desktop-web: ## Compila o app web pra janela do desktop (raiz /, em desktop/webui)
 	@test -d web/node_modules || $(MAKE) --no-print-directory web-deps
 	cd web && ARKFLIX_WEB_BASE=/ npx vite build --outDir $(BUILD)/webui --emptyOutDir
@@ -158,13 +148,12 @@ run: ## Abre o app desktop
 	@test -x $(APP_BIN) || { echo "❌ app não compilado: make desktop"; exit 1; }
 	$(APP_BIN) $(ARGS)
 
-run-desktop-web: desktop-ui ## O mesmo app no navegador (desenvolvimento): http://127.0.0.1:8484
+run-desktop-web: desktop-web ## O mesmo app no navegador (desenvolvimento): http://127.0.0.1:8484
 	cd $(DESKTOP) && go run . --web 127.0.0.1:8484
 
-check-desktop: desktop-ui desktop-web ## App: Go (vet, testes, race), tipos, unitários, ponta a ponta e janela
+check-desktop: desktop-web ## App: Go (vet, testes, race), ponta a ponta do web no app (axe) e janela
 	cd $(DESKTOP) && go vet ./... && go test -race -count=1 ./...
-	cd $(UI) && npx playwright install chromium >/dev/null
-	cd $(UI) && npm run check && npm test && npx playwright test
+	cd web && npx playwright install chromium >/dev/null && npx playwright test
 	@if [ -x $(APP_BIN) ]; then $(MAKE) --no-print-directory check-desktop-window; \
 	  else echo "⏭️  app desktop não compilado (make desktop): teste da janela pulado"; fi
 

@@ -37,36 +37,31 @@ dono mora em outro repo.
 
 ## Desktop (desktop/)
 
-- Backend Go em `desktop/internal`. A janela abre o `web/` (build em
-  `desktop/webui`, `make desktop-web`); a interface Svelte (`desktop/ui`) está
-  de saída e só serve o `--web`. Tela nova do desktop é React no `web/`
-  (aba "Este PC" de Games), via `web/src/lib/desktop.ts`. Métodos exportados
-  de `core.Service` são a API (`/api/call/<Método>`): não exporte método que
-  não deva ser chamado pela interface.
+- Um binário Go: a janela (Wails) abre o build do `web/` embutido
+  (`desktop/webui`, `make desktop-web`) e o núcleo (`desktop/internal`) cuida
+  do que é deste PC. Não há interface própria: tela nova do desktop é React no
+  `web/` (aba "Este PC" de Games), aparecendo só dentro do app via
+  `web/src/lib/desktop.ts` (`useDesktop`, `desktopCall`).
+- Métodos exportados de `core.Service` são a API (`POST /api/call/<Método>`,
+  com `X-Arkflix: 1`): não exporte método que não deva ser chamado pelo web.
+  Eventos: `arkflix:event` (runtime do Wails) na janela, `/api/events` no `--web`.
 - Fonte de jogos, metadados e saves entram por interface (`GameSource`,
   `MetaProvider`, `SaveStore`). O servidor RomM fica em `internal/romm` (cliente)
-  e `internal/core/remote.go`; não acople nada remoto nos pacotes locais.
-- Filmes e séries: cliente e proxy em `internal/jellyfin`, ligação com os perfis
-  em `internal/core/watch.go` (conta por perfil, `jellyfin.json` 0600). O token
-  nunca vai pra interface: imagem e vídeo passam pelo proxy em 127.0.0.1. Teste
-  com `fixture.FakeJellyfin` (também em `/fake-jellyfin` no `--fixture --test`).
-- Músicas: cliente Subsonic e proxy em `internal/subsonic`, ligação em
-  `internal/core/music.go` (conta por perfil, `subsonic.json` 0600 só com
-  t/s, nunca `p=`; cópias no PC em `musiclocal.go`). Teste com
-  `fixture.FakeSubsonic` (`/fake-navidrome` no `--fixture --test`).
-- arkflix-server: cliente em `internal/arkserver`, ligação em
-  `internal/core/arkserver.go` (detecta pelo `/info`, usa o token do Jellyfin
-  ou do RomM; contrato em `server/internal/api/admin/API.md`). Teste com
-  `fixture.FakeArkServer` (`/fake-arkflix` no `--fixture --test`).
-- Nunca guarde senha: o login do RomM vira um token de dispositivo. Teste com o
-  RomM falso (`fixture.FakeRomM`, também em `/fake-romm` no `--fixture --test`;
-  aceita Range e fica lento com `ARKFLIX_FAKE_ROMM_SLOW=<ms>`). A fila de
-  downloads fica em `internal/core/downloads.go`.
-- Mudou o app? `make check-desktop` (Go com race, svelte-check, Vitest, Playwright
-  com axe). Tela nova ou mudada = teste de ponta a ponta + `axe(page, ...)` nela.
-- Acessibilidade é requisito: contraste AA (paletas testadas no Go), nome
-  acessível contendo o texto visível, foco sempre visível, tudo navegável por
-  controle e teclado (`data-nav`).
+  e `internal/core/remote.go`; não acople nada remoto nos pacotes locais. O jogo
+  do web vira o do PC por `LocalGame(romID, platform_fs_slug, fs_name)`.
+- Nunca guarde senha: o login do web liga a conta de jogos ao app
+  (`ConnectRemote`), que troca por um token de dispositivo. Teste com o RomM
+  falso (`fixture.FakeRomM`, em `/fake-romm` no `--fixture --test`; aceita
+  Range e fica lento com `ARKFLIX_FAKE_ROMM_SLOW=<ms>`). Fila de downloads em
+  `internal/core/downloads.go`.
+- Cinema, Music, Chromecast e perfis ainda têm código Go no núcleo
+  (`watch.go`, `music.go`, `cast.go`, `internal/jellyfin`, `internal/subsonic`),
+  sem tela: no app, Cinema e Music são o web puro. Os clientes `jellyfin` e
+  `subsonic` ainda servem ao teste de compatibilidade com o servidor
+  (`internal/compat`).
+- Mudou o app? `make check-desktop` (Go com race, ponta a ponta do web dentro
+  do app em `web/e2e` com axe, janela). Tela nova ou mudada = teste em
+  `web/e2e` + `axe(page, ...)` nela.
 - Dependência nova (Go ou npm): versão exata, publicada há pelo menos duas semanas.
 
 ## Web (web/)
@@ -94,20 +89,10 @@ dono mora em outro repo.
 
 ## Visual
 
-Segue o noemi-ui (spec na galeria do noemi-ui). Decisões já tomadas:
-
-- **Tema escuro fixo, papel carvão** (tokens em `app.css`, `--n-*`). Três
-  acentos, um sentido cada: terracota = ação/destaque/foco, musgo = ok/info,
-  vermelho = erro. **Sem cor por console**: o console aparece como etiqueta.
-- Fontes locais em `ui/src/fonts/`: Fraunces (títulos), Inter (texto e
-  botões), IBM Plex Mono (técnico). Nada de fonte pixel, neon ou synthwave.
-- Borda de 1px, `--radii-sm`, sombra só no que flutua. Sem CRT, glitch,
-  aberração cromática, textura de filme nem íris: nada disso existe mais.
-- **Nada anima em loop** (WebKit repinta e gasta CPU): animação em degraus
-  (`steps`), curta, ligada a um evento. Troca de tela = swap.
-- Sons de navegação ficam. Alto contraste troca os tokens; "reduzir
-  animações" desliga tudo.
-- O app só consome o servidor: a administração mora no web (`web/`).
+O desktop não tem visual próprio: é o do web (tokens em
+`web/src/styles/theme.css`, noemi-ui em `web/src/styles/noemi-ui/`).
+Acessibilidade é requisito: contraste AA, nome acessível contendo o texto
+visível, foco sempre visível, tudo navegável por teclado.
 
 ## Git: commit + push sempre
 
