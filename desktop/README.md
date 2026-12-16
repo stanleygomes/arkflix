@@ -6,8 +6,8 @@
 ![Games no app desktop: jogo em destaque e a fileira da biblioteca com capas](../docs/img/desktop.webp)
 
 App desktop com três seções, **Games**, **Cinema** e **Music**, para Linux,
-Windows e macOS (Go + Svelte), feito para controle e TV, com o visual do
-noemi-ui. O caminho principal é o [arkflix-server](../server/README.md): o
+Windows e macOS (Go + Wails). A janela abre o [app web](../web/) e o núcleo em
+Go cuida do que é deste PC: emuladores, downloads e saves. O caminho principal é o [arkflix-server](../server/README.md): o
 endereço dele serve as três seções. Também funciona com os servidores
 [RomM](https://romm.app) (Games), [Jellyfin](https://jellyfin.org) (Cinema, com
 player embutido) e [Navidrome](https://www.navidrome.org) ou outro Subsonic
@@ -50,7 +50,8 @@ instaladores oficiais. Este repositório é só o app; os emuladores vêm pronto
 - Perfis estilo Netflix (cada conta é um perfil), com PIN opcional e modo infantil; cada perfil vincula
   a própria conta de Cinema e de Music e escolhe se sincroniza os saves
   do RomM.
-- Janela sem a moldura do sistema: barra de título própria no visual do app.
+- A janela é o app web, com a moldura do sistema; o que é local (jogar,
+  baixar, emuladores) fica em Games, na aba "Este PC".
 - Configuração de controle com prévia ao vivo e opções de acessibilidade.
 - Guia rápido no botão Home, até por cima do jogo: voltar, salvar ou carregar
   estado e fechar o jogo.
@@ -375,11 +376,14 @@ desktop/
 │   ├── gamepad/ input/     controle (evdev) e mapeamento pro RetroArch
 │   ├── httpapi/            a mesma API por HTTP + eventos (SSE)
 │   └── fixture/            ambiente falso dos testes
-└── web/                    interface: Svelte 5 + TypeScript
+├── webui/                  build do web/ que a janela abre (make desktop-web)
+└── ui/                     interface antiga (Svelte), só no --web, de saída
 ```
 
-A interface fala com o Go por uma API única: no desktop pelo Wails, no navegador
-por `POST /api/call/<Método>` e eventos em `/api/events`. A fonte de jogos, os
+A interface fala com o Go por uma API única, `POST /api/call/<Método>`: na
+janela pelo asset server do Wails, no navegador pelo `--web`. Os eventos saem
+pelo runtime do Wails (`arkflix:event`) na janela e em `/api/events` no
+navegador. A fonte de jogos, os
 metadados e os saves entram no núcleo por interface (`GameSource`, `MetaProvider`
 e `SaveStore`), hoje com implementações locais. Levar a biblioteca e os saves
 pra um servidor é escrever outras implementações dessas três interfaces e servir

@@ -21,6 +21,7 @@ import (
 	"github.com/stanleygomes/arkflix/desktop/internal/bt"
 	"github.com/stanleygomes/arkflix/desktop/internal/core"
 	"github.com/stanleygomes/arkflix/desktop/internal/gamepad"
+	"github.com/stanleygomes/arkflix/desktop/internal/httpapi"
 	"github.com/stanleygomes/arkflix/desktop/internal/launcher"
 	"github.com/stanleygomes/arkflix/desktop/internal/settings"
 )
@@ -44,9 +45,11 @@ func (w *window) get() context.Context {
 	return w.ctx
 }
 
+// Emit manda o evento pro app web num nome só (arkflix:event), que ele
+// escuta pelo runtime do Wails: SSE não passa pelo asset server em todo sistema.
 func (w *window) Emit(name string, data any) {
 	if ctx := w.get(); ctx != nil {
-		runtime.EventsEmit(ctx, name, data)
+		runtime.EventsEmit(ctx, "arkflix:event", map[string]any{"name": name, "data": data})
 	}
 }
 
@@ -137,7 +140,7 @@ func (w *window) PickAnyFiles(title string) ([]string, error) {
 	return runtime.OpenMultipleFilesDialog(ctx, runtime.OpenDialogOptions{Title: title})
 }
 
-func runDesktop(store *settings.Store, pads *gamepad.Manager, ui fs.FS, smoke, fullscreen bool, emu launcher.Spec, blue bt.Backend) int {
+func runDesktop(store *settings.Store, pads *gamepad.Manager, web fs.FS, smoke, fullscreen bool, emu launcher.Spec, blue bt.Backend) int {
 	// janela maximizada por padrão; F11 e o menu de energia alternam a tela
 	// cheia, e --fullscreen já abre assim
 	start := options.Maximised
@@ -159,13 +162,13 @@ func runDesktop(store *settings.Store, pads *gamepad.Manager, ui fs.FS, smoke, f
 		MinWidth:         960,
 		MinHeight:        600,
 		WindowStartState: start,
-		// sem a moldura do sistema: a barra de título é a do app (TopBar)
-		Frameless:        true,
+		// moldura do sistema: o app web não tem barra de título própria
 		StartHidden:      smoke,
 		BackgroundColour: &options.RGBA{R: 16, G: 14, B: 24, A: 255},
-		AssetServer:      &assetserver.Options{Assets: ui, Handler: core.Media(svc)},
-		Bind:             []any{svc},
-		Linux:            &linux.Options{ProgramName: "arkflix", Icon: appIcon},
+		// o app web e o núcleo (/api/call, /api/info, /media) pelo mesmo asset
+		// server: a janela fala com o Go como o navegador fala com --web
+		AssetServer: &assetserver.Options{Handler: httpapi.Handler(svc, httpapi.NewBroker(), httpapi.Options{Assets: web, Version: version})},
+		Linux:       &linux.Options{ProgramName: "arkflix", Icon: appIcon},
 		// atualização baixada instala ao fechar (nunca com o app aberto)
 		OnShutdown: func(context.Context) { core.ApplyUpdateOnQuit(svc) },
 		OnStartup: func(ctx context.Context) {

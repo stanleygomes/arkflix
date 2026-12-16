@@ -11,6 +11,7 @@ BUILD   := $(ROOT)/build
 PREFIX  := $(BUILD)/prefix
 DESKTOP := $(ROOT)/desktop
 UI      := $(DESKTOP)/ui
+WEBUI   := $(DESKTOP)/webui
 APP_BIN := $(PREFIX)/bin/arkflix
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
@@ -25,7 +26,7 @@ APT_DEPS := build-essential pkg-config curl unzip flatpak \
   libgtk-3-dev libwebkit2gtk-4.1-dev
 
 .PHONY: help up down dev check check-infra clean web-deps web-dev web-build web-check server check-server deps emulators desktop-deps \
-        desktop-ui desktop desktop-entry run run-desktop-web check-desktop \
+        desktop-ui desktop-web desktop desktop-entry run run-desktop-web check-desktop \
         check-desktop-window check-emulators release-notes release-binaries \
         release-install package
 
@@ -126,7 +127,13 @@ desktop-ui: ## Compila a interface (Svelte + TypeScript) em desktop/ui/dist
 	@test -d $(UI)/node_modules || $(MAKE) --no-print-directory desktop-deps
 	cd $(UI) && npm run build
 
-desktop: desktop-ui ## Compila o app desktop (Go + Wails) em build/prefix/bin/arkflix
+desktop-web: ## Compila o app web pra janela do desktop (raiz /, em desktop/webui)
+	@test -d web/node_modules || $(MAKE) --no-print-directory web-deps
+	cd web && ARKFLIX_WEB_BASE=/ npx vite build --outDir $(BUILD)/webui --emptyOutDir
+	find $(WEBUI) -mindepth 1 ! -name .gitignore -delete
+	cp -r $(BUILD)/webui/. $(WEBUI)/
+
+desktop: desktop-web ## Compila o app desktop (Go + Wails) em build/prefix/bin/arkflix
 	@pkg-config --exists webkit2gtk-4.1 || { echo "❌ falta o WebKitGTK de desenvolvimento: make deps"; exit 1; }
 	cd $(DESKTOP) && CGO_ENABLED=1 go build -tags desktop,production,webkit2_41 -trimpath \
 	  -ldflags "-s -w -X main.version=$(VERSION)" -o $(APP_BIN) .
@@ -154,7 +161,7 @@ run: ## Abre o app desktop
 run-desktop-web: desktop-ui ## O mesmo app no navegador (desenvolvimento): http://127.0.0.1:8484
 	cd $(DESKTOP) && go run . --web 127.0.0.1:8484
 
-check-desktop: desktop-ui ## App: Go (vet, testes, race), tipos, unitários, ponta a ponta e janela
+check-desktop: desktop-ui desktop-web ## App: Go (vet, testes, race), tipos, unitários, ponta a ponta e janela
 	cd $(DESKTOP) && go vet ./... && go test -race -count=1 ./...
 	cd $(UI) && npx playwright install chromium >/dev/null
 	cd $(UI) && npm run check && npm test && npx playwright test
@@ -182,7 +189,7 @@ GH_REPO ?= stanleygomes/arkflix
 RELEASE ?=
 RELEASE_FILES := prefix/bin/arkflix
 
-package: desktop-ui ## Empacota o app pra um sistema em build/dist (OS=linux|windows|macos)
+package: desktop-web ## Empacota o app pra um sistema em build/dist (OS=linux|windows|macos)
 	bin/package.sh $(or $(OS),linux) $(VERSION)
 
 

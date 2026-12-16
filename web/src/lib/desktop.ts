@@ -42,6 +42,21 @@ export function desktopInfo(): Promise<DesktopInfo | null> {
   return probe
 }
 
+/** Na janela do app, o Wails injeta o runtime dele (eventos sem SSE). */
+type WailsRuntime = { EventsOn: (name: string, cb: (data: unknown) => void) => () => void }
+const wails = (): WailsRuntime | undefined => (globalThis as { runtime?: WailsRuntime }).runtime
+
+/** Abriu dentro do app: avisa que a interface está de pé e liga o F11. */
+export async function startDesktop(): Promise<void> {
+  if (!(await desktopInfo())) return
+  void desktopCall('Ready').catch(() => undefined)
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'F11') return
+    e.preventDefault()
+    void desktopCall('ToggleFullscreen').catch(() => undefined)
+  })
+}
+
 /** Chama um método do núcleo do desktop. O cabeçalho barra site de fora. */
 export async function desktopCall<T>(method: string, ...args: unknown[]): Promise<T> {
   const r = await fetch(`/api/call/${method}`, {
@@ -61,7 +76,15 @@ export function useDesktop() {
 /** Eventos do núcleo (library, task, game...) enquanto o componente vive. */
 export function useDesktopEvents(on: boolean, handler: (name: string, data: unknown) => void) {
   useEffect(() => {
-    if (!on || typeof EventSource === 'undefined') return
+    if (!on) return
+    const rt = wails()
+    if (rt) {
+      return rt.EventsOn('arkflix:event', (raw) => {
+        const msg = raw as { name: string; data: unknown }
+        if (msg?.name) handler(msg.name, msg.data)
+      })
+    }
+    if (typeof EventSource === 'undefined') return
     const es = new EventSource('/api/events')
     es.onmessage = (e) => {
       try {

@@ -38,6 +38,11 @@ var version = "dev"
 //go:embed all:ui/dist
 var dist embed.FS
 
+// webui: o app web (web/) compilado pra raiz, que a janela abre (make desktop-web).
+//
+//go:embed all:webui
+var webDist embed.FS
+
 type flags struct {
 	windowed   bool // alias antigo: a janela já é o padrão, sem efeito
 	fullscreen bool
@@ -63,7 +68,7 @@ func parseFlags() flags {
 	flag.StringVar(&f.cores, "cores", "", "pasta dos cores do RetroArch (padrão: a do Flatpak)")
 	flag.StringVar(&f.fixture, "fixture", "", "monta um ambiente falso nesta pasta (testes)")
 	flag.BoolVar(&f.test, "test", false, "libera rotas de teste (/api/test/*) no modo web")
-	flag.StringVar(&f.assets, "assets", "", "serve a interface desta pasta em vez da embutida (desenvolvimento)")
+	flag.StringVar(&f.assets, "assets", "", "serve a interface desta pasta em vez da embutida (desenvolvimento; na janela, um build do web)")
 	flag.StringVar(&f.input, "input", "/dev/input", "pasta dos dispositivos de entrada")
 	showVersion := flag.Bool("version", false, "mostra a versão")
 	flag.Parse()
@@ -96,6 +101,21 @@ func legacyDir(base, what string) string {
 		log.Printf("%s de %s agora em %s", what, old, dir)
 	}
 	return dir
+}
+
+// webAssets: o app web que a janela abre (ou o de --assets, em desenvolvimento).
+func webAssets(f flags) (fs.FS, error) {
+	if f.assets != "" {
+		return os.DirFS(f.assets), nil
+	}
+	sub, err := fs.Sub(webDist, "webui")
+	if err != nil {
+		return nil, err
+	}
+	if _, err := fs.Stat(sub, "index.html"); err != nil {
+		return nil, errors.New("app web não compilado: rode make desktop-web")
+	}
+	return sub, nil
 }
 
 func assets(f flags) (fs.FS, error) {
@@ -148,10 +168,6 @@ func minPlay(f flags) time.Duration {
 func main() {
 	log.SetFlags(0)
 	f := parseFlags()
-	ui, err := assets(f)
-	if err != nil {
-		log.Fatal(err)
-	}
 	store, emu, err := openStore(f)
 	if err != nil {
 		log.Fatalf("configurações: %v", err)
@@ -163,6 +179,10 @@ func main() {
 	defer pads.Close()
 
 	if f.web != "" {
+		ui, err := assets(f)
+		if err != nil {
+			log.Fatal(err)
+		}
 		broker := httpapi.NewBroker()
 		svc, err := core.New(core.Options{Version: version, Mode: "web", Store: store, Pads: pads, Emitter: broker, MinPlay: minPlay(f), Cache: cacheDir(f), Emulators: emu,
 			BrowserPads: f.fixture != "" && os.Getenv("ARKFLIX_FIXTURE_BROWSER_PADS") == "1", Bluetooth: bluetooth(f), Update: fixtureUpdate(f), MusicDir: musicDir(f)})
@@ -199,8 +219,12 @@ func main() {
 		}
 		log.Fatal(http.Serve(ln, handler))
 	}
+	web, err := webAssets(f)
+	if err != nil {
+		log.Fatal(err)
+	}
 	desktopCache = cacheDir(f)
-	os.Exit(runDesktop(store, pads, ui, f.smoke, f.fullscreen, emu, bluetooth(f)))
+	os.Exit(runDesktop(store, pads, web, f.smoke, f.fullscreen, emu, bluetooth(f)))
 }
 
 // bluetooth: no ambiente falso, rádio de mentira (testes nunca pareiam nada

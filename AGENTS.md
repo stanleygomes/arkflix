@@ -37,9 +37,12 @@ dono mora em outro repo.
 
 ## Desktop (desktop/)
 
-- Backend Go em `desktop/internal`, interface Svelte 5 + TypeScript em `desktop/ui`.
-  Métodos exportados de `core.Service` são a API (Wails no desktop, HTTP no web):
-  não exporte método que não deva ser chamado pela interface.
+- Backend Go em `desktop/internal`. A janela abre o `web/` (build em
+  `desktop/webui`, `make desktop-web`); a interface Svelte (`desktop/ui`) está
+  de saída e só serve o `--web`. Tela nova do desktop é React no `web/`
+  (aba "Este PC" de Games), via `web/src/lib/desktop.ts`. Métodos exportados
+  de `core.Service` são a API (`/api/call/<Método>`): não exporte método que
+  não deva ser chamado pela interface.
 - Fonte de jogos, metadados e saves entram por interface (`GameSource`,
   `MetaProvider`, `SaveStore`). O servidor RomM fica em `internal/romm` (cliente)
   e `internal/core/remote.go`; não acople nada remoto nos pacotes locais.

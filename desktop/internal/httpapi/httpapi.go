@@ -48,10 +48,11 @@ func (b *Broker) Emit(name string, data any) {
 }
 
 func (b *Broker) serve(w http.ResponseWriter, r *http.Request) {
+	// sem Flusher (asset server do Wails no Linux, que já escreve num pipe):
+	// segue escrevendo, cada evento sai quando o sistema entrega
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "sem streaming", http.StatusInternalServerError)
-		return
+		flusher = noFlush{}
 	}
 	c := make(chan []byte, 64)
 	b.mu.Lock()
@@ -81,6 +82,10 @@ func (b *Broker) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 }
+
+type noFlush struct{}
+
+func (noFlush) Flush() {}
 
 // Options configura o servidor.
 type Options struct {

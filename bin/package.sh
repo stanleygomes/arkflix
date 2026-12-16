@@ -8,13 +8,13 @@
 #   macos:   arkflix-<v>-macos-universal.dmg (Intel + Apple Silicon)
 # E os nomes de antes (arkflix-games-*): o updater das instalações antigas
 # procura esses, no layout delas (ver legacy).
-# A interface (desktop/ui/dist) precisa estar compilada antes (make desktop-ui).
+# O app web da janela (desktop/webui) precisa estar compilado antes (make desktop-web).
 set -euo pipefail
 target=${1:?linux|windows|macos} version=${2:?versão}
 root=$(cd "$(dirname "$0")/.." && pwd)
 app=$root/desktop dist=$root/build/dist work=$root/build/package/$target
 rm -rf "$work" && mkdir -p "$work" "$dist"
-[[ -f $app/ui/dist/index.html ]] || { echo "❌ interface não compilada: make desktop-ui" >&2; exit 1; }
+[[ -f $app/webui/index.html ]] || { echo "❌ app web não compilado: make desktop-web" >&2; exit 1; }
 ldflags="-s -w -X main.version=$version"
 name=arkflix-$version
 

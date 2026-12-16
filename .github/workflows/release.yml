@@ -73,14 +73,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: desktop/ui/package-lock.json
+          cache-dependency-path: web/package-lock.json
       - name: Pacotes do sistema
         if: matrix.os != 'macos-15'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev nsis zip >/dev/null
-      - name: Interface
-        run: cd desktop/ui && npm ci --no-fund --no-audit && npm run build
+      - name: App web da janela
+        run: make desktop-web
       - name: Instalador
         run: bin/package.sh ${{ matrix.target }} ${{ needs.release.outputs.tag }}
       - name: Anexar na release
