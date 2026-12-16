@@ -94,6 +94,11 @@ func (f *FakeRomM) roms() []map[string]any {
 		}
 		return map[string]any{
 			"id": id, "name": name, "fs_name": fs, "platform_fs_slug": platform, "fs_size_bytes": size,
+			// o que o app web lê (o cliente Go ignora)
+			"platform_slug": platform, "platform_id": slices.Index(fakePlatforms, platform) + 1, "platform_display_name": strings.ToUpper(platform),
+			"merged_screenshots": []string{}, "user_collections": []any{}, "all_user_notes": []any{},
+			"rom_user": map[string]any{"id": id, "last_played": nil, "backlogged": false, "now_playing": false, "hidden": false,
+				"rating": 0, "difficulty": 0, "completion": 0, "status": nil},
 			"has_multiple_files": multi, "summary": "Do servidor: " + name, "missing_from_fs": false,
 			"path_cover_large": fmt.Sprintf("/assets/romm/resources/roms/1/%d/cover/big.png?ts=2026-10-31 22:24:56", id),
 			"metadatum":        map[string]any{"genres": []string{"Plataforma"}, "first_release_date": int64(721008000000), "player_count": "1-2"},
@@ -202,7 +207,7 @@ func (f *FakeRomM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/api/platforms":
 		out := []map[string]any{}
 		for i, slug := range fakePlatforms {
-			out = append(out, map[string]any{"id": i + 1, "fs_slug": slug})
+			out = append(out, map[string]any{"id": i + 1, "fs_slug": slug, "slug": slug, "name": strings.ToUpper(slug), "display_name": strings.ToUpper(slug), "rom_count": 0})
 		}
 		writeJSON(w, out)
 	case p == "/api/firmware":

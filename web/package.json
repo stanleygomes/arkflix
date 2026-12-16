@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "e2e": "playwright test",
     "check": "npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
@@ -20,6 +21,8 @@
     "react-router-dom": "7.18.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.64.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/chromecast-caf-sender": "^1.0.11",
     "@types/node": "24.19.5",
