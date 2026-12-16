@@ -3,6 +3,7 @@ import { ArkAdminRedirect } from '../components/ArkAdminRedirect'
 import { CollectionPage, CollectionsPage, FavoritesPage, ManagePage } from './CollectionPages'
 import { GamePage } from './GamePage'
 import { GamesLayout } from './GamesLayout'
+import { PcPage } from './PcPage'
 import { GamesHomePage, GamesListPage, PlatformPage, PlatformsPage } from './pages'
 import { Empty } from './ui'
 
@@ -18,6 +19,7 @@ export default function GamesRoutes() {
       <Route path="colecoes" element={<CollectionsPage />} />
       <Route path="colecao/:id" element={<CollectionPage />} />
       <Route path="favoritos" element={<FavoritesPage />} />
+      <Route path="pc" element={<PcPage />} />
       <Route
         path="gerenciar"
         element={
