@@ -569,7 +569,8 @@
     .ag-progress__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   .ag-saving {
-    color: var(--ag-green);
+    /* texto pequeno: o verde de fundo não passa AA no papel claro */
+    color: light-dark(#13703f, var(--ag-green));
   }
   .ag-status {
     display: flex;
