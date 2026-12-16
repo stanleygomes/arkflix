@@ -12,15 +12,42 @@ const (
 	corsExpose = "Content-Range, Content-Length, Accept-Ranges, Content-Disposition"
 )
 
-// cors libera as origens da lista pras três APIs (Subsonic e RomM não
+// corsFor libera as origens da lista pras três APIs (Subsonic e RomM não
 // respondiam CORS; Jellyfin e a API própria liberavam tudo). Lista vazia =
 // não mexe em nada. Com lista: origem permitida recebe o cabeçalho com a
 // própria origem (ou *), e origem de fora perde os cabeçalhos CORS, mesmo os
 // que a API poria. O preflight (OPTIONS) é respondido aqui.
+// desktopOrigins: o app desktop abre o web na janela do Wails, com origem
+// wails://wails (Linux e macOS) ou http://wails.localhost (Windows). Nenhum
+// site tem essas origens: sempre liberadas, com ou sem --cors-origin.
+var desktopOrigins = []string{"wails://wails", "http://wails.localhost"}
+
+func isDesktopOrigin(origin string) bool {
+	for _, o := range desktopOrigins {
+		if strings.EqualFold(origin, o) {
+			return true
+		}
+	}
+	return false
+}
+
+// cors: sem lista, só o app desktop ganha CORS (o resto segue como a API
+// responde); com lista, vale a lista mais o app desktop.
 func cors(origins []string, next http.Handler) http.Handler {
 	if len(origins) == 0 {
-		return next
+		desktop := corsFor(desktopOrigins, next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if isDesktopOrigin(r.Header.Get("Origin")) {
+				desktop.ServeHTTP(w, r)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
 	}
+	return corsFor(append(append([]string{}, origins...), desktopOrigins...), next)
+}
+
+func corsFor(origins []string, next http.Handler) http.Handler {
 	any := false
 	allowed := map[string]bool{}
 	for _, o := range origins {

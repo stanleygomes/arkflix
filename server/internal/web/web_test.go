@@ -127,6 +127,39 @@ func TestCORSAsterisco(t *testing.T) {
 	}
 }
 
+// O app desktop abre o web na janela do Wails: origem liberada mesmo sem
+// --cors-origin, e sem mudar o que outras origens recebem.
+func TestCORSAppDesktop(t *testing.T) {
+	k := testkit.New(t)
+	h := New(k.Deps)
+	for _, origin := range []string{"wails://wails", "http://wails.localhost"} {
+		for _, url := range []string{"/cinema/System/Info/Public", "/music/rest/ping?f=json", "/games/api/heartbeat", "/api/v1/info"} {
+			r := get(h, "GET", url, map[string]string{"Origin": origin})
+			if got := r.Header().Get("Access-Control-Allow-Origin"); got != origin {
+				t.Errorf("%s %s: ACAO = %q (status %d)", origin, url, got, r.Code)
+			}
+			if n := len(r.Header().Values("Access-Control-Allow-Origin")); n != 1 {
+				t.Errorf("%s %s: %d cabeçalhos ACAO", origin, url, n)
+			}
+		}
+		r := get(h, "OPTIONS", "/games/api/roms", map[string]string{
+			"Origin": origin, "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "authorization",
+		})
+		if r.Code != 204 || r.Header().Get("Access-Control-Allow-Origin") != origin {
+			t.Fatalf("preflight %s: %d %v", origin, r.Code, r.Header())
+		}
+	}
+	// sem lista, site de fora segue como antes: o RomM não responde CORS
+	if r := get(h, "GET", "/games/api/heartbeat", map[string]string{"Origin": "https://outro.exemplo.com"}); r.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatal("origem de fora ganhou CORS no RomM")
+	}
+	// com lista, o app desktop continua liberado
+	k.Config.CORSOrigins = []string{"https://app.exemplo.com"}
+	if r := get(New(k.Deps), "GET", "/music/rest/ping?f=json", map[string]string{"Origin": "wails://wails"}); r.Header().Get("Access-Control-Allow-Origin") != "wails://wails" {
+		t.Fatalf("com lista: ACAO = %q", r.Header().Get("Access-Control-Allow-Origin"))
+	}
+}
+
 // Uma conta só entra nas três APIs, do jeito que o web faz no login "Arkflix":
 // token do Jellyfin, token do RomM e t/s do Subsonic (md5 de senha+sal).
 func TestUmaContaEntraNasTresAPIs(t *testing.T) {

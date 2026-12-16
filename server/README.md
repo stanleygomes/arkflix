@@ -47,7 +47,9 @@ pode morar em outro endereço: libere a origem dele nas três APIs com
 `--cors-origin https://app.exemplo.com` (repetível, ou
 `ARKFLIX_SERVER_CORS_ORIGINS=a,b`; `*` libera todas). Sem `--cors-origin`,
 cada API mantém o que já fazia (Jellyfin e `/api/v1` liberam tudo, Subsonic
-e RomM nada); com ele, só as origens listadas recebem CORS, nas três.
+e RomM nada); com ele, só as origens listadas recebem CORS, nas três. A
+janela do app desktop (`wails://wails`, ou `http://wails.localhost` no
+Windows) é sempre liberada: é o mesmo web, aberto pelo app.
 
 ## Pastas (as mesmas de hoje)
 
