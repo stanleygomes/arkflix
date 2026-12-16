@@ -30,7 +30,7 @@ func server(t *testing.T) *httptest.Server {
 		t.Fatal(err)
 	}
 	assets := fstest.MapFS{"index.html": {Data: []byte("<h1>arkflix</h1>")}, "app.js": {Data: []byte("js")}}
-	srv := httptest.NewServer(httpapi.Handler(svc, b, httpapi.Options{Assets: assets, Test: true, Pads: pads}))
+	srv := httptest.NewServer(httpapi.Handler(svc, b, httpapi.Options{Assets: assets, Test: true, Pads: pads, Version: "v9.9.9"}))
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -132,5 +132,19 @@ func TestStaticFallback(t *testing.T) {
 		if resp.StatusCode != 200 || len(body) == 0 {
 			t.Errorf("%s: %d", p, resp.StatusCode)
 		}
+	}
+}
+
+func TestInfo(t *testing.T) {
+	srv := server(t)
+	resp, err := http.Get(srv.URL + "/api/info")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var info map[string]string
+	json.NewDecoder(resp.Body).Decode(&info)
+	if resp.StatusCode != 200 || info["app"] != "arkflix-desktop" || info["version"] != "v9.9.9" || info["platform"] == "" {
+		t.Fatalf("info: %d %v", resp.StatusCode, info)
 	}
 }

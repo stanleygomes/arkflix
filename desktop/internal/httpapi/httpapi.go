@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"path"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -86,6 +87,9 @@ type Options struct {
 	Assets fs.FS // interface compilada (ui/dist)
 	Test   bool  // libera /api/test/* (injetar botão do controle)
 	Pads   *gamepad.Manager
+	// Version vai em GET /api/info: é por ele que o app web descobre que roda
+	// dentro do app desktop (e liga jogar e baixar neste PC).
+	Version string
 }
 
 // Métodos que não fazem sentido pela API.
@@ -173,6 +177,9 @@ func Handler(svc *core.Service, b *Broker, opt Options) http.Handler {
 		}
 	})
 	mux.HandleFunc("GET /api/events", b.serve)
+	mux.HandleFunc("GET /api/info", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"app": "arkflix-desktop", "version": opt.Version, "platform": runtime.GOOS})
+	})
 	mux.Handle("GET /media/", core.Media(svc))
 	if opt.Test && opt.Pads != nil {
 		mux.HandleFunc("POST /api/test/pad", func(w http.ResponseWriter, r *http.Request) {
