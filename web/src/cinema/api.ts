@@ -424,7 +424,7 @@ export const getLatest = (type: 'Movie' | 'Series', limit = 18) =>
   jf<Item[]>('/Items/Latest', { query: { userId: uid(), includeItemTypes: type, limit, fields: 'Overview,Genres', groupItems: true } })
 export const getSimilar = (id: string) => jf<Page<Item>>(`/Items/${id}/Similar`, { query: { userId: uid(), limit: 12 } })
 export const getSeasons = (seriesId: string) => jf<Page<Item>>(`/Shows/${seriesId}/Seasons`, { query: { userId: uid(), fields: 'Overview' } })
-export const getEpisodes = (seriesId: string, seasonId: string) =>
+export const getEpisodes = (seriesId: string, seasonId?: string) =>
   jf<Page<Item>>(`/Shows/${seriesId}/Episodes`, { query: { userId: uid(), seasonId, fields: 'Overview,MediaSources' } })
 
 export interface ItemQuery {

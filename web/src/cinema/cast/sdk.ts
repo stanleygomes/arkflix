@@ -1,7 +1,7 @@
 // Cast Web Sender (Chrome/Edge): fala com o Default Media Receiver. O estado
 // todo mora em machine.ts; aqui só se liga o SDK nele e se mandam os comandos.
 import { ark } from '../../lib/ark'
-import { getEpisodes, getItem, getSeasons, getSession, reportProgress, reportStart, reportStopped, TICKS, type Item, type PlaybackReport } from '../api'
+import { getEpisodes, getItem, getSession, reportProgress, reportStart, reportStopped, TICKS, type Item, type PlaybackReport } from '../api'
 import { openSheetIfMobile } from './sheet'
 import { castReducer, initialCast, type CastEvent, type CastMedia, type CastState } from './machine'
 
@@ -116,6 +116,20 @@ const supported = () => /Chrome\/|Edg\//.test(navigator.userAgent) && !/OPR\/|Sa
 let loading: Promise<void> | null = null
 let player: cast.framework.RemotePlayer | null = null
 let controller: cast.framework.RemotePlayerController | null = null
+let lifecycleBound = false
+
+/** Sincroniza estado ao voltar pra aba ou recuperar rede (evita ficar preso em "reconnecting"). */
+function syncSession() {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+  if (typeof cast === 'undefined') return
+  const ctx = cast.framework.CastContext.getInstance()
+  const session = ctx.getCurrentSession()
+  if (!session) {
+    if (state.phase !== 'off' && state.phase !== 'connecting') dispatch({ type: 'session-ended' })
+    return
+  }
+  snapshot()
+}
 
 /** Carrega o SDK uma vez (só no Chrome/Edge). Idempotente. */
 export function initCast(): Promise<void> {
@@ -172,6 +186,11 @@ export function attachFramework() {
     }
   })
   controller.addEventListener(cast.framework.RemotePlayerEventType.ANY_CHANGE, snapshot)
+  if (!lifecycleBound && typeof document !== 'undefined' && typeof window !== 'undefined') {
+    lifecycleBound = true
+    document.addEventListener('visibilitychange', syncSession)
+    window.addEventListener('online', syncSession)
+  }
   ready = true
   notify()
   // sessão guardada (resumeSavedSession) já pode ter chegado antes do listener
@@ -257,26 +276,9 @@ const castBase = () => {
   return s.server
 }
 
-/** Manda o item pro Chromecast (abre o seletor se ainda não há sessão). */
-export async function castItem(item: Item, startSeconds = 0, compatible = false): Promise<void> {
-  await initCast()
-  const ctx = cast.framework.CastContext.getInstance()
-  const hadSession = !!ctx.getCurrentSession()
-  castLog('cast-start', item.Id, { name: item.Name ?? '', type: item.Type ?? '', startSeconds, compatible, hadSession, ...sessionInfo(ctx.getCurrentSession()) })
-  if (!hadSession) {
-    try {
-      await ctx.requestSession()
-    } catch (e) {
-      // fechar o seletor também cai aqui (code "cancel")
-      castLog('session-request-failed', item.Id, castErrorInfo(e))
-      throw e
-    }
-  }
-  const session = ctx.getCurrentSession()
-  if (!session) throw new Error('Nenhum Chromecast escolhido.')
-  const base = castBase()
-  if (!base.startsWith('https://')) throw new Error('O Chromecast só alcança servidor com https público.')
+const QUEUE_LIMIT = 10
 
+async function buildCastMedia(item: Item, base: string, compatible = false) {
   const link = await ark<CastLink>(`/items/${item.Id}/cast${compatible ? '?mode=hls' : ''}`, { method: 'POST' })
   castLog('link', item.Id, { mode: link.mode, contentType: link.contentType, mediaPath: link.mediaPath, duration: link.duration, subs: link.subtitles.length, base })
   const custom: CustomData = { itemId: item.Id, mediaSourceId: item.MediaSources?.[0]?.Id ?? item.Id, playSessionId: crypto.randomUUID(), mode: link.mode }
@@ -306,19 +308,80 @@ export async function castItem(item: Item, startSeconds = 0, compatible = false)
     duration: link.duration,
     tracks: (info.tracks ?? []).map((t) => ({ id: t.trackId, title: t.name ?? '', language: t.language ?? '' })),
   }
-  dispatch({ type: 'load', media, time: startSeconds })
+  return { link, info, media }
+}
+
+async function upcomingEpisodes(item: Item, limit = QUEUE_LIMIT - 1): Promise<Item[]> {
+  if (item.Type !== 'Episode' || !item.SeriesId) return []
+  try {
+    const eps = (await getEpisodes(item.SeriesId)).Items
+    const i = eps.findIndex((e) => e.Id === item.Id)
+    return i >= 0 ? eps.slice(i + 1, i + 1 + limit) : []
+  } catch {
+    return []
+  }
+}
+
+/** Manda o item pro Chromecast (abre o seletor se ainda não há sessão). */
+export async function castItem(item: Item, startSeconds = 0, compatible = false): Promise<void> {
+  await initCast()
+  const ctx = cast.framework.CastContext.getInstance()
+  const hadSession = !!ctx.getCurrentSession()
+  castLog('cast-start', item.Id, { name: item.Name ?? '', type: item.Type ?? '', startSeconds, compatible, hadSession, ...sessionInfo(ctx.getCurrentSession()) })
+  if (!hadSession) {
+    try {
+      await ctx.requestSession()
+    } catch (e) {
+      // fechar o seletor também cai aqui (code "cancel")
+      castLog('session-request-failed', item.Id, castErrorInfo(e))
+      throw e
+    }
+  }
+  const session = ctx.getCurrentSession()
+  if (!session) throw new Error('Nenhum Chromecast escolhido.')
+  const base = castBase()
+  if (!base.startsWith('https://')) throw new Error('O Chromecast só alcança servidor com https público.')
+
+  const first = await buildCastMedia(item, base, compatible)
+  const canQueue =
+    item.Type === 'Episode' &&
+    typeof (session as unknown as { queueLoad?: unknown }).queueLoad === 'function' &&
+    !!chrome.cast.media.QueueLoadRequest &&
+    !!chrome.cast.media.QueueItem
+  const nextEps = canQueue ? await upcomingEpisodes(item) : []
+  const nextBuilt = nextEps.length
+    ? (await Promise.all(nextEps.map((ep) => buildCastMedia(ep, base, false).catch(() => null)))).filter((x): x is NonNullable<typeof x> => x !== null)
+    : []
+
+  dispatch({ type: 'load', media: first.media, time: startSeconds })
   openSheetIfMobile()
-  const req = new chrome.cast.media.LoadRequest(info)
-  req.autoplay = true
-  req.currentTime = startSeconds
   const t0 = Date.now()
   try {
-    await session.loadMedia(req)
-    castLog('load-ok', item.Id, { mode: link.mode, ms: Date.now() - t0, ...sessionInfo(session) })
+    if (canQueue && nextBuilt.length > 0) {
+      const qItems = [first, ...nextBuilt].map((entry, idx) => {
+        const qi = new chrome.cast.media.QueueItem(entry.info)
+        qi.autoplay = true
+        qi.preloadTime = 15
+        qi.startTime = idx === 0 ? startSeconds : 0
+        return qi
+      })
+      const qReq = new chrome.cast.media.QueueLoadRequest(qItems)
+      qReq.startIndex = 0
+      qReq.repeatMode = chrome.cast.media.RepeatMode?.OFF ?? ('REPEAT_OFF' as chrome.cast.media.RepeatMode)
+      await (session as unknown as { queueLoad: (r: chrome.cast.media.QueueLoadRequest) => Promise<void> }).queueLoad(qReq)
+      castLog('load-ok', item.Id, { mode: first.link.mode, queued: qItems.length, ms: Date.now() - t0, ...sessionInfo(session) })
+    } else {
+      const req = new chrome.cast.media.LoadRequest(first.info)
+      req.autoplay = true
+      req.currentTime = startSeconds
+      await session.loadMedia(req)
+      castLog('load-ok', item.Id, { mode: first.link.mode, ms: Date.now() - t0, ...sessionInfo(session) })
+    }
   } catch (e) {
     const err = castErrorInfo(e)
-    castLog('load-failed', item.Id, { ...err, mode: link.mode, contentType: link.contentType, startSeconds, ms: Date.now() - t0, ...sessionInfo(session) })
+    castLog('load-failed', item.Id, { ...err, mode: first.link.mode, contentType: first.link.contentType, startSeconds, ms: Date.now() - t0, ...sessionInfo(session) })
     dispatch({ type: 'load-failed' })
+    if (err.code === 'session_error') ctx.endCurrentSession(false)
     throw new Error(`O Chromecast não abriu o vídeo (${err.code}${err.description ? `: ${err.description}` : ''}).`)
   }
 }
@@ -397,6 +460,10 @@ function progressFor(before: CastState, now: CastState) {
     clearInterval(timer)
     timer = undefined
   }
+  const advanced = before.media && now.media && before.media.playSessionId !== now.media.playSessionId && before.phase !== 'ended' && before.phase !== 'loading'
+  if (advanced && before.media) {
+    void reportStopped(reportOf(before.media, before.duration || last?.time || 0, true)).catch(() => {})
+  }
   if (now.media && playing && started !== now.media.playSessionId) {
     started = now.media.playSessionId
     void reportStart(reportOf(now.media, now.time, false)).catch(() => {})
@@ -417,17 +484,10 @@ function progressFor(before: CastState, now: CastState) {
 /** Episódio vizinho na ordem da série (atravessa temporadas); undefined no começo/fim. */
 export async function siblingEpisode(itemId: string, delta: 1 | -1): Promise<Item | undefined> {
   const cur = await getItem(itemId)
-  if (cur.Type !== 'Episode' || !cur.SeriesId || !cur.SeasonId) return undefined
-  const eps = (await getEpisodes(cur.SeriesId, cur.SeasonId)).Items
+  if (cur.Type !== 'Episode' || !cur.SeriesId) return undefined
+  const eps = (await getEpisodes(cur.SeriesId)).Items
   const i = eps.findIndex((e) => e.Id === cur.Id)
-  const near = i >= 0 ? eps[i + delta] : undefined
-  if (near) return near
-  const seasons = (await getSeasons(cur.SeriesId)).Items
-  const si = seasons.findIndex((x) => x.Id === cur.SeasonId)
-  const other = si >= 0 ? seasons[si + delta] : undefined
-  if (!other) return undefined
-  const list = (await getEpisodes(cur.SeriesId, other.Id)).Items
-  return delta === 1 ? list[0] : list[list.length - 1]
+  return i >= 0 ? eps[i + delta] : undefined
 }
 
 /** Anterior/próximo episódio: troca o que está na TV. */
@@ -445,11 +505,7 @@ export async function castEpisode(id: string) {
 
 async function playNext(m: CastMedia) {
   try {
-    const cur = await getItem(m.itemId)
-    if (cur.Type !== 'Episode' || !cur.SeriesId || !cur.SeasonId) return
-    const eps = await getEpisodes(cur.SeriesId, cur.SeasonId)
-    const i = eps.Items.findIndex((e) => e.Id === cur.Id)
-    const next = i >= 0 ? eps.Items[i + 1] : undefined
+    const next = await siblingEpisode(m.itemId, 1)
     castLog('next', m.itemId, { next: next?.Id ?? '' })
     if (next) await castItem(await getItem(next.Id), 0)
   } catch (e) {

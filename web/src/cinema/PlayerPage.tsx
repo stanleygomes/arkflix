@@ -50,9 +50,9 @@ export function PlayerPage() {
 function useNextEpisode(item: Item) {
   return useQuery({
     queryKey: ['cinema', 'next-ep', item.Id],
-    enabled: item.Type === 'Episode' && !!item.SeriesId && !!item.SeasonId,
+    enabled: item.Type === 'Episode' && !!item.SeriesId,
     queryFn: async () => {
-      const eps = await getEpisodes(item.SeriesId!, item.SeasonId!)
+      const eps = await getEpisodes(item.SeriesId!)
       const i = eps.Items.findIndex((e) => e.Id === item.Id)
       return i >= 0 ? (eps.Items[i + 1] ?? null) : null
     },
@@ -249,7 +249,10 @@ function Player({ item }: { item: Item }) {
         }}
         onWaiting={() => setWaiting(true)}
         onPlaying={() => setWaiting(false)}
-        onCanPlay={() => setWaiting(false)}
+        onCanPlay={(e) => {
+          setWaiting(false)
+          if (!started.current && e.currentTarget.paused) void e.currentTarget.play().catch(() => {})
+        }}
         onTimeUpdate={(e) => {
           const t = offset + e.currentTarget.currentTime
           lastPos.current = t

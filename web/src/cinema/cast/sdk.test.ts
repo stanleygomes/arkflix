@@ -35,6 +35,10 @@ class FakeSession {
     calls.loads.push(req)
     this.media = req.media
   })
+  queueLoad = vi.fn(async (req: any) => {
+    calls.loads.push(req)
+    this.media = req.items[0].media
+  })
   getCastDevice = () => ({ friendlyName: 'Sala' })
   getMediaSession = () => ({ idleReason: fw.idle, activeTrackIds: [], editTracksInfo: vi.fn() })
 }
@@ -109,6 +113,18 @@ function install() {
           currentTime = 0
           constructor(public media: any) {}
         },
+        QueueItem: class {
+          autoplay = false
+          preloadTime = 0
+          startTime = 0
+          constructor(public media: any) {}
+        },
+        QueueLoadRequest: class {
+          startIndex = 0
+          repeatMode = 'REPEAT_OFF'
+          constructor(public items: any[]) {}
+        },
+        RepeatMode: { OFF: 'REPEAT_OFF' },
         MovieMediaMetadata: class {},
         TvShowMediaMetadata: class {},
         Track: class {
@@ -235,5 +251,30 @@ describe('Cast com receptor falso', () => {
     fire()
     fire()
     expect(calls.logs.filter((l) => l.event === 'idle-error')).toHaveLength(1)
+  })
+
+  it('episódio de série envia fila pro Chromecast avançar sozinho na TV', async () => {
+    await sdk.castItem({ ...item('e1', 30), SeriesId: 's' }, 30)
+    const req = calls.loads[0]
+    expect(req.items).toHaveLength(2)
+    expect(req.items[0]).toMatchObject({ autoplay: true, startTime: 30 })
+    expect(req.items[0].media.customData.itemId).toBe('e1')
+    expect(req.items[1]).toMatchObject({ autoplay: true, startTime: 0 })
+    expect(req.items[1].media.customData.itemId).toBe('e2')
+
+    // TV avança sozinha pro e2: grava o fim do e1 e o início do e2
+    Object.assign(fw.player, { isMediaLoaded: true, playerState: 'PLAYING', currentTime: 30, duration: 1200, mediaInfo: req.items[0].media })
+    fire()
+    Object.assign(fw.player, { playerState: 'PLAYING', currentTime: 1, duration: 1200, mediaInfo: req.items[1].media })
+    fire()
+    expect(calls.stopped).toContain(1200)
+    expect(calls.start).toEqual(['e1', 'e2'])
+  })
+
+  it('session_error encerra a sessão morta pra próxima tentativa reconectar', async () => {
+    await sdk.castItem(item('e1'), 0)
+    fw.session!.loadMedia.mockRejectedValueOnce({ code: 'session_error', description: 'sessão morta', details: null })
+    await expect(sdk.castItem(item('e2'), 0)).rejects.toThrow('session_error: sessão morta')
+    expect(sdk.getCast().phase).toBe('off')
   })
 })
