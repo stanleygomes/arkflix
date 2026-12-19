@@ -18,7 +18,7 @@ Ele lê as **mesmas pastas, só leitura**, e escreve só na pasta de dados dele
 (`--data`). `--writable` (ou `ARKFLIX_SERVER_WRITABLE=1`) libera o envio de
 arquivo e o "esconder" (move pra `--hidden`, padrão `<pai dos filmes>/escondidos`):
 ligue só depois do phase-out. Dá pra rodar do lado do Jellyfin/Navidrome/RomM até o phase-out,
-na porta 8097 (veja `compose.example.yml`, na raiz do repo). No dia da troca, o proxy reverso
+na porta 8097 (`arkflix server up` instala e sobe; veja `cli/README.md`). No dia da troca, o proxy reverso
 apontando pros três serviços passa a apontar só pra cá.
 
 Cada API mora no seu prefixo. Cliente de terceiro só deixa trocar o endereço do

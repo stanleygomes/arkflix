@@ -59,8 +59,8 @@ instaladores oficiais. Este repositório é só o app; os emuladores vêm pronto
 | Instalação | `install.sh` (um comando) ou `.tar.gz` | instalador `.exe` ou `.zip` portátil | `.dmg` |
 | Janela | WebKitGTK | WebView2 (já vem no Windows 10/11) | WebKit do sistema |
 | Controle | lido direto do kernel (evdev) | Gamepad API do WebView2 | Gamepad API do WebKit |
-| Emuladores | Flatpaks (`make emulators` instala) | instaladores oficiais | instaladores oficiais |
-| Cores do RetroArch | baixados pelo `make emulators` | pelo RetroArch (Online Updater) | pelo RetroArch (Online Updater) |
+| Emuladores | Flatpaks (`arkflix emulators` instala) | instaladores oficiais | instaladores oficiais |
+| Cores do RetroArch | baixados pelo `arkflix emulators` | pelo RetroArch (Online Updater) | pelo RetroArch (Online Updater) |
 | Biblioteca, perfis, modo infantil, RomM, estatísticas | sim | sim | sim |
 | Saves com miniatura e sincronização com o RomM | sim | sim | sim |
 | Atalhos iguais nos emuladores (Esc / F10) | sim | sim | sim |
@@ -124,7 +124,7 @@ O instalador:
 2. clona o repositório em `~/.local/share/arkflix` ou o atualiza, se já
    existir;
 3. instala o RetroArch, o PPSSPP e o PCSX2 do Flathub (no usuário) e baixa os
-   oito cores do RetroArch (`make emulators`);
+   oito cores do RetroArch (`arkflix emulators`);
 4. baixa o app do release mais recente que o tenha e confere o SHA-256; se
    nenhum release tiver o app, compila (cerca de um minuto);
 5. cria o comando `arkflix` em `~/.local/bin`.
@@ -234,8 +234,8 @@ web embutido; com `--assets <pasta>` ele serve outro build do web.
 git clone https://github.com/stanleygomes/arkflix.git
 cd arkflix
 make deps        # pacotes via apt (requer sudo)
-make emulators   # Flatpaks dos emuladores e cores do RetroArch
 make desktop     # compila o app em build/prefix/bin/arkflix
+make run ARGS=emulators   # Flatpaks dos emuladores e cores do RetroArch
 make check       # executa os testes
 make run         # abre o app
 ```
@@ -261,7 +261,7 @@ Flatpaks continua com tudo.
 | PlayStation Portable | `org.ppsspp.PPSSPP` | |
 | PlayStation 2 | `net.pcsx2.PCSX2` | |
 
-O `make emulators` instala os Flatpaks no usuário (sem sudo), baixa os cores que
+O `arkflix emulators` instala os Flatpaks no usuário (sem sudo), baixa os cores que
 faltarem do [buildbot do libretro](https://buildbot.libretro.com) para a pasta de
 cores do RetroArch e libera leitura da home pro PCSX2, cujo Flatpak não enxerga
 os jogos por padrão. Rodar de novo só instala o que falta; atualizar os
@@ -287,7 +287,6 @@ abrir o jogo (`--appendconfig`), sem gravar no arquivo dele.
 | Alvo | Verificação |
 | --- | --- |
 | `check-desktop` | `go vet`, testes Go com detector de race, testes de ponta a ponta do web dentro do app (`web/e2e`, Chromium com axe) e, se o app desktop estiver compilado, a janela de verdade |
-| `check-emulators` | os três Flatpaks e os oito cores estão instalados |
 
 Os testes de ponta a ponta sobem o app com um ambiente falso (`--fixture`):
 biblioteca, saves, um RomM falso e emuladores que só registram a chamada.
@@ -317,7 +316,6 @@ o `.zip` do Windows (compilados no Linux, sem cgo) e o `.dmg` universal do macOS
 | `make release-notes` | mostra a próxima versão e o changelog, sem publicar |
 | `make package OS=linux\|windows\|macos` | gera o instalador de um sistema em `build/dist` |
 | `make release-binaries` | plano B: gera os pacotes de Linux e Windows daqui e anexa na tag do HEAD |
-| `make release-install` | baixa e verifica o app do release mais recente que o tenha (`RELEASE=vX.Y.Z` fixa um) |
 
 Pra gerar os instaladores de uma tag que já existe, rode o workflow `release`
 manualmente no GitHub (Actions › release › Run workflow) informando a tag.
@@ -344,11 +342,11 @@ manualmente no GitHub (Actions › release › Run workflow) informando a tag.
 **`make desktop` reclama do WebKitGTK.** Faltam os pacotes de desenvolvimento:
 `make deps`.
 
-**O app diz que falta um emulador ou um core.** `make emulators` instala o que
-faltar; `make check-emulators` mostra o que está instalado.
+**O app diz que falta um emulador ou um core.** `arkflix emulators` instala o que
+faltar; `arkflix emulators --status` mostra o que está instalado.
 
 **Jogos de PS2 não abrem.** O Flatpak do PCSX2 só lê a home com a liberação do
-`make emulators` (`flatpak override --user --filesystem=host:ro net.pcsx2.PCSX2`).
+`arkflix emulators` (`flatpak override --user --filesystem=host:ro net.pcsx2.PCSX2`).
 Ele também exige uma BIOS em `~/.var/app/net.pcsx2.PCSX2/config/PCSX2/bios`.
 
 **Jogos de PlayStation não iniciam.** O Beetle PSX exige uma BIOS original, como
