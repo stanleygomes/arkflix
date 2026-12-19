@@ -1,5 +1,5 @@
 # arkflix: um contêiner com a API (arkflix-server) e o web em /app/.
-# Contexto = raiz do repo: docker build -t arkflix .
+# Contexto = raiz do repo: docker build -f infra/Dockerfile -t arkflix .
 
 FROM node:24-bookworm-slim AS web
 WORKDIR /web

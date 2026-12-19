@@ -7,3 +7,9 @@ web/node_modules/
 web/dist/
 dados/
 midia/
+
+# infra/: os valores de cada servidor (o compose lê daqui)
+infra/.env
+infra/server.env
+infra/data/
+infra/media/

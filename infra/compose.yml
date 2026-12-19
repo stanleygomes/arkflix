@@ -1,0 +1,65 @@
+# arkflix-server behind a reverse proxy (Caddy: automatic HTTPS, no certbot).
+# The app never publishes a port: it is reachable only by the proxy, on the
+# compose network (it can still go out for metadata lookups).
+#
+#   cp .env.example .env && cp server.env.example server.env   # then edit both
+#   docker compose up -d --build
+#
+# `arkflix server up` does the same on any machine, over SSH.
+name: arkflix
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-hardening: &hardening
+  restart: unless-stopped
+  user: "${ARKFLIX_UID:-1000}:${ARKFLIX_GID:-1000}"
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+services:
+  arkflix-server:
+    <<: [*logging, *hardening]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    image: "${ARKFLIX_IMAGE:-arkflix-server:local}"
+    container_name: arkflix-server
+    mem_limit: "${ARKFLIX_MEM_LIMIT:-512m}"
+    env_file: ["${ARKFLIX_SECRETS:-./server.env}"]
+    environment:
+      ARKFLIX_SERVER_MOVIES: /media/Movies
+      ARKFLIX_SERVER_SHOWS: /media/Shows
+      ARKFLIX_SERVER_MUSIC: /media/musicas
+      ARKFLIX_SERVER_GAMES: /media/jogos
+      ARKFLIX_SERVER_WRITABLE: "1"
+    volumes:
+      - "${ARKFLIX_DATA:-./data}:/data"
+      - "${ARKFLIX_MEDIA:-./media}:/media"
+
+  proxy:
+    <<: [*logging, *hardening]
+    image: caddy:2.11.9-alpine
+    container_name: arkflix-proxy
+    read_only: true
+    mem_limit: 128m
+    tmpfs:
+      - "/tmp:size=16m,uid=${ARKFLIX_UID:-1000},gid=${ARKFLIX_GID:-1000}"
+      - "/config:size=4m,uid=${ARKFLIX_UID:-1000},gid=${ARKFLIX_GID:-1000}"
+    environment:
+      # a domain = HTTPS with Let's Encrypt; "http://" = plain HTTP (local or tunnel only)
+      ARKFLIX_SITE: "${ARKFLIX_SITE:-http://}"
+      XDG_DATA_HOME: /data
+      XDG_CONFIG_HOME: /config
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - "${ARKFLIX_DATA:-./data}/proxy:/data" # certificates
+    # without a domain, keep the defaults (127.0.0.1 only: reach it with an SSH tunnel)
+    ports:
+      - "${ARKFLIX_HTTP_BIND:-127.0.0.1:8080}:8080"
+      - "${ARKFLIX_HTTPS_BIND:-127.0.0.1:8443}:8443"
+      - "${ARKFLIX_HTTPS_BIND:-127.0.0.1:8443}:8443/udp"
+    depends_on:
+      arkflix-server: { condition: service_healthy }

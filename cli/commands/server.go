@@ -17,12 +17,12 @@ import (
 	"github.com/stanleygomes/arkflix/cli/internal/ui"
 )
 
-// serverOptions: o options.json do servidor (o que não é segredo).
+// serverOptions: o options.json do servidor (o que não é segredo), pra rodar
+// de novo sem repetir as flags.
 type serverOptions struct {
 	Domain string `json:"domain,omitempty"`
-	Email  string `json:"email,omitempty"`
 	Data   string `json:"data"`
-	Port   int    `json:"port"`
+	Port   int    `json:"port,omitempty"`
 	Public bool   `json:"public,omitempty"`
 	Image  string `json:"image,omitempty"`
 	Ref    string `json:"ref"`
@@ -34,8 +34,8 @@ func cmdServer(a *app.App) *cobra.Command {
 		Short:   "instala, atualiza e administra o arkflix-server (Docker)",
 		GroupID: "admin",
 		Long: "Roda no servidor da config: por SSH, ou nele mesmo com `ssh: local`.\n" +
-			"O `up` instala o Docker se faltar, builda a imagem do repo, gera a senha do\n" +
-			"admin e sobe tudo; com --domain põe HTTPS (Caddy + Let's Encrypt).\n" +
+			"Sobe o infra/ do repo: o arkflix-server sem porta nenhuma pra fora, atrás\n" +
+			"do proxy (Caddy). Com --domain, HTTPS com certificado automático.\n" +
 			"Rodar de novo = atualizar (mantém as opções e a senha).",
 		Example: `arkflix server up --domain midia.exemplo.com   # 1ª vez, com HTTPS
 arkflix server up                              # atualiza com as mesmas opções
@@ -57,13 +57,15 @@ func cmdServerUp(a *app.App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "up",
 		Short: "instala ou atualiza e sobe o servidor",
-		Long: "Pastas: a mídia é a remote_media da config (Movies, Shows, musicas, jogos);\n" +
-			"compose e senha em server_dir (padrão /opt/arkflix, 600); banco em --data.\n" +
-			"Sem --domain, a porta fica só em 127.0.0.1 (use um túnel SSH ou --public).",
-		Example: `arkflix server up --domain midia.exemplo.com --email eu@exemplo.com
-arkflix server up --public                    # sem HTTPS, porta aberta (rede local)
+		Long: "Baixa o infra/ (compose + proxy) da versão --ref pro server_dir (padrão\n" +
+			"/opt/arkflix), grava .env e server.env (600, a senha), builda e sobe.\n" +
+			"A mídia é a remote_media da config; banco e certificados em --data.\n" +
+			"Sem --domain, o proxy fica só em 127.0.0.1 (túnel SSH) ou na rede com --public.",
+		Example: `arkflix server up --domain midia.exemplo.com   # HTTPS nas portas 80/443
+arkflix server up                              # só local: use um túnel SSH
+arkflix server up --public --port 80           # HTTP na rede, sem domínio
 arkflix server up --image ghcr.io/voce/arkflix:v1   # imagem pronta, sem build
-arkflix server up --dry-run                   # só mostra os arquivos`,
+arkflix server up --dry-run                    # só mostra o que faria`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return a.Print(serverUp(a, c, o, tmdb, admin, dry))
@@ -71,15 +73,14 @@ arkflix server up --dry-run                   # só mostra os arquivos`,
 	}
 	f := cmd.Flags()
 	f.StringVar(&o.Domain, "domain", "", "domínio com HTTPS (o DNS já apontando pro servidor)")
-	f.StringVar(&o.Email, "email", "", "email pro aviso do Let's Encrypt")
-	f.StringVar(&o.Data, "data", "/var/lib/arkflix", "pasta do banco e dos caches")
-	f.IntVar(&o.Port, "port", 8097, "porta do arkflix-server no host")
-	f.BoolVar(&o.Public, "public", false, "sem domínio: abre a porta pra rede (senão só 127.0.0.1)")
+	f.StringVar(&o.Data, "data", "/var/lib/arkflix", "pasta do banco, dos caches e dos certificados")
+	f.IntVar(&o.Port, "port", 0, "porta HTTP do proxy sem domínio (padrão 8080)")
+	f.BoolVar(&o.Public, "public", false, "sem domínio: abre o proxy pra rede (senão só 127.0.0.1)")
 	f.StringVar(&o.Image, "image", "", "imagem pronta (padrão: builda do repo no servidor)")
-	f.StringVar(&o.Ref, "ref", "master", "branch ou tag do repo pro build")
+	f.StringVar(&o.Ref, "ref", "master", "branch ou tag do repo")
 	f.StringVar(&tmdb, "tmdb-key", "", "chave do TMDB (sinopse e pôster de filmes e séries)")
 	f.StringVar(&admin, "admin", "admin", "nome do admin criado na 1ª subida")
-	f.BoolVar(&dry, "dry-run", false, "só mostra o que instalaria")
+	f.BoolVar(&dry, "dry-run", false, "só mostra o que faria")
 	return cmd
 }
 
@@ -99,9 +100,6 @@ func merge(c *cobra.Command, now, last serverOptions) serverOptions {
 	if !set("domain") && last.Domain != "" {
 		now.Domain = last.Domain
 	}
-	if !set("email") && last.Email != "" {
-		now.Email = last.Email
-	}
 	if !set("data") && last.Data != "" {
 		now.Data = last.Data
 	}
@@ -120,6 +118,15 @@ func merge(c *cobra.Command, now, last serverOptions) serverOptions {
 	return now
 }
 
+// stackOf: as opções da subida viram o .env do infra/compose.yml.
+func stackOf(a *app.App, o serverOptions) stack.Options {
+	st := stack.Options{
+		Dir: dir(a), Media: a.Config().RemoteMedia, Data: strings.TrimRight(o.Data, "/"),
+		Domain: strings.ToLower(o.Domain), Image: o.Image, Ref: o.Ref, Port: o.Port, Public: o.Public,
+	}
+	return st.WithDefaults()
+}
+
 func serverUp(a *app.App, c *cobra.Command, o serverOptions, tmdb, admin string, dry bool) (string, error) {
 	cfg, err := a.NeedServer()
 	if err != nil {
@@ -128,16 +135,7 @@ func serverUp(a *app.App, c *cobra.Command, o serverOptions, tmdb, admin string,
 	s := a.Err()
 	sudo := a.Sudo()
 	o = merge(c, o, previous(a))
-	st := stack.Options{
-		Dir: dir(a), Media: cfg.RemoteMedia, Data: strings.TrimRight(o.Data, "/"),
-		Domain: strings.ToLower(o.Domain), Email: o.Email, Port: o.Port, Image: o.Image, Ref: o.Ref,
-	}
-	if !o.Public {
-		st.Bind = "127.0.0.1:"
-	}
-	if st.Image == "" {
-		st.Image = stack.LocalImage
-	}
+	st := stackOf(a, o)
 	if err := st.Validate(); err != nil {
 		return "", app.UsageError{Msg: err.Error()}
 	}
@@ -145,7 +143,7 @@ func serverUp(a *app.App, c *cobra.Command, o serverOptions, tmdb, admin string,
 	a.Logf("%s", s.Step(1, 5, "Docker"))
 	if _, err := a.SSH("command -v docker >/dev/null && "+sudo+"docker compose version >/dev/null", ""); err != nil {
 		if dry {
-			a.Logf("   instalaria docker.io, docker-compose-v2 e git (apt)")
+			a.Logf("   instalaria docker.io e docker-compose-v2 (apt)")
 		} else if err := installDocker(a); err != nil {
 			return "", err
 		}
@@ -153,45 +151,33 @@ func serverUp(a *app.App, c *cobra.Command, o serverOptions, tmdb, admin string,
 		a.Logf("   %s já instalado", s.Green("✔"))
 	}
 
-	// dono da mídia (se já existe) = dono dos dados e usuário do contêiner
+	// dono da mídia (se já existe) = dono dos dados e usuário dos contêineres
 	ids, _ := a.SSH("stat -c '%u %g' "+run.Quote(st.Media)+" 2>/dev/null || echo \"$(id -u) $(id -g)\"", "")
 	if parts := strings.Fields(ids); len(parts) == 2 {
 		st.UID, _ = strconv.Atoi(parts[0])
 		st.GID, _ = strconv.Atoi(parts[1])
 	}
 	if st.UID == 0 {
-		st.UID, st.GID = 1000, 1000 // nunca root no contêiner
+		st.UID, st.GID = 1000, 1000 // nunca root nos contêineres
 	}
-
-	compose, err := stack.Compose(st)
-	if err != nil {
-		return "", err
-	}
-	caddy := ""
-	if st.Domain != "" {
-		if caddy, err = stack.Caddyfile(st); err != nil {
-			return "", err
-		}
-	}
+	env := st.Env()
 	opts, _ := json.MarshalIndent(o, "", "  ")
 	if dry {
-		fmt.Fprintf(a.Stdout, "%s\n%s\n", s.Bold("# "+dir(a)+"/compose.yml"), compose)
-		if caddy != "" {
-			fmt.Fprintf(a.Stdout, "%s\n%s\n", s.Bold("# "+dir(a)+"/Caddyfile"), caddy)
-		}
+		fmt.Fprintf(a.Stdout, "%s\n%s\n", s.Bold("# "+st.Dir+"/.env"), env)
+		fmt.Fprintf(a.Stdout, "%s %s\n", s.Bold("# compose:"), stack.Source(st.Ref))
 		return "🧪 nada instalado (dry-run)", nil
 	}
 
 	a.Logf("%s", s.Step(2, 5, "Pastas"))
 	own := fmt.Sprintf("%d:%d", st.UID, st.GID)
 	dirs := []string{st.Media + "/Movies", st.Media + "/Shows", st.Media + "/musicas",
-		st.Media + "/jogos/roms", st.Media + "/jogos/bios", st.Media + "/saves", st.Data + "/caddy"}
+		st.Media + "/jogos/roms", st.Media + "/jogos/bios", st.Media + "/saves", st.Data + "/proxy"}
 	quoted := make([]string, len(dirs))
 	for i, d := range dirs {
 		quoted[i] = run.Quote(d)
 	}
 	script := strings.Join([]string{
-		sudo + "install -d -m 700 " + dir(a),
+		sudo + "install -d -m 700 " + run.Quote(st.Dir),
 		sudo + "mkdir -p " + strings.Join(quoted, " "),
 		sudo + "chown " + own + " " + run.Quote(st.Media) + " " + strings.Join(quoted[:6], " "),
 		sudo + "chown -R " + own + " " + run.Quote(st.Data),
@@ -201,63 +187,63 @@ func serverUp(a *app.App, c *cobra.Command, o serverOptions, tmdb, admin string,
 	}
 	a.Logf("   %s mídia em %s, dados em %s", s.Green("✔"), st.Media, st.Data)
 
-	a.Logf("%s", s.Step(3, 5, "Arquivos e senha"))
+	a.Logf("%s", s.Step(3, 5, "Infra e senha"))
+	// o repo da versão pedida (infra/ + o código pro build), trocado de uma vez
+	src := run.Quote(st.Dir + "/src")
+	fetch := "set -e; tmp=$(" + sudo + "mktemp -d " + run.Quote(st.Dir+"/.src-XXXXXX") + "); " +
+		"curl -fsSL " + run.Quote(stack.Source(st.Ref)) + " | " + sudo + "tar -xz --strip-components 1 -C \"$tmp\"; " +
+		sudo + "rm -rf " + src + "; " + sudo + "mv \"$tmp\" " + src + "; " + sudo + "chmod 755 " + src
+	if _, err := a.SSH(fetch, ""); err != nil {
+		return "", fmt.Errorf("não baixei o infra/ de %s: %v", st.Ref, err)
+	}
 	write := func(name, content, mode string) error {
-		_, err := a.SSH(sudo+"sh -c 'umask 077; cat > "+dir(a)+"/"+name+" && chmod "+mode+" "+dir(a)+"/"+name+"'", content)
+		path := run.Quote(st.Dir + "/" + name)
+		_, err := a.SSH(sudo+"sh -c 'umask 077; cat > "+path+" && chmod "+mode+" "+path+"'", content)
 		return err
 	}
-	if err := write("compose.yml", compose, "644"); err != nil {
+	if err := write(".env", env, "644"); err != nil {
 		return "", err
-	}
-	if caddy != "" {
-		if err := write("Caddyfile", caddy, "644"); err != nil {
-			return "", err
-		}
 	}
 	if err := write("options.json", string(opts)+"\n", "644"); err != nil {
 		return "", err
 	}
 	password := ""
-	if _, err := a.SSH(sudo+"test -f "+dir(a)+"/server.env", ""); err != nil {
+	if _, err := a.SSH(sudo+"test -f "+run.Quote(st.Dir+"/server.env"), ""); err != nil {
 		password = stack.Password()
 		if err := write("server.env", stack.ServerEnv(admin, password, tmdb), "600"); err != nil {
 			return "", err
 		}
 	} else if tmdb != "" {
-		a.Logf("   %s --tmdb-key ignorada: server.env já existe (edite %s/server.env)", s.Yellow("⚠"), dir(a))
+		a.Logf("   %s --tmdb-key ignorada: server.env já existe (edite %s/server.env)", s.Yellow("⚠"), st.Dir)
 	}
-	a.Logf("   %s %s", s.Green("✔"), dir(a))
+	a.Logf("   %s %s (infra/ de %s)", s.Green("✔"), st.Dir, st.Ref)
 
 	a.Logf("%s", s.Step(4, 5, "Imagem"))
-	dc := sudo + "docker compose -f " + dir(a) + "/compose.yml"
+	dc := compose(a)
 	if st.Build() {
-		a.Logf("   buildando %s#%s (uns minutos na 1ª vez)", stack.Repo, st.Ref)
-		code, err := a.Exec.Run(app.ShellArgs(cfg.SSH, sudo+"docker build -t "+stack.LocalImage+
-			" --build-arg VERSION="+run.Quote(st.Ref)+" "+run.Quote(stack.Repo+"#"+st.Ref))...)
-		if err != nil || code != 0 {
+		a.Logf("   buildando do código de %s (uns minutos na 1ª vez)", st.Ref)
+		if code, err := a.Exec.Run(app.ShellArgs(cfg.SSH, dc+" build --build-arg VERSION="+run.Quote(st.Ref))...); err != nil || code != 0 {
 			return "", fmt.Errorf("build da imagem falhou (exit %d): pouca memória? use --image", code)
 		}
 	} else if code, err := a.Exec.Run(app.ShellArgs(cfg.SSH, dc+" pull")...); err != nil || code != 0 {
-		return "", fmt.Errorf("não baixou a imagem %s", st.Image)
+		return "", fmt.Errorf("não baixei a imagem %s", st.Image)
 	}
 
 	a.Logf("%s", s.Step(5, 5, "Subindo"))
-	if code, err := a.Exec.Run(app.ShellArgs(cfg.SSH, dc+" up -d --remove-orphans")...); err != nil || code != 0 {
+	if code, err := a.Exec.Run(app.ShellArgs(cfg.SSH, dc+" up -d --no-build --remove-orphans")...); err != nil || code != 0 {
 		return "", errors.New("docker compose up falhou: arkflix server logs")
 	}
-	sp := s.Spin(a.Stderr, "esperando o /health")
-	health := fmt.Sprintf("for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:%d/health && exit 0; sleep 2; done; exit 1", st.Port)
-	_, herr := a.SSH(health, "")
-	sp.End(herr == nil, map[bool]string{true: "servidor no ar", false: "o /health não respondeu: arkflix server logs"}[herr == nil])
+	sp := s.Spin(a.Stderr, "esperando o arkflix-server ficar saudável")
+	wait := "for i in $(seq 1 60); do [ \"$(" + sudo + "docker inspect -f '{{.State.Health.Status}}' arkflix-server 2>/dev/null)\" = healthy ] && exit 0; sleep 2; done; exit 1"
+	_, herr := a.SSH(wait, "")
+	sp.End(herr == nil, map[bool]string{true: "servidor no ar, atrás do proxy", false: "não ficou saudável: arkflix server logs"}[herr == nil])
 
-	url := fmt.Sprintf("http://127.0.0.1:%d/app/ (túnel: ssh -L %d:127.0.0.1:%d <servidor>)", st.Port, st.Port, st.Port)
-	if st.Domain != "" {
-		url = "https://" + st.Domain + "/app/"
-	} else if o.Public {
-		url = fmt.Sprintf("http://<ip-do-servidor>:%d/app/", st.Port)
-	}
 	out := a.Out()
-	rows := [][2]string{{"endereço", out.Bold(url)}, {"arquivos", dir(a)}, {"mídia", st.Media}, {"dados", st.Data}}
+	rows := [][2]string{{"endereço", out.Bold(st.URL())}}
+	if tunnel := st.Tunnel(); tunnel != "" {
+		rows = append(rows, [2]string{"túnel", out.Dim(tunnel)})
+	}
+	rows = append(rows, [2]string{"arquivos", st.Dir}, [2]string{"mídia", st.Media}, [2]string{"dados", st.Data})
 	if password != "" {
 		rows = append(rows, [2]string{"admin", admin}, [2]string{"senha", out.Yellow(password) + out.Dim("  (anote: só aparece agora)")})
 	} else {
@@ -269,12 +255,12 @@ func serverUp(a *app.App, c *cobra.Command, o serverOptions, tmdb, admin string,
 	return out.Box("arkflix server", rows), nil
 }
 
-// installDocker: Docker do apt (Ubuntu/Debian) + git, que o build usa.
+// installDocker: Docker do apt (Ubuntu/Debian).
 func installDocker(a *app.App) error {
 	sudo := a.Sudo()
-	a.Logf("   instalando docker.io, docker-compose-v2 e git (apt)")
+	a.Logf("   instalando docker.io e docker-compose-v2 (apt)")
 	cmd := "command -v apt-get >/dev/null || { echo 'sem apt: instale o Docker e rode de novo' >&2; exit 1; }; " +
-		sudo + "apt-get update -qq && " + sudo + "env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io docker-compose-v2 git >/dev/null && " +
+		sudo + "apt-get update -qq && " + sudo + "env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io docker-compose-v2 curl >/dev/null && " +
 		sudo + "systemctl enable --now docker"
 	code, err := a.Exec.Run(app.ShellArgs(a.Config().SSH, cmd)...)
 	if err != nil || code != 0 {
@@ -283,12 +269,14 @@ func installDocker(a *app.App) error {
 	return nil
 }
 
-// dir: a pasta do servidor (compose.yml, Caddyfile, server.env e options.json,
-// as opções da última subida, pra rodar de novo sem repetir).
+// dir: a pasta do servidor (src/ com o infra/, .env, server.env e options.json).
 func dir(a *app.App) string { return a.Config().Dir() }
 
+// compose: o docker compose do infra/ baixado, com o .env do servidor.
 func compose(a *app.App) string {
-	return a.Sudo() + "docker compose -f " + dir(a) + "/compose.yml"
+	d := dir(a)
+	return a.Sudo() + "docker compose -p arkflix -f " + run.Quote(d+"/src/infra/compose.yml") +
+		" --env-file " + run.Quote(d+"/.env")
 }
 
 func cmdServerStatus(a *app.App) *cobra.Command {

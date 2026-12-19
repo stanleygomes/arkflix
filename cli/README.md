@@ -5,7 +5,7 @@ download music and movies, send ROMs, sync an external drive, back up emulator
 saves, and install or administer `arkflix-server`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/stanleygomes/arkflix/master/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/stanleygomes/arkflix/master/install.sh | bash -s -- --cli
 arkflix config      # asks for the SSH server and folders, tests the connection
 arkflix help
 ```
@@ -38,13 +38,15 @@ Exit codes: `0` ok, `1` error, `2` usage, `3` partial failure.
 
 1. installs Docker if missing (apt);
 2. creates the media folders (`Movies`, `Shows`, `musicas`, `jogos`, `saves`);
-3. writes `compose.yml`, the `Caddyfile` and `server.env` (600, admin password) to `/opt/arkflix`;
-4. builds the image from this repo (or pulls `--image`) and starts it;
-5. waits for `/health` and prints the address and the first password.
+3. downloads [`infra/`](../infra/) from `--ref` to `/opt/arkflix/src` and writes
+   `.env` (options) and `server.env` (600, admin password) next to it;
+4. builds the image (or pulls `--image`) and starts the app behind the proxy;
+5. waits for the health check and prints the address and the first password.
 
-With `--domain`, Caddy serves HTTPS (Let's Encrypt). Without it, the port stays
-on `127.0.0.1` (use an SSH tunnel or `--public`). Running it again updates the
-server and keeps the options and the password.
+The app never publishes a port. With `--domain`, the proxy serves HTTPS on
+80/443; without it, only `127.0.0.1:8080` (SSH tunnel) or the network with
+`--public`. Running it again updates the server and keeps the options and the
+password.
 
 ## Layout
 
@@ -58,7 +60,7 @@ internal/run      process runner (faked in tests)
 internal/media    Chromecast video rules, file helpers
 internal/games    console detection, 7z, CHD, .cue
 internal/lyrics   LRCLIB and audio tags
-internal/stack    server compose.yml and Caddyfile templates
+internal/stack    server options -> infra/.env, admin password
 internal/sysinfo  mount point and disk usage per OS
 ```
 

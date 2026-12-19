@@ -23,7 +23,7 @@ push: `make check-infra` (`bin/sem-infra.sh`; only generic placeholders pass).
 
 `make` targets build, run locally, lint and test. Anything a user does
 (install, start the server, set the admin password, install emulators) is a
-CLI command (`arkflix ...`) or an installer (`install.sh`, `cli/install.sh`).
+CLI command (`arkflix ...`) or the installer (`install.sh`: desktop, `--cli` or `--server`).
 Docs show `make` only in development sections.
 
 ## CLI (cli/)
@@ -96,6 +96,16 @@ Docs show `make` only in development sections.
   `src/styles/noemi-ui/` (`base` layer; the web depends on no other repo).
 - `ARKFLIX_WEB_BASE` (`/` or `/app/`) sets the base path. Changed the web?
   `make web-check`.
+
+## Infrastructure (infra/)
+
+- Everything that runs on a server lives in `infra/`: `Dockerfile`,
+  `compose.yml` and the reverse proxy (`proxy/Caddyfile`). The CLI only fills
+  `.env`/`server.env` and runs it; never generate compose or proxy config in Go.
+- The app never publishes a port; only the proxy does. Containers stay
+  non-root, `cap_drop: [ALL]`, `no-new-privileges`, with memory limits.
+- Generic values only (`example.com`); per-server values go in `.env` on the
+  server. Changed it? `make check-infra` and an `arkflix server up` test.
 
 ## Server (server/)
 

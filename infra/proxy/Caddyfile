@@ -1,0 +1,38 @@
+# Reverse proxy in front of arkflix-server. The site comes from ARKFLIX_SITE:
+# a domain gets HTTPS from Let's Encrypt (renewed by Caddy, no certbot);
+# "http://" serves plain HTTP for local use or an SSH tunnel.
+{
+	# non-root container: listen on high ports, Docker maps 80/443 to them
+	http_port 8080
+	https_port 8443
+	admin off
+}
+
+{$ARKFLIX_SITE} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	redir / /app/ 302
+
+	reverse_proxy arkflix-server:8097 {
+		# streaming and large uploads: no response buffering, long reads
+		flush_interval -1
+		transport http {
+			read_timeout 10m
+			write_timeout 10m
+		}
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
