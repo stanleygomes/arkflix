@@ -4,7 +4,7 @@
 #   docs, chore, test, ci, refactor, style, build sozinhos: sem release
 #
 # Só entram no changelog (e decidem a versão) os commits que tocam desktop/ ou
-# web/: o servidor tem ciclo próprio.
+# web/ ou cli/: o servidor tem ciclo próprio.
 #
 # Uso: bin/release.sh                      # mostra a versão e o changelog
 #      bin/release.sh --publish            # cria a tag vX.Y.Z e a release (CI)
@@ -62,7 +62,7 @@ while IFS=$'\x1f' read -r -d $'\x1e' hash subject body; do
   else
     section[other]+="$line"$'\n'
   fi
-done < <(git log --no-merges --format='%H%x1f%s%x1f%b%x1e' "$range" -- desktop web)
+done < <(git log --no-merges --format='%H%x1f%s%x1f%b%x1e' "$range" -- desktop web cli)
 
 if ((bump == 0)) && [[ -z $forced ]]; then
   echo "nada a lançar desde ${last:-o começo} (só docs/chore/test/ci, ou só server/)"
