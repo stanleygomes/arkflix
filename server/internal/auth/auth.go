@@ -73,11 +73,15 @@ const (
 	KindRomMClient  = "client"       // client token do RomM (rmm_...), não expira
 	KindSubsonic    = "subsonic"     // apiKey do OpenSubsonic
 	KindCast        = "cast"         // token de stream pro Chromecast: só lê um item (Name = id), expira logo
+	KindAPI         = "api"          // token de API (CLI, agentes): só a /api/v1, não expira, Client = nome
 )
 
 // CastPrefix vai na frente do token de cast: dá pra reconhecê-lo sem ir ao banco
 // (o CORS libera qualquer origem só pra ele, que já é a credencial do item).
 const CastPrefix = "cast_"
+
+// APIPrefix vai na frente do token de API (o da CLI e dos agentes).
+const APIPrefix = "ark_"
 
 // Auth confere senhas e tokens.
 type Auth struct {

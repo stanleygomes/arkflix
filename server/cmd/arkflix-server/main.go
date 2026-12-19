@@ -90,6 +90,8 @@ func run(args []string) error {
 		return user(ctx, au, rest[1:])
 	case "import":
 		return importer.Run(ctx, d, rest[1:])
+	case "token":
+		return apiToken(ctx, au, rest[1:])
 	}
 	return fmt.Errorf("comando desconhecido: %s", rest[0])
 }
@@ -214,4 +216,27 @@ func user(ctx context.Context, au *auth.Auth, args []string) error {
 		return au.DeleteUser(ctx, u.ID)
 	}
 	return fmt.Errorf("user %s: desconhecido", args[0])
+}
+
+// apiToken: token de API novo pro usuário, impresso na saída (a CLI usa via
+// docker exec: quem entra no servidor já pode tudo, não precisa de senha).
+func apiToken(ctx context.Context, au *auth.Auth, args []string) error {
+	if len(args) < 1 {
+		return errors.New("token <usuário> [nome]")
+	}
+	u, err := au.UserByName(ctx, args[0])
+	if err != nil {
+		return fmt.Errorf("usuário %s: %w", args[0], err)
+	}
+	name := "arkflix cli"
+	if len(args) > 1 {
+		name = strings.Join(args[1:], " ")
+	}
+	t, err := au.NewToken(ctx, auth.Token{UserID: u.ID, Kind: auth.KindAPI, Client: name, Device: "server",
+		DeviceID: auth.RandomHex(8)}, auth.APIPrefix, 0)
+	if err != nil {
+		return err
+	}
+	fmt.Println(t.Token)
+	return nil
 }

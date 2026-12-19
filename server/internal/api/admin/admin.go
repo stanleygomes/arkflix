@@ -1,5 +1,6 @@
-// Package admin é a API própria do arkflix-server (/api/v1): status, scan,
-// usuários, envio de arquivo, esconder item (com restaurar) e listas. O
+// Package admin é a API própria do arkflix-server (/api/v1): login com token
+// de API, status, métricas, scan, busca, usuários, envio de arquivo, esconder
+// item (com restaurar) e listas. O
 // contrato é o OpenAPI em /api/v1/openapi.json (Swagger UI em /api/v1/docs).
 package admin
 
@@ -28,6 +29,7 @@ type api struct {
 	d       *deps.Deps
 	lists   *lists.Lists
 	started time.Time
+	guard   *guard // senhas erradas no login da API
 }
 
 // quem pode chamar a rota
@@ -44,7 +46,7 @@ type handlerFunc func(w http.ResponseWriter, r *http.Request, u *auth.User)
 
 // New monta o handler de /api/v1/.
 func New(d *deps.Deps) http.Handler {
-	a := &api{d: d, lists: lists.New(d.Store), started: time.Now().UTC()}
+	a := &api{d: d, lists: lists.New(d.Store), started: time.Now().UTC(), guard: &guard{}}
 	mux := http.NewServeMux()
 	for _, rt := range a.routes() {
 		mux.HandleFunc(rt.Method+" "+Prefix+rt.Path, a.wrap(rt.Level, rt.Fn))
@@ -92,7 +94,7 @@ func (a *api) wrap(lv level, fn handlerFunc) http.HandlerFunc {
 }
 
 // tokens que valem aqui: os que o servidor já emite pros clientes
-var tokenKinds = []string{auth.KindJellyfin, auth.KindRomM, auth.KindRomMClient, auth.KindSubsonic}
+var tokenKinds = []string{auth.KindAPI, auth.KindJellyfin, auth.KindRomM, auth.KindRomMClient, auth.KindSubsonic}
 
 func (a *api) authenticate(r *http.Request) *auth.User {
 	tok := requestToken(r)

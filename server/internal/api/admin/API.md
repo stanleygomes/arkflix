@@ -19,6 +19,26 @@ Não edite este arquivo pra listar rota: mude `routes.go` e o OpenAPI acompanha.
   `?api_key=<token>` (pra `<img src>`). Sem token: `401`; rota de admin com
   usuário comum: `403`.
 
+## Token de API (CLI e agentes)
+
+- `POST /auth/login {username, password, name?}` → `201 {id, name, token,
+  user}`. Token `ark_...`, não expira, só vale na `/api/v1`. Dez senhas erradas
+  por endereço em 10 min = `429`.
+- `GET /tokens` lista os do usuário (sem o valor; `current` = o da chamada),
+  `POST /tokens {name}` cria outro, `DELETE /tokens/{id}` revoga (`current` =
+  o da chamada).
+- Sem senha, de dentro do servidor: `arkflix-server token <usuário> [nome]`
+  imprime um token novo (a CLI usa via `docker exec`).
+
+## Acervo e métricas
+
+- `GET /items?q=&kind=&parent=&platform=&limit=&offset=` → `{total, items}`.
+  Sem `kind` nem `parent`: filmes, séries, artistas, álbuns e ROMs. `kind`
+  aceita lista (`movie,series`).
+- `GET /items/{id}`: detalhe; `path` (relativo à biblioteca) só pro admin.
+- `GET /metrics` (admin): processo, banco, disco de cada pasta, contagem por
+  tipo, usuários ativos nos últimos 15 min, tokens de API e o último scan.
+
 ## Escondidos
 
 `POST /items/{id}/hide` (admin, exige `--writable`) move o item pra pasta de

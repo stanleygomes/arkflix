@@ -23,11 +23,16 @@ func (a *api) routes() []route {
 	return []route{
 		{Method: "GET", Path: "/info", Level: public, Tag: "servidor", Summary: "Produto, versão, nome e se escreve em disco", Fn: a.info},
 		{Method: "GET", Path: "/me", Level: user, Tag: "servidor", Summary: "Usuário do token", Fn: a.me},
+		{Method: "POST", Path: "/auth/login", Level: public, Tag: "auth", Summary: "Usuário e senha -> token de API (não expira; revogue com DELETE /tokens/{id})", Fn: a.login, Body: "Login", Status: 201},
+		{Method: "GET", Path: "/tokens", Level: user, Tag: "auth", Summary: "Tokens de API do usuário (sem o valor)", Fn: a.listTokens},
+		{Method: "POST", Path: "/tokens", Level: user, Tag: "auth", Summary: "Cria outro token de API pro mesmo usuário", Fn: a.createToken, Body: "NewToken", Status: 201},
+		{Method: "DELETE", Path: "/tokens/{id}", Level: user, Tag: "auth", Summary: "Revoga um token de API (current = o desta chamada)", Fn: a.revokeToken, Status: 204},
 		{Method: "GET", Path: "/openapi.json", Level: public, Tag: "servidor", Summary: "Este contrato (OpenAPI 3)", Fn: a.openapi},
 		{Method: "GET", Path: "/docs", Level: public, Tag: "servidor", Summary: "Swagger UI", Fn: a.docs},
 		{Method: "GET", Path: "/docs/{file}", Level: public, Tag: "servidor", Summary: "Arquivos do Swagger UI (embutidos)", Fn: a.docsFile},
 
 		{Method: "GET", Path: "/status", Level: admin, Tag: "admin", Summary: "Bibliotecas, scan, metadados e quem está usando", Fn: a.status},
+		{Method: "GET", Path: "/metrics", Level: admin, Tag: "admin", Summary: "Processo, banco, disco, acervo e uso", Fn: a.metrics},
 		{Method: "POST", Path: "/scan", Level: admin, Tag: "admin", Summary: "Dispara o scan", Fn: a.scan, Status: 202},
 		{Method: "GET", Path: "/users", Level: admin, Tag: "admin", Summary: "Lista usuários", Fn: a.users},
 		{Method: "POST", Path: "/users", Level: admin, Tag: "admin", Summary: "Cria usuário", Fn: a.createUser, Body: "NewUser", Status: 201},
@@ -36,6 +41,8 @@ func (a *api) routes() []route {
 		{Method: "GET", Path: "/platforms", Level: admin, Tag: "admin", Summary: "Consoles do acervo", Fn: a.platforms},
 		{Method: "POST", Path: "/upload", Level: admin, Tag: "arquivos", Summary: "Envia arquivo pra pasta certa (exige writable)", Fn: a.upload, Multipart: true, Status: 201},
 
+		{Method: "GET", Path: "/items", Level: user, Tag: "acervo", Summary: "Busca no acervo (q, kind, parent, platform, limit, offset)", Fn: a.search},
+		{Method: "GET", Path: "/items/{id}", Level: user, Tag: "acervo", Summary: "Item com detalhes (caminho só pro admin)", Fn: a.itemDetail},
 		{Method: "POST", Path: "/items/{id}/hide", Level: admin, Tag: "arquivos", Summary: "Esconde o item (move pra pasta de escondidos; exige writable)", Fn: a.hide, Status: 204},
 		{Method: "POST", Path: "/items/{id}/refresh", Level: admin, Tag: "arquivos", Summary: "Busca os metadados do item de novo", Fn: a.refresh, Status: 202},
 		{Method: "POST", Path: "/items/{id}/cast", Level: user, Tag: "cinema", Summary: "Link de stream pro Chromecast: token curto, só leitura e só deste item", Fn: a.cast},

@@ -11,6 +11,8 @@ import (
 
 var schemas = map[string]any{
 	"Error":     obj(map[string]any{"error": str()}),
+	"Login":     obj(map[string]any{"username": str(), "password": str(), "name": str()}),
+	"NewToken":  obj(map[string]any{"name": str()}),
 	"NewUser":   obj(map[string]any{"name": str(), "password": str(), "admin": map[string]any{"type": "boolean"}}),
 	"UserPatch": obj(map[string]any{"password": str(), "admin": map[string]any{"type": "boolean"}}),
 	"NewList":   obj(map[string]any{"name": str(), "comment": str(), "public": map[string]any{"type": "boolean"}}),
@@ -76,7 +78,7 @@ func (a *api) spec() map[string]any {
 			"schemas": schemas,
 			"securitySchemes": map[string]any{"bearer": map[string]any{
 				"type": "http", "scheme": "bearer",
-				"description": "Token de qualquer login do servidor (Jellyfin em /cinema, RomM em /games, Subsonic em /music).",
+				"description": "Token de API (POST /auth/login) ou de qualquer login do servidor (Jellyfin em /cinema, RomM em /games, Subsonic em /music).",
 			}},
 		},
 	}
