@@ -1,6 +1,6 @@
 // Package emuinstall instala e atualiza os emuladores e os cores do RetroArch
 // pelo próprio app. Linux: Flatpaks do Flathub + cores do buildbot do libretro
-// (o mesmo do make emulators). Windows: os pacotes portáteis oficiais em
+// (o mesmo do arkflix emulators). Windows: os pacotes portáteis oficiais em
 // %LOCALAPPDATA%\Programs. macOS: os .app oficiais em ~/Applications.
 //
 // Tudo que toca o mundo (HTTP, comandos, sistema, pasta pessoal) fica no

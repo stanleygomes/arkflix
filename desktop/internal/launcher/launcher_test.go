@@ -47,7 +47,7 @@ func TestRetroArch(t *testing.T) {
 func TestMissingCore(t *testing.T) {
 	spec := setup(t)
 	nes, _ := catalog.Find("nes")
-	if _, err := launcher.Command(nes, "/roms/smb.zip", spec, nil); err == nil || !strings.Contains(err.Error(), "make emulators") {
+	if _, err := launcher.Command(nes, "/roms/smb.zip", spec, nil); err == nil || !strings.Contains(err.Error(), "arkflix emulators") {
 		t.Fatalf("core ausente devia dizer como instalar: %v", err)
 	}
 }

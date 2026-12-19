@@ -34,7 +34,7 @@ var executables = map[string]string{
 }
 
 // FlatpakCores é a pasta de cores do RetroArch do Flatpak (o "Online Updater"
-// dele baixa pra cá; o make emulators também).
+// dele baixa pra cá; o arkflix emulators também).
 func FlatpakCores() string {
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, ".var", "app", Flatpaks[catalog.RetroArch], "config", "retroarch", "cores")
@@ -87,10 +87,10 @@ func program(emu string, spec Spec) ([]string, error) {
 	}
 	id := Flatpaks[emu]
 	if _, err := exec.LookPath("flatpak"); err != nil {
-		return nil, errors.New("falta o Flatpak: rode make emulators")
+		return nil, errors.New("falta o Flatpak: rode arkflix emulators")
 	}
 	if !installed(id) {
-		return nil, fmt.Errorf("%s não instalado: rode make emulators", id)
+		return nil, fmt.Errorf("%s não instalado: rode arkflix emulators", id)
 	}
 	return []string{"flatpak", "run", id}, nil
 }
@@ -139,7 +139,7 @@ func Command(sys catalog.System, rom string, spec Spec, resume *Resume) ([]strin
 		}
 		core := CorePath(cores, name, spec.goos())
 		if _, err := os.Stat(core); err != nil {
-			hint := "rode make emulators"
+			hint := "rode arkflix emulators"
 			if spec.goos() != "linux" {
 				hint = "baixe pelo menu do RetroArch (Online Updater › Core Downloader)"
 			}

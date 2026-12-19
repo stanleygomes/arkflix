@@ -5,6 +5,7 @@
 //	arkflix                      # janela desktop (build com -tags desktop)
 //	arkflix --web 127.0.0.1:8484 # mesma interface no navegador
 //	arkflix --smoke              # abre escondido, espera a tela e sai (teste)
+//	arkflix library | sync | ... # linha de comando do acervo (arkflix help)
 //
 // Os jogos abrem nos Flatpaks do RetroArch, PPSSPP e PCSX2; --bin e --cores
 // trocam por executáveis e cores próprios. --data: configurações e estado. --fixture monta um ambiente falso (testes de ponta a ponta).
@@ -24,6 +25,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/stanleygomes/arkflix/cli"
 	"github.com/stanleygomes/arkflix/desktop/internal/bt"
 	"github.com/stanleygomes/arkflix/desktop/internal/core"
 	"github.com/stanleygomes/arkflix/desktop/internal/fixture"
@@ -150,6 +152,11 @@ func minPlay(f flags) time.Duration {
 }
 
 func main() {
+	// `arkflix <comando>` (library, sync, music...) é a linha de comando do
+	// acervo (cli/); sem comando, ou com flag, abre o app.
+	if cli.Handles(os.Args[1:], emulatorsCommand) {
+		os.Exit(cli.Run(os.Args[1:], version, emulatorsCommand))
+	}
 	log.SetFlags(0)
 	f := parseFlags()
 	store, emu, err := openStore(f)
