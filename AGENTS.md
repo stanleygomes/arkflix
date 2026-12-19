@@ -142,4 +142,7 @@ in steps also goes to `master`. Only the step that completes a change uses
 - Releases are **manual** (Actions > release > Run workflow; empty version =
   automatic from commit types). Only commits touching `desktop/`, `web/` or
   `cli/` count: `feat` = minor, `fix`/`perf` = patch.
+- The web app deploy is **manual** too (Actions > deploy-web; `dry_run` only
+  checks). Account and project come from GitHub secrets; logs are public, so
+  `deploy_web.py` never prints an address, an id or an API response.
 - `make release-binaries` publishes binaries to GitHub: only when the owner asks.

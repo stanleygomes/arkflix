@@ -1,0 +1,54 @@
+# Só manual (Actions > deploy-web > Run workflow): testa o web e publica a pasta
+# web/ em produção. Push nunca publica (a hospedagem conta os deploys do dia).
+# Conta e projeto ficam em secrets; o log é público, então o script não imprime
+# endereço, id nem resposta da API.
+name: deploy-web
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Publicar mesmo se nada mudou"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Só conferir os secrets e se há mudança (não publica)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Testes e build
+        working-directory: web
+        run: npm ci --no-audit --no-fund && npm run check
+      - name: Publicar
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          FORCE: ${{ inputs.force }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=()
+          [ "$FORCE" = true ] && args+=(--force)
+          [ "$DRY_RUN" = true ] && args+=(--dry-run)
+          python3 .github/scripts/deploy_web.py "${args[@]}"
