@@ -1,0 +1,14 @@
+# Gerado pelo `arkflix server up`.
+{
+	http_port 8080
+	https_port 8443
+{{- if .Email}}
+	email {{.Email}}
+{{- end}}
+}
+
+{{.Domain}} {
+	encode zstd gzip
+	redir / /app/ 302
+	reverse_proxy arkflix-server:8097
+}

@@ -1,0 +1,110 @@
+package commands
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/stanleygomes/arkflix/cli/internal/app"
+)
+
+// Grupos do help, na ordem em que aparecem.
+var groups = []*cobra.Group{
+	{ID: "hd", Title: "Acervo no HD"},
+	{ID: "send", Title: "Baixar e enviar pro servidor"},
+	{ID: "server", Title: "Sincronizar com o servidor"},
+	{ID: "admin", Title: "Instalar e administrar o servidor"},
+	{ID: "setup", Title: "Configuração"},
+}
+
+// Handles diz se os argumentos são da CLI (e não flags do app).
+func Handles(args []string, extra ...func(*app.App) *cobra.Command) bool {
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		return false
+	}
+	switch args[0] {
+	case "help", "completion", "__complete", "__completeNoDesc":
+		return true
+	}
+	for _, c := range newRoot(&app.App{}, extra...).Commands() {
+		if c.Name() == args[0] {
+			return true
+		}
+	}
+	return false
+}
+
+// Execute roda os argumentos e devolve o exit code.
+func Execute(a *app.App, args []string, extra ...func(*app.App) *cobra.Command) int {
+	root := newRoot(a, extra...)
+	root.SetArgs(args)
+	root.SetIn(a.Stdin)
+	root.SetOut(a.Stdout)
+	root.SetErr(a.Stderr)
+	err := root.Execute()
+	var usage app.UsageError
+	var partial app.PartialError
+	switch {
+	case err == nil:
+		return app.ExitOK
+	case errors.As(err, &partial):
+		fmt.Fprintln(a.Stdout, partial.Msg)
+		a.Logf("⚠️ terminou com falha parcial")
+		return app.ExitPartial
+	case errors.As(err, &usage), isCobraUsage(err):
+		fmt.Fprintf(a.Stderr, "❌ %v\n   Ajuda: arkflix %s --help\n", err, firstWord(args))
+		return app.ExitUsage
+	default:
+		fmt.Fprintf(a.Stderr, "❌ %v\n", err)
+		return app.ExitError
+	}
+}
+
+// isCobraUsage: flag ou comando desconhecido, argumento faltando.
+func isCobraUsage(err error) bool {
+	msg := err.Error()
+	for _, s := range []string{"unknown command", "unknown flag", "unknown shorthand", "accepts ", "requires at least", "invalid argument", "flag needs an argument"} {
+		if strings.Contains(msg, s) {
+			return true
+		}
+	}
+	return false
+}
+
+func firstWord(args []string) string {
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		return args[0]
+	}
+	return ""
+}
+
+// newRoot monta a árvore de comandos. Os RunE chamam funções que devolvem o
+// resumo (vai pro stdout) ou um erro.
+func newRoot(a *app.App, extra ...func(*app.App) *cobra.Command) *cobra.Command {
+	root := &cobra.Command{
+		Use:           "arkflix",
+		Short:         "linha de comando do acervo e do servidor",
+		SilenceErrors: true,
+		SilenceUsage:  true,
+		Version:       a.Version,
+		RunE:          func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+	root.AddGroup(groups...)
+	root.SetHelpFunc(func(cmd *cobra.Command, args []string) { helpFunc(a, cmd, args) })
+	root.CompletionOptions.HiddenDefaultCmd = true
+	for _, c := range []*cobra.Command{
+		cmdLibrary(a), cmdConvert(a), cmdOptimize(a),
+		cmdDownload(a), cmdMovie(a), cmdMusic(a), cmdLyrics(a), cmdGames(a),
+		cmdSync(a), cmdSaves(a), cmdMount(a), cmdUmount(a), cmdHealth(a),
+		cmdServer(a), cmdConfig(a), cmdDoctor(a),
+	} {
+		root.AddCommand(c)
+	}
+	// comandos de quem embute a CLI (o app desktop põe o `emulators`)
+	for _, mk := range extra {
+		root.AddCommand(mk(a))
+	}
+	return root
+}

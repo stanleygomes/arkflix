@@ -1,0 +1,137 @@
+package commands
+
+import (
+	"bytes"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stanleygomes/arkflix/cli/internal/app"
+	"github.com/stanleygomes/arkflix/cli/internal/config"
+)
+
+// fake grava o que seria executado e nunca roda nada.
+type fake struct{ calls [][]string }
+
+func (f *fake) Run(args ...string) (int, error) {
+	f.calls = append(f.calls, args)
+	return 0, nil
+}
+
+func (f *fake) Output(_ io.Reader, args ...string) (string, error) {
+	f.calls = append(f.calls, args)
+	return "", nil
+}
+
+func (f *fake) LookPath(name string) (string, error) { return "/usr/bin/" + name, nil }
+
+func newApp(t *testing.T, c *config.Config) (*app.App, *fake, *bytes.Buffer, *bytes.Buffer) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "cli.json")
+	if c != nil {
+		if err := config.Save(path, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := &fake{}
+	var out, errb bytes.Buffer
+	return &app.App{CfgPath: path, Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb, Exec: f, Version: "test"}, f, &out, &errb
+}
+
+func TestHandles(t *testing.T) {
+	for args, want := range map[string]bool{"": false, "--web": false, "sync": true, "help": true, "config show": true, "nada": false} {
+		if got := Handles(strings.Fields(args)); got != want {
+			t.Errorf("Handles(%q) = %v", args, got)
+		}
+	}
+}
+
+func TestHelpShowsGroupsAndConfigState(t *testing.T) {
+	a, _, out, _ := newApp(t, nil)
+	if code := Execute(a, []string{"help"}); code != app.ExitOK {
+		t.Fatalf("exit %d", code)
+	}
+	for _, want := range []string{"Acervo no HD", "Sincronizar com o servidor", "server", "sync", "ainda não configurado"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("help sem %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out.String(), "abre o app") {
+		t.Error("CLI sozinha não abre app")
+	}
+}
+
+func TestNeedsConfigOutsideTerminal(t *testing.T) {
+	a, f, _, errb := newApp(t, nil)
+	if code := Execute(a, []string{"sync"}); code != app.ExitError || !strings.Contains(errb.String(), "arkflix config") {
+		t.Fatalf("exit %d: %s", code, errb)
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("não devia rodar nada: %v", f.calls)
+	}
+}
+
+func TestUsageErrors(t *testing.T) {
+	a, _, _, errb := newApp(t, config.Default())
+	if code := Execute(a, []string{"sync", "--nada"}); code != app.ExitUsage {
+		t.Errorf("flag desconhecida: exit %d %s", code, errb)
+	}
+	if code := Execute(a, []string{"config", "set", "remote_sudo", "talvez"}); code != app.ExitUsage {
+		t.Errorf("valor inválido: exit %d", code)
+	}
+}
+
+func TestConfigSet(t *testing.T) {
+	a, _, out, _ := newApp(t, nil)
+	if code := Execute(a, []string{"config", "set", "ssh", "meuservidor"}); code != app.ExitOK {
+		t.Fatalf("exit %d", code)
+	}
+	c, err := config.Load(a.CfgPath)
+	if err != nil || c.SSH != "meuservidor" || !strings.Contains(out.String(), "ssh") {
+		t.Fatalf("%+v %v %s", c, err, out)
+	}
+}
+
+func TestSyncDryRunBuildsRsync(t *testing.T) {
+	hd := t.TempDir()
+	os.MkdirAll(filepath.Join(hd, "arkflix-movies-and-shows", "Movies"), 0o755)
+	c := config.Default()
+	c.SSH, c.MediaRoot = "meuservidor", hd
+	a, f, out, _ := newApp(t, c)
+	if code := Execute(a, []string{"sync", "--only", "movies", "--dry-run"}); code != app.ExitOK {
+		t.Fatalf("exit %d", code)
+	}
+	var rsync []string
+	for _, call := range f.calls {
+		if call[0] == "rsync" {
+			rsync = call
+		}
+	}
+	joined := strings.Join(rsync, " ")
+	for _, want := range []string{"--dry-run", "--update", "--rsync-path=sudo rsync", "meuservidor:/var/media/Movies/"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("rsync sem %q: %s", want, joined)
+		}
+	}
+	if strings.Contains(joined, "--delete") {
+		t.Error("sync nunca apaga")
+	}
+	if !strings.Contains(out.String(), "dry-run") {
+		t.Errorf("resumo: %s", out)
+	}
+}
+
+func TestLocalModeSkipsSSH(t *testing.T) {
+	c := config.Default()
+	c.SSH, c.RemoteSudo = app.Local, false
+	a, _, _, _ := newApp(t, c)
+	a.Config()
+	if a.Remote("/x") != "/x" || app.ShellArgs(app.Local, "true")[0] != "sh" {
+		t.Error("modo local não usa ssh")
+	}
+	if args := a.RsyncArgs(false, false, "-a"); args[0] != "rsync" {
+		t.Errorf("sem sudo: %v", args)
+	}
+}

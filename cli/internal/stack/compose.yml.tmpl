@@ -1,0 +1,53 @@
+# Gerado pelo `arkflix server up`: não edite, rode de novo com outras opções.
+# Os dados ficam no host ({{.Data}}, {{.Media}}): recriar o contêiner não perde nada.
+name: arkflix
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  arkflix-server:
+    <<: *logging
+    image: "{{.Image}}"
+    pull_policy: {{if .Build}}never{{else}}missing{{end}}
+    container_name: arkflix-server
+    restart: unless-stopped
+    user: "{{.UID}}:{{.GID}}"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    ports: ["{{if .Domain}}127.0.0.1:{{else}}{{.Bind}}{{end}}{{.Port}}:8097"]
+    env_file: [server.env]
+    environment:
+      ARKFLIX_SERVER_MOVIES: /media/Movies
+      ARKFLIX_SERVER_SHOWS: /media/Shows
+      ARKFLIX_SERVER_MUSIC: /media/musicas
+      ARKFLIX_SERVER_GAMES: /media/jogos
+      ARKFLIX_SERVER_WRITABLE: "1"
+    volumes:
+      - {{.Data}}:/data
+      - {{.Media}}:/media
+{{- if .Domain}}
+
+  # HTTPS automático (Let's Encrypt). Sem root e sem capability: escuta
+  # 8080/8443 no contêiner, o host publica 80/443.
+  caddy:
+    <<: *logging
+    image: caddy:2.11.9-alpine
+    container_name: arkflix-caddy
+    restart: unless-stopped
+    user: "{{.UID}}:{{.GID}}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=16m", "/config:size=4m"]
+    environment:
+      XDG_DATA_HOME: /data
+      XDG_CONFIG_HOME: /config
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - {{.Data}}/caddy:/data
+    ports: ["80:8080", "443:8443", "443:8443/udp"]
+    depends_on: [arkflix-server]
+{{- end}}
