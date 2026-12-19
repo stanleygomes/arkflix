@@ -27,6 +27,7 @@ import (
 	"github.com/stanleygomes/arkflix/server/internal/api/jellyfin"
 	"github.com/stanleygomes/arkflix/server/internal/api/romm"
 	"github.com/stanleygomes/arkflix/server/internal/api/subsonic"
+	"github.com/stanleygomes/arkflix/server/internal/auth"
 	"github.com/stanleygomes/arkflix/server/internal/deps"
 	"github.com/stanleygomes/arkflix/server/internal/emulator"
 )
@@ -63,6 +64,7 @@ func New(d *deps.Deps) http.Handler {
 		}
 	}
 	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r = r.WithContext(auth.WithAddr(r.Context(), r)) // o freio de força bruta conta por endereço
 		if h, ok := hosts[hostName(r.Host)]; ok {
 			h.ServeHTTP(w, r) // domínio do serviço: atende na raiz
 			return

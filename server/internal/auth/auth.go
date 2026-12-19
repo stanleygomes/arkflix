@@ -85,8 +85,9 @@ const APIPrefix = "ark_"
 
 // Auth confere senhas e tokens.
 type Auth struct {
-	st  *store.Store
-	key []byte
+	st    *store.Store
+	key   []byte
+	guard *guard
 }
 
 // New carrega (ou cria) a chave em dataDir/secret.key.
@@ -105,11 +106,11 @@ func New(st *store.Store, dataDir string) (*Auth, error) {
 	if err != nil || len(key) != 32 {
 		return nil, errors.New("secret.key inválida")
 	}
-	return &Auth{st: st, key: key}, nil
+	return &Auth{st: st, key: key, guard: newGuard()}, nil
 }
 
 // NewWithKey é pra testes.
-func NewWithKey(st *store.Store, key []byte) *Auth { return &Auth{st: st, key: key} }
+func NewWithKey(st *store.Store, key []byte) *Auth { return &Auth{st: st, key: key, guard: newGuard()} }
 
 func random(n int) []byte {
 	b := make([]byte, n)
@@ -257,8 +258,23 @@ func (a *Auth) DeleteUser(ctx context.Context, id string) error {
 
 // Login confere nome e senha e marca o último login. Senha guardada só
 // como hash importado (legado ou bcrypt sem a cópia cifrada) é regravada
-// no primeiro login certo.
+// no primeiro login certo. Muitos erros do mesmo endereço: ver guard.go.
 func (a *Auth) Login(ctx context.Context, name, pass string) (*User, error) {
+	return a.guarded(ctx, name, func() (*User, error) { return a.login(ctx, name, pass) })
+}
+
+func (a *Auth) guarded(ctx context.Context, name string, login func() (*User, error)) (*User, error) {
+	if a.guard.blocked(ctx, name) {
+		return nil, ErrBadLogin
+	}
+	u, err := login()
+	if err == nil || errors.Is(err, ErrBadLogin) {
+		a.guard.result(ctx, name, err == nil)
+	}
+	return u, err
+}
+
+func (a *Auth) login(ctx context.Context, name, pass string) (*User, error) {
 	var id string
 	var c creds
 	err := a.st.DB.QueryRowContext(ctx, `SELECT id, pass_hash, pass_enc, COALESCE(legacy_hash,'') FROM users WHERE name = ?`, name).
@@ -284,6 +300,10 @@ func (a *Auth) Login(ctx context.Context, name, pass string) (*User, error) {
 
 // SubsonicToken confere o token do Subsonic: t = md5(senha + s).
 func (a *Auth) SubsonicToken(ctx context.Context, name, token, salt string) (*User, error) {
+	return a.guarded(ctx, name, func() (*User, error) { return a.subsonicToken(ctx, name, token, salt) })
+}
+
+func (a *Auth) subsonicToken(ctx context.Context, name, token, salt string) (*User, error) {
 	pass, id, err := a.password(ctx, name)
 	if err != nil {
 		return nil, err

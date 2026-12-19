@@ -94,6 +94,9 @@ Um usuário vale pras três APIs. A senha fica em bcrypt e também cifrada
 (AES-GCM, chave em `<data>/secret.key`), porque o token do Subsonic é
 `md5(senha+sal)` e só confere com a senha em mãos, como no Navidrome.
 
+Força bruta: 10 senhas erradas no mesmo usuário, ou 50 no total, e o endereço
+fica 15 minutos sem conseguir entrar, em todas as APIs. Quem já tem token segue.
+
 ```sh
 make server
 build/arkflix-server --data /tmp/ark user add stanley --admin   # senha pela entrada
