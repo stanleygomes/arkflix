@@ -89,34 +89,8 @@ func configSet(a *app.App, key, value string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	switch key {
-	case "ssh":
-		c.SSH = value
-	case "remote_media":
-		c.RemoteMedia = strings.TrimRight(value, "/")
-	case "remote_sudo":
-		switch strings.ToLower(value) {
-		case "sim", "s", "yes", "y", "true", "1":
-			c.RemoteSudo = true
-		case "não", "nao", "n", "no", "false", "0":
-			c.RemoteSudo = false
-		default:
-			return "", app.UsageError{Msg: "remote_sudo aceita sim ou não"}
-		}
-	case "media_root":
-		c.MediaRoot = config.ExpandHome(value)
-	case "games_inbox":
-		c.GamesInbox = config.ExpandHome(value)
-	case "mount_dir":
-		c.MountDir = config.ExpandHome(value)
-	case "health":
-		c.Health = config.SplitList(value)
-	case "server_container":
-		c.ServerContainer = value
-	case "romm_container":
-		c.RommContainer = value
-	default:
-		return "", app.UsageError{Msg: fmt.Sprintf("chave desconhecida: %s (arkflix config set --help)", key)}
+	if err := c.Set(key, value); err != nil {
+		return "", app.UsageError{Msg: err.Error()}
 	}
 	if err := config.Save(a.CfgPath, c); err != nil {
 		return "", err
