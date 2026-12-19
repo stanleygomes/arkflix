@@ -69,7 +69,7 @@ check-cli: ## CLI: gofmt, vet, testes com race e build em Linux, macOS e Windows
 	cd cli && test -z "$$(gofmt -l .)" && go vet ./... && go test -race -count=1 ./...
 	cd cli && for t in linux/amd64 linux/arm64 darwin/arm64 windows/amd64; do \
 	  CGO_ENABLED=0 GOOS=$${t%/*} GOARCH=$${t#*/} go build -o /dev/null ./cmd/arkflix || exit 1; done
-	bash -n cli/install.sh
+	bash -n install.sh
 
 ##@ Web (web/)
 
