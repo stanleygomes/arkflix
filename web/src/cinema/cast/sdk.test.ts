@@ -271,6 +271,38 @@ describe('Cast com receptor falso', () => {
     expect(calls.start).toEqual(['e1', 'e2'])
   })
 
+  it('TV não responde ao load: avisa o player local na hora e vira erro após o prazo', async () => {
+    vi.useFakeTimers()
+    try {
+      install()
+      sdk.resetCastForTests()
+      sdk.attachFramework()
+      fw.session = new FakeSession()
+      fw.session.loadMedia.mockImplementationOnce(() => new Promise(() => {}))
+      const sent = vi.fn()
+      void sdk.castItem(item('e1'), 0, false, sent)
+      await vi.waitFor(() => expect(sdk.getCast().phase).toBe('loading'))
+      expect(sent).toHaveBeenCalledOnce()
+      await vi.advanceTimersByTimeAsync(sdk.LOAD_TIMEOUT_MS)
+      expect(sdk.getCast().phase).toBe('error')
+      expect(sdk.getCast().media?.itemId).toBe('e1')
+      expect(calls.logs.map((l) => l.event)).toContain('load-timeout')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('RemotePlayer cego (sessão de outro aparelho): usa o status da mídia da sessão', async () => {
+    await sdk.castItem(item('e1'), 0)
+    const media = fw.session!.media
+    fw.session!.getMediaSession = () => ({ idleReason: null, activeTrackIds: [], editTracksInfo: vi.fn(), media: { ...media, duration: 1200 }, playerState: 'PLAYING', getEstimatedTime: () => 12 }) as any
+    Object.assign(fw.player, { isMediaLoaded: false, playerState: null, mediaInfo: null })
+    fire()
+    expect(sdk.getCast().phase).toBe('playing')
+    expect(sdk.getCast().time).toBe(12)
+    expect(sdk.getCast().media?.itemId).toBe('e1')
+  })
+
   it('session_error encerra a sessão morta pra próxima tentativa reconectar', async () => {
     await sdk.castItem(item('e1'), 0)
     fw.session!.loadMedia.mockRejectedValueOnce({ code: 'session_error', description: 'sessão morta', details: null })

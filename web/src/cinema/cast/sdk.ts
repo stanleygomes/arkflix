@@ -212,21 +212,44 @@ function snapshot() {
   }
   dispatch({ type: 'connection', connected: true })
   const ms = session.getMediaSession()
-  watchIdle(player.playerState, ms?.idleReason ?? null, session)
+  // sessão aberta por outro aparelho: o RemotePlayer às vezes não vê a mídia
+  // nova, mas o status da mídia da sessão já tem; usa ele como reserva
+  const fromMs = !player.isMediaLoaded && !!ms?.media
+  const playerState = (fromMs ? ms?.playerState : player.playerState) ?? 'IDLE'
+  watchIdle(playerState, ms?.idleReason ?? null, session)
+  const duration = player.duration || (fromMs ? (ms?.media?.duration ?? 0) : 0)
   dispatch({
     type: 'player',
     p: {
-      playerState: (player.playerState as 'IDLE' | 'PLAYING' | 'PAUSED' | 'BUFFERING' | null) ?? 'IDLE',
+      playerState: playerState as 'IDLE' | 'PLAYING' | 'PAUSED' | 'BUFFERING',
       idleReason: (ms?.idleReason as 'FINISHED' | 'CANCELLED' | 'INTERRUPTED' | 'ERROR' | null | undefined) ?? null,
-      mediaLoaded: player.isMediaLoaded,
-      time: player.currentTime,
-      duration: player.duration,
+      mediaLoaded: player.isMediaLoaded || fromMs,
+      time: fromMs ? (ms?.getEstimatedTime?.() ?? ms?.currentTime ?? 0) : player.currentTime,
+      duration,
       volume: player.volumeLevel,
       muted: player.isMuted,
       activeTrack: ms?.activeTrackIds?.[0] ?? null,
-      media: mediaFrom(player.mediaInfo, player.duration),
+      media: mediaFrom(fromMs ? ms?.media : player.mediaInfo, duration),
     },
   })
+}
+
+/** Quanto esperar a TV responder ao "toca isso" antes de desistir. */
+export const LOAD_TIMEOUT_MS = 30_000
+
+/** A TV não respondeu nem mandou estado: reconfere e, se seguir preso, vira erro. */
+function loadTimedOut(itemId: string, session: cast.framework.CastSession) {
+  snapshot()
+  if (state.phase !== 'loading' || state.media?.itemId !== itemId) return
+  const ms = session.getMediaSession()
+  castLog('load-timeout', itemId, {
+    playerState: player?.playerState ?? '',
+    mediaLoaded: player?.isMediaLoaded ?? false,
+    msState: ms?.playerState ?? '',
+    msItem: (ms?.media?.customData as CustomData | undefined)?.itemId ?? '',
+    ...sessionInfo(session),
+  })
+  dispatch({ type: 'load-timeout' })
 }
 
 let lastIdle = ''
@@ -323,7 +346,7 @@ async function upcomingEpisodes(item: Item, limit = QUEUE_LIMIT - 1): Promise<It
 }
 
 /** Manda o item pro Chromecast (abre o seletor se ainda não há sessão). */
-export async function castItem(item: Item, startSeconds = 0, compatible = false): Promise<void> {
+export async function castItem(item: Item, startSeconds = 0, compatible = false, onSent?: () => void): Promise<void> {
   await initCast()
   const ctx = cast.framework.CastContext.getInstance()
   const hadSession = !!ctx.getCurrentSession()
@@ -355,7 +378,10 @@ export async function castItem(item: Item, startSeconds = 0, compatible = false)
 
   dispatch({ type: 'load', media: first.media, time: startSeconds })
   openSheetIfMobile()
+  // a TV já recebeu o pedido: o player local para agora, não quando ela responder
+  onSent?.()
   const t0 = Date.now()
+  const watchdog = setTimeout(() => loadTimedOut(item.Id, session), LOAD_TIMEOUT_MS)
   try {
     if (canQueue && nextBuilt.length > 0) {
       const qItems = [first, ...nextBuilt].map((entry, idx) => {
@@ -383,7 +409,11 @@ export async function castItem(item: Item, startSeconds = 0, compatible = false)
     dispatch({ type: 'load-failed' })
     if (err.code === 'session_error') ctx.endCurrentSession(false)
     throw new Error(`O Chromecast não abriu o vídeo (${err.code}${err.description ? `: ${err.description}` : ''}).`)
+  } finally {
+    clearTimeout(watchdog)
   }
+  // a resposta chegou: confere o estado sem esperar o próximo evento
+  snapshot()
 }
 
 /** A TV recusou o arquivo direto: pede de novo no modo compatível (HLS). */

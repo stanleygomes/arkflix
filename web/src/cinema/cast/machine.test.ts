@@ -30,6 +30,13 @@ describe('máquina do Cast', () => {
     expect(s.media).toEqual(media)
   })
 
+  it('TV que não responde ao load vira erro (com tentar de novo); depois de tocar, o prazo não mexe', () => {
+    const stuck = run([{ type: 'load', media, time: 0 }, { type: 'load-timeout' }], playing())
+    expect(stuck.phase).toBe('error')
+    expect(stuck.media).toEqual(media)
+    expect(run([{ type: 'load-timeout' }], playing()).phase).toBe('playing')
+  })
+
   it('pausa e volta: otimista na hora, evento confirma', () => {
     let s = run([{ type: 'opt-pause' }], playing())
     expect(s.phase).toBe('paused')

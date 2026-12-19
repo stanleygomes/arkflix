@@ -30,8 +30,8 @@ export function CastButton({ item, from, className = 'am-icon-btn cx-round', onS
         onClick={async () => {
           setError('')
           try {
-            await castItem(item, from ? from() : resumeSeconds(item))
-            onStarted?.()
+            // onStarted roda assim que o pedido sai pra TV (pausa o player local)
+            await castItem(item, from ? from() : resumeSeconds(item), false, onStarted)
           } catch (e) {
             const msg = e instanceof Error ? e.message : String(e)
             if (!/cancel|Nenhum Chromecast/i.test(msg)) setError(msg)

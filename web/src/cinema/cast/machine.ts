@@ -58,6 +58,7 @@ export type CastEvent =
   | { type: 'player'; p: PlayerSnapshot }
   | { type: 'load'; media: CastMedia; time: number }
   | { type: 'load-failed' }
+  | { type: 'load-timeout' }
   | { type: 'opt-play' }
   | { type: 'opt-pause' }
   | { type: 'opt-seek'; time: number }
@@ -85,6 +86,9 @@ export function castReducer(s: CastState, e: CastEvent): CastState {
       return s.phase === 'reconnecting' ? { ...s, phase: s.before && s.before !== 'reconnecting' ? s.before : 'idle', before: null } : s
     case 'load':
       return { ...s, phase: 'loading', media: e.media, time: e.time, duration: e.media.duration, activeTrack: null }
+    case 'load-timeout':
+      // a TV não respondeu: mostra o erro com "tentar de novo" em vez de girar pra sempre
+      return s.phase === 'loading' ? { ...s, phase: 'error', before: null } : s
     case 'load-failed':
       return s.media ? { ...s, phase: s.before ?? 'idle' } : { ...s, phase: 'idle' }
     case 'player': {
