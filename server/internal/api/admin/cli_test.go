@@ -144,4 +144,42 @@ func TestAPIMetrics(t *testing.T) {
 	if d, ok := m.Disks["data"]; !ok || d.Total == 0 {
 		t.Errorf("disco: %+v", m.Disks)
 	}
+
+	var full struct {
+		Library struct {
+			BytesByKind    map[string]int64 `json:"bytesByKind"`
+			BytesByLibrary map[string]int64 `json:"bytesByLibrary"`
+			Largest        map[string][]struct {
+				ID    string
+				Bytes int64
+			} `json:"largest"`
+		}
+		Folders []struct {
+			Name  string
+			Bytes int64
+			Files int64
+		} `json:"folders"`
+	}
+	e.must(200, "GET", "/api/v1/metrics", e.admin, nil, &full)
+	if full.Folders != nil {
+		t.Error("sem ?disk=1 não mede as pastas")
+	}
+	lib := full.Library
+	if lib.BytesByKind["movie"] == 0 || lib.BytesByLibrary["movies"] != lib.BytesByKind["movie"] {
+		t.Errorf("bytes por tipo: %+v", lib)
+	}
+	if s := lib.Largest["series"]; len(s) != 1 || s[0].ID != e.ids.Series || s[0].Bytes == 0 {
+		t.Errorf("maiores séries: %+v", lib.Largest)
+	}
+	if len(lib.Largest["movies"]) != 3 || len(lib.Largest["platforms"]) == 0 {
+		t.Errorf("maiores: %+v", lib.Largest)
+	}
+	e.must(200, "GET", "/api/v1/metrics?disk=1", e.admin, nil, &full)
+	got := map[string]int64{}
+	for _, f := range full.Folders {
+		got[f.Name] = f.Files
+	}
+	if got["movies"] == 0 || got["music"] == 0 {
+		t.Errorf("pastas: %+v", full.Folders)
+	}
 }

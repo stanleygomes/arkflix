@@ -32,7 +32,7 @@ func (a *api) routes() []route {
 		{Method: "GET", Path: "/docs/{file}", Level: public, Tag: "servidor", Summary: "Arquivos do Swagger UI (embutidos)", Fn: a.docsFile},
 
 		{Method: "GET", Path: "/status", Level: admin, Tag: "admin", Summary: "Bibliotecas, scan, metadados e quem está usando", Fn: a.status},
-		{Method: "GET", Path: "/metrics", Level: admin, Tag: "admin", Summary: "Processo, banco, disco, acervo e uso", Fn: a.metrics},
+		{Method: "GET", Path: "/metrics", Level: admin, Tag: "admin", Summary: "Processo, banco, disco, acervo (bytes por tipo, maiores itens) e uso; ?disk=1 mede as pastas", Fn: a.metrics},
 		{Method: "POST", Path: "/scan", Level: admin, Tag: "admin", Summary: "Dispara o scan", Fn: a.scan, Status: 202},
 		{Method: "GET", Path: "/users", Level: admin, Tag: "admin", Summary: "Lista usuários", Fn: a.users},
 		{Method: "POST", Path: "/users", Level: admin, Tag: "admin", Summary: "Cria usuário", Fn: a.createUser, Body: "NewUser", Status: 201},

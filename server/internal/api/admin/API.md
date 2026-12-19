@@ -36,8 +36,11 @@ Não edite este arquivo pra listar rota: mude `routes.go` e o OpenAPI acompanha.
   Sem `kind` nem `parent`: filmes, séries, artistas, álbuns e ROMs. `kind`
   aceita lista (`movie,series`).
 - `GET /items/{id}`: detalhe; `path` (relativo à biblioteca) só pro admin.
-- `GET /metrics` (admin): processo, banco, disco de cada pasta, contagem por
-  tipo, usuários ativos nos últimos 15 min, tokens de API e o último scan.
+- `GET /metrics` (admin): processo, banco, disco de cada pasta, contagem e
+  bytes por tipo e por biblioteca, os 10 maiores filmes, séries, álbuns e
+  consoles, usuários ativos nos últimos 15 min, tokens de API e o último scan.
+  `?disk=1` mede as pastas de verdade (`folders`: bibliotecas, escondidos e
+  cada pasta dos dados): percorre o disco, lento em acervo grande.
 
 ## Escondidos
 
