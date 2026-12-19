@@ -150,7 +150,7 @@ func configShow(a *app.App) string {
 	}
 	health := s.Dim("—")
 	if len(c.Health) > 0 {
-		health = strings.Join(c.Health, ", ")
+		health = fmt.Sprintf("%d endereços %s", len(c.Health), s.Dim("(arkflix health testa)"))
 	}
 	rows := [][2]string{
 		{"servidor", c.SSH + "  " + ok(sshErr == nil, "conecta", "não conecta")},
