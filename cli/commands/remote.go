@@ -123,18 +123,34 @@ func statusText(a *app.App, cl *api.Client, st statusJSON) string {
 }
 
 func cmdMetrics(a *app.App) *cobra.Command {
-	var containers bool
+	var containers, disk bool
 	cmd := &cobra.Command{
 		Use:     "metrics",
-		Short:   "processo, banco, disco, acervo e uso do servidor (admin)",
+		Short:   "processo, banco, disco, acervo (por tipo, maiores itens) e uso do servidor (admin)",
 		GroupID: "api",
-		Long:    "Números da API (/api/v1/metrics). Com --containers, junta CPU e memória dos\ncontêineres (docker stats, pelo SSH da config).",
-		Example: "arkflix metrics\narkflix metrics --containers --json",
+		Long: "Números da API (/api/v1/metrics): espaço por tipo de mídia e por biblioteca e os\n" +
+			"maiores filmes, séries, álbuns e consoles (do banco, rápido).\n" +
+			"--disk mede as pastas de verdade no servidor (bibliotecas, escondidos, caches,\n" +
+			"saves): lento em acervo grande. --containers junta CPU e memória do Docker (SSH).",
+		Example: "arkflix metrics\narkflix metrics --disk\narkflix metrics --containers --json",
 		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return withAPI(a, func(cl *api.Client) error {
+				var q url.Values
+				if disk {
+					q = url.Values{"disk": {"1"}}
+					cl.HTTP.Timeout = 30 * time.Minute // percorre o acervo inteiro
+				}
+				var sp interface{ End(bool, string) }
+				if disk && !a.JSON {
+					sp = a.Err().Spin(a.Stderr, "medindo as pastas no servidor")
+				}
 				var m map[string]any
-				if err := cl.Do(context.Background(), http.MethodGet, "/metrics", nil, nil, &m); err != nil {
+				err := cl.Do(context.Background(), http.MethodGet, "/metrics", q, nil, &m)
+				if sp != nil {
+					sp.End(err == nil, "pastas medidas")
+				}
+				if err != nil {
 					return err
 				}
 				if containers {
@@ -149,6 +165,7 @@ func cmdMetrics(a *app.App) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&containers, "containers", false, "CPU e memória dos contêineres (docker stats, por SSH)")
+	cmd.Flags().BoolVar(&disk, "disk", false, "mede o tamanho real das pastas no servidor (lento)")
 	return cmd
 }
 
@@ -217,6 +234,45 @@ func metricsText(a *app.App, m map[string]any) string {
 			}
 		}
 		rows = append(rows, [2]string{"itens", strings.Join(parts, ", ")})
+	}
+	lib, _ := m["library"].(map[string]any)
+	if by, ok := lib["bytesByKind"].(map[string]any); ok {
+		var parts []string
+		for _, k := range []struct{ key, label string }{{"movie", "filmes"}, {"episode", "séries"},
+			{"track", "música"}, {"rom", "jogos"}, {"firmware", "BIOS"}} {
+			if n := num(by, k.key); n > 0 {
+				parts = append(parts, k.label+" "+bytesHuman(n))
+			}
+		}
+		if len(parts) > 0 {
+			rows = append(rows, [2]string{"por tipo", strings.Join(parts, " · ")})
+		}
+	}
+	if largest, ok := lib["largest"].(map[string]any); ok {
+		for _, k := range []struct{ key, label string }{{"movies", "maiores filmes"}, {"series", "maiores séries"},
+			{"albums", "maiores álbuns"}, {"platforms", "maiores consoles"}} {
+			list, _ := largest[k.key].([]any)
+			var parts []string
+			for i, x := range list {
+				if i == 3 {
+					break
+				}
+				it, _ := x.(map[string]any)
+				name, _ := it["name"].(string)
+				parts = append(parts, clip(name, 28)+" "+s.Dim(bytesHuman(num(it, "bytes"))))
+			}
+			if len(parts) > 0 {
+				rows = append(rows, [2]string{k.label, strings.Join(parts, ", ")})
+			}
+		}
+	}
+	if folders, ok := m["folders"].([]any); ok {
+		for _, x := range folders {
+			f, _ := x.(map[string]any)
+			name, _ := f["name"].(string)
+			rows = append(rows, [2]string{"pasta " + name, fmt.Sprintf("%s %s", bytesHuman(num(f, "bytes")),
+				s.Dim(fmt.Sprintf("(%.0f arquivos)", num(f, "files"))))})
+		}
 	}
 	if disks, ok := m["disks"].(map[string]any); ok {
 		names := make([]string, 0, len(disks))

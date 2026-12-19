@@ -27,7 +27,9 @@ tunnel opened per command. Without SSH: `arkflix login --url https://media.examp
 
 ```bash
 arkflix status --json                          # libraries, scan, metadata, sessions
-arkflix metrics --json                         # process, db, disks, counts, users
+arkflix metrics --json                         # process, db, disks, counts, users,
+                                               # bytes by kind/library, largest items
+arkflix metrics --disk --json                  # + real folder sizes (libraries, hidden, caches; slow)
 arkflix metrics --containers --json            # + docker stats (SSH)
 arkflix media search "text" --json             # {total, items:[{id, kind, name, year, ...}]}
 arkflix media search --kind rom --platform snes --limit 500 --offset 0 --json
