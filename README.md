@@ -15,8 +15,8 @@ clients keep working, and ships its own web app, desktop app and CLI.
 | What | Command |
 | --- | --- |
 | Desktop app + CLI (Linux) | `curl -fsSL https://raw.githubusercontent.com/stanleygomes/arkflix/master/install.sh \| bash` |
-| CLI only (send media to a server) | `curl -fsSL https://raw.githubusercontent.com/stanleygomes/arkflix/master/cli/install.sh \| bash` |
-| Server + CLI (on the server itself) | `curl -fsSL https://raw.githubusercontent.com/stanleygomes/arkflix/master/cli/install.sh \| bash -s -- --server --domain media.example.com` |
+| CLI only (send media to a server) | `curl -fsSL https://raw.githubusercontent.com/stanleygomes/arkflix/master/install.sh \| bash -s -- --cli` |
+| Server + CLI (on the server itself) | `curl -fsSL https://raw.githubusercontent.com/stanleygomes/arkflix/master/install.sh \| bash -s -- --server --domain media.example.com` |
 
 Windows and macOS installers are on the [releases](https://github.com/stanleygomes/arkflix/releases/latest) page.
 Running a command again updates it.
@@ -26,7 +26,7 @@ Running a command again updates it.
 ```bash
 arkflix                          # opens the desktop app
 arkflix config                   # first run: pick the SSH server and folders
-arkflix server up                # install/update the server (Docker, HTTPS with --domain)
+arkflix server up                # install/update the server (see Infrastructure)
 arkflix server password          # change the admin password
 arkflix music <youtube|spotify>  # download and send music, with lyrics
 arkflix games ~/new-games        # detect each console and send the ROMs
@@ -55,12 +55,29 @@ arkflix-server ── /cinema  Jellyfin API     /games   RomM API
 | Desktop app (Linux, Windows, macOS) | [`desktop/`](desktop/README.md) | working; plays, downloads and installs emulators |
 | CLI (library, uploads, sync, server admin) | [`cli/`](cli/README.md) | working; also built into the desktop app |
 
-## Roadmap
+## Infrastructure
 
-1. Server covering the three APIs: done.
-2. Import users, lists, progress, saves and art from the three: done.
-3. Web and desktop talking only to arkflix-server: done.
-4. Retire the three: once third-party clients are stable on arkflix-server.
+[`infra/`](infra/) holds everything that runs on the server, in Docker:
+
+- `arkflix-server` (API + web app) publishes no port: only the proxy reaches it.
+- Caddy is the reverse proxy: HTTPS with automatic Let's Encrypt certificates
+  (no certbot), security headers, streaming-friendly timeouts.
+- Without a domain, the proxy listens on `127.0.0.1` only (SSH tunnel).
+- Containers run as a regular user, with no capabilities, `no-new-privileges`,
+  memory limits and rotated logs. Secrets stay in `server.env` (600).
+
+`arkflix server up` fetches `infra/` from the chosen version and runs it; plain
+`docker compose` works too (see [`infra/README.md`](infra/README.md)).
+
+## Technologies
+
+| Part | Main technologies |
+| --- | --- |
+| Server | Go, SQLite, FFmpeg |
+| Web app | React, TypeScript, Vite |
+| Desktop app | Go, Wails (system webview), Flatpak emulators |
+| CLI | Go, Cobra, Lip Gloss, Huh |
+| Infrastructure | Docker Compose, Caddy |
 
 ## Development
 
