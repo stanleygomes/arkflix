@@ -51,7 +51,10 @@ type App struct {
 	Version string
 	// Desktop: a CLI está dentro do app (`arkflix` sozinho abre a janela).
 	Desktop bool
-	cfg     *config.Config // carregada sob demanda
+	// JSON: saída em JSON pra máquina (--json ou ARKFLIX_JSON=1): resultado no
+	// stdout, erro como {"error": ...} no stderr, nada de cor nem pergunta.
+	JSON bool
+	cfg  *config.Config // carregada sob demanda
 }
 
 // New: o App de verdade (terminal, processos do sistema, config do usuário).

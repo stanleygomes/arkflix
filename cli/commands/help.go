@@ -61,6 +61,11 @@ func configHint(a *app.App, w io.Writer, s ui.Style) {
 		fmt.Fprintf(w, "%s servidor %s · mídia %s · %s %s\n", s.Green("⚙️"),
 			s.Bold(c.SSH), c.RemoteMedia, hd, s.Dim("(arkflix config show)"))
 	}
+	if cr, err := a.LoadCredentials(); err == nil && cr.Token != "" {
+		fmt.Fprintf(w, "%s API como %s %s\n", s.Green("🔑"), s.Bold(cr.User), s.Dim("(arkflix whoami · arkflix guide pra agentes)"))
+	} else {
+		fmt.Fprintf(w, "%s sem login na API: %s %s\n", s.Yellow("🔑"), s.Bold("arkflix login"), s.Dim("(arkflix guide pra agentes)"))
+	}
 }
 
 func commandHelp(a *app.App, w io.Writer, s ui.Style, cmd *cobra.Command) {

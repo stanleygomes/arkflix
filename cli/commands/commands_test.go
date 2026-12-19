@@ -12,8 +12,11 @@ import (
 	"github.com/stanleygomes/arkflix/cli/internal/config"
 )
 
-// fake grava o que seria executado e nunca roda nada.
-type fake struct{ calls [][]string }
+// fake grava o que seria executado e nunca roda nada (reply responde o Output).
+type fake struct {
+	calls [][]string
+	reply func(args []string) string
+}
 
 func (f *fake) Run(args ...string) (int, error) {
 	f.calls = append(f.calls, args)
@@ -22,6 +25,9 @@ func (f *fake) Run(args ...string) (int, error) {
 
 func (f *fake) Output(_ io.Reader, args ...string) (string, error) {
 	f.calls = append(f.calls, args)
+	if f.reply != nil {
+		return f.reply(args), nil
+	}
 	return "", nil
 }
 

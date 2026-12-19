@@ -17,8 +17,9 @@ arkflix help
 | Library on the external drive | `library`, `convert`, `optimize` |
 | Download and send | `download`, `movie`, `music`, `lyrics`, `games` |
 | Sync with the server | `sync`, `saves`, `mount`, `umount`, `health` |
+| Server through the API | `login`, `logout`, `whoami`, `status`, `metrics`, `scan`, `media`, `users`, `lists`, `tokens` |
 | Install and administer the server | `server up`, `server status`, `server logs`, `server stop`, `server password`, `server users` |
-| Setup | `config`, `doctor`, `emulators` (desktop app only) |
+| Setup | `config`, `doctor`, `guide`, `emulators` (desktop app only) |
 
 Every command has `--help` with examples. Commands that write to the server
 accept `--dry-run`, and nothing is ever deleted on either side.
@@ -31,6 +32,19 @@ CLI runs on the server itself. `arkflix config set <key> <value>` changes one
 value; `arkflix config show` tests each one.
 
 Exit codes: `0` ok, `1` error, `2` usage, `3` partial failure.
+
+## API and agents
+
+`arkflix login` stores an API token (`ark_...`, revocable with `arkflix
+tokens`) in `credentials.json` (600) next to `cli.json`. By default it is
+created on the server over SSH (or locally with `ssh: local`), no password;
+`--url ... --password` logs in through the API instead. The address comes from
+`server up`: HTTPS with a domain, otherwise `127.0.0.1` locally or an SSH
+tunnel opened per command. `ARKFLIX_URL` and `ARKFLIX_TOKEN` override the file.
+
+Every API command takes `--json` (result on stdout, `{"error", "exit"}` on
+stderr), never prompts with it, and destructive ones need `--yes`.
+`arkflix guide` prints the contract and recipes for agents.
 
 ## Server
 
@@ -53,7 +67,8 @@ password.
 ```text
 cmd/arkflix/      standalone binary (pure Go, no cgo)
 commands/         one file per command
-internal/app      shared context: config, output, ssh/rsync, setup wizard
+internal/app      shared context: config, credentials, output (--json), ssh/rsync, tunnel, setup wizard
+internal/api      HTTP client for /api/v1 (token, errors, multipart upload)
 internal/config   cli.json
 internal/ui       lipgloss styles, spinner, huh theme
 internal/run      process runner (faked in tests)

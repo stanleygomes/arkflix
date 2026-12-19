@@ -3,6 +3,7 @@ package commands
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -15,6 +16,7 @@ var groups = []*cobra.Group{
 	{ID: "hd", Title: "Acervo no HD"},
 	{ID: "send", Title: "Baixar e enviar pro servidor"},
 	{ID: "server", Title: "Sincronizar com o servidor"},
+	{ID: "api", Title: "Servidor pela API (login, acervo, usuários, métricas)"},
 	{ID: "admin", Title: "Instalar e administrar o servidor"},
 	{ID: "setup", Title: "Configuração"},
 }
@@ -46,6 +48,17 @@ func Execute(a *app.App, args []string, extra ...func(*app.App) *cobra.Command) 
 	err := root.Execute()
 	var usage app.UsageError
 	var partial app.PartialError
+	if err != nil && a.JSON {
+		code := app.ExitError
+		switch {
+		case errors.As(err, &partial):
+			code = app.ExitPartial
+		case errors.As(err, &usage), isCobraUsage(err):
+			code = app.ExitUsage
+		}
+		fmt.Fprintln(a.Stderr, app.ErrorJSON(err.Error(), code))
+		return code
+	}
 	switch {
 	case err == nil:
 		return app.ExitOK
@@ -92,13 +105,17 @@ func newRoot(a *app.App, extra ...func(*app.App) *cobra.Command) *cobra.Command 
 		RunE:          func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	root.AddGroup(groups...)
+	root.PersistentFlags().BoolVar(&a.JSON, "json", os.Getenv("ARKFLIX_JSON") == "1",
+		"saída em JSON (pra scripts e agentes); também ARKFLIX_JSON=1")
 	root.SetHelpFunc(func(cmd *cobra.Command, args []string) { helpFunc(a, cmd, args) })
 	root.CompletionOptions.HiddenDefaultCmd = true
 	for _, c := range []*cobra.Command{
 		cmdLibrary(a), cmdConvert(a), cmdOptimize(a),
 		cmdDownload(a), cmdMovie(a), cmdMusic(a), cmdLyrics(a), cmdGames(a),
 		cmdSync(a), cmdSaves(a), cmdMount(a), cmdUmount(a), cmdHealth(a),
-		cmdServer(a), cmdConfig(a), cmdDoctor(a),
+		cmdLogin(a), cmdLogout(a), cmdWhoami(a), cmdStatus(a), cmdMetrics(a), cmdScan(a),
+		cmdMedia(a), cmdUsers(a), cmdTokens(a), cmdLists(a),
+		cmdServer(a), cmdConfig(a), cmdDoctor(a), cmdGuide(a),
 	} {
 		root.AddCommand(c)
 	}

@@ -28,6 +28,8 @@ arkflix                          # opens the desktop app
 arkflix config                   # first run: pick the SSH server and folders
 arkflix server up                # install/update the server (see Infrastructure)
 arkflix server password          # change the admin password
+arkflix login                    # API token for this machine (over SSH, no password)
+arkflix media search matrix      # the server's library; also status, metrics, users, lists
 arkflix music <youtube|spotify>  # download and send music, with lyrics
 arkflix games ~/new-games        # detect each console and send the ROMs
 arkflix sync                     # external drive <-> server (never deletes)
@@ -35,7 +37,10 @@ arkflix help                     # everything, grouped
 ```
 
 Nothing about your server lives in this repo: the CLI keeps the SSH host and
-folders in `~/.config/arkflix/cli.json`. Movie and show artwork come from TMDB
+folders in `~/.config/arkflix/cli.json` and the API token in
+`credentials.json` next to it. The server can be remote or the same machine
+(`ssh: local`). Scripts and AI agents: every API command takes `--json`;
+`arkflix guide` prints the full contract. Movie and show artwork come from TMDB
 (`arkflix server up --tmdb-key KEY`, free at themoviedb.org).
 
 ## Parts

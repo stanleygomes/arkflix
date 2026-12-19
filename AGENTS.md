@@ -36,6 +36,13 @@ Docs show `make` only in development sections.
   `arkflix <command>` to the CLI and adds `emulators`.
 - Output: summary on stdout, progress on stderr, plain text outside a terminal.
   Exit codes 0/1/2/3 (ok, error, usage, partial).
+- Server data (status, metrics, library, users, lists, tokens) goes through
+  the API (`internal/api`, token from `arkflix login`); SSH is only for files
+  (rsync, sshfs) and Docker. A new server feature = an `/api/v1` route + a CLI
+  command, never SSH into the database.
+- Every API command honors `--json` (the server's JSON on stdout, `{"error"}`
+  on stderr), never prompts with `--json`, and destructive ones need `--yes`.
+  New command? Add it to `commands/guide.md` (`arkflix guide`, for agents).
 - Anything that writes to the server takes `--dry-run`; sync never deletes.
 - Tests never touch the network or SSH: use the fake runner
   (`commands/commands_test.go`). Changed the CLI? `make check-cli`.
