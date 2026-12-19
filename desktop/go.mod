@@ -1,6 +1,6 @@
 module github.com/stanleygomes/arkflix/desktop
 
-go 1.26.0
+go 1.26.12
 
 require (
 	github.com/bodgit/sevenzip v1.6.5
