@@ -1,71 +1,80 @@
 # arkflix
 
-**Sua mídia preservada. A bordo, a salvo.**
+**Your media, preserved. On board and safe.**
 
 [![release](https://img.shields.io/github/v/release/stanleygomes/arkflix?sort=semver)](https://github.com/stanleygomes/arkflix/releases)
 
-Um servidor de mídia só, no lugar de três: **Jellyfin** (filmes e séries),
-**Navidrome** (música) e **RomM** (jogos). Um núcleo junta todo o acervo e
-expõe as três APIs, então qualquer cliente desses serviços continua
-funcionando. Por cima, um app web e um app desktop próprios.
+One media server instead of three: **Jellyfin** (movies and shows), **Navidrome**
+(music) and **RomM** (games). It speaks all three APIs, so their existing
+clients keep working, and ships its own web app, desktop app and CLI.
 
-![Games no app desktop](docs/img/desktop.webp)
+![Games in the desktop app](docs/img/desktop.webp)
 
-## Subir
+## Install
+
+| What | Command |
+| --- | --- |
+| Desktop app + CLI (Linux) | `curl -fsSL https://raw.githubusercontent.com/stanleygomes/arkflix/master/install.sh \| bash` |
+| CLI only (send media to a server) | `curl -fsSL https://raw.githubusercontent.com/stanleygomes/arkflix/master/cli/install.sh \| bash` |
+| Server + CLI (on the server itself) | `curl -fsSL https://raw.githubusercontent.com/stanleygomes/arkflix/master/cli/install.sh \| bash -s -- --server --domain media.example.com` |
+
+Windows and macOS installers are on the [releases](https://github.com/stanleygomes/arkflix/releases/latest) page.
+Running a command again updates it.
+
+## Use
 
 ```bash
-ARKFLIX_SERVER_ADMIN_PASSWORD=troque-esta-senha make up   # http://localhost:8097/app/
+arkflix                          # opens the desktop app
+arkflix config                   # first run: pick the SSH server and folders
+arkflix server up                # install/update the server (Docker, HTTPS with --domain)
+arkflix server password          # change the admin password
+arkflix music <youtube|spotify>  # download and send music, with lyrics
+arkflix games ~/new-games        # detect each console and send the ROMs
+arkflix sync                     # external drive <-> server (never deletes)
+arkflix help                     # everything, grouped
 ```
 
-Sobe API + web num contêiner (Docker Compose, [`compose.example.yml`](compose.example.yml)):
-a mídia vem de `./midia` (só leitura) e os dados ficam em `./dados`. `make down` derruba.
-Sem Docker: `make dev` (API local + web em modo dev). `make help` lista o resto.
-Capas e sinopses de filmes e séries vêm do TMDB: passe `ARKFLIX_SERVER_TMDB_KEY`
-(grátis em themoviedb.org); jogos e música não precisam de chave.
+Nothing about your server lives in this repo: the CLI keeps the SSH host and
+folders in `~/.config/arkflix/cli.json`. Movie and show artwork come from TMDB
+(`arkflix server up --tmdb-key KEY`, free at themoviedb.org).
 
-## Peças
+## Parts
 
 ```text
-clientes Jellyfin · Subsonic · RomM · apps arkflix (web e desktop)
+Jellyfin · Subsonic · RomM clients · arkflix web, desktop and CLI
                               │
-arkflix-server ── APIs: /cinema   Jellyfin
-                        /music    Subsonic (Navidrome)
-                        /games    RomM
-                        /api/v1   própria (OpenAPI em /api/v1/docs)
-                        /app/     web (build servido pelo próprio servidor)
-               └─ núcleo: store · auth · library · media
+arkflix-server ── /cinema  Jellyfin API     /games   RomM API
+                  /music   Subsonic API     /api/v1  own API (OpenAPI at /api/v1/docs)
+                  /app/    web app          core: store · auth · library · media
 ```
 
-| Peça | Pasta | Estado |
+| Part | Folder | Status |
 | --- | --- | --- |
-| Servidor (núcleo + 3 APIs) | [`server/`](server/README.md) | funciona ao lado dos três (lê as mesmas pastas); migração de dados em `import` |
-| Web: login único (Arkflix, Jellyfin, Navidrome, RomM); Games, Cinema e Music; perfil = conta | [`web/`](web/) | funciona; é onde fica a administração (usuários, envio, metadados) |
-| App desktop (Linux, Windows, macOS) | [`desktop/`](desktop/README.md) | a janela é o web; joga, baixa e instala emuladores no PC |
+| Server (core + 3 APIs) | [`server/`](server/README.md) | runs alongside the three; `import` migrates their data |
+| Web app (single sign-in; Games, Cinema, Music; admin) | [`web/`](web/) | working |
+| Desktop app (Linux, Windows, macOS) | [`desktop/`](desktop/README.md) | working; plays, downloads and installs emulators |
+| CLI (library, uploads, sync, server admin) | [`cli/`](cli/README.md) | working; also built into the desktop app |
 
-## Roteiro
+## Roadmap
 
-1. Servidor cobrindo as três APIs: feito, rodando ao lado dos três.
-2. Importar usuários, listas, progresso, saves e capas dos três (`import`): feito.
-3. Web e desktop falando só com o servidor do arkflix: feito (o login único aceita).
-4. Desligar os três: quando os clientes de terceiros estiverem estáveis no servidor.
+1. Server covering the three APIs: done.
+2. Import users, lists, progress, saves and art from the three: done.
+3. Web and desktop talking only to arkflix-server: done.
+4. Retire the three: once third-party clients are stable on arkflix-server.
 
-## Desenvolver
+## Development
 
 ```bash
-make check          # servidor, web, desktop e emuladores
-make check-server   # só o servidor (Go)
-make web-check      # só o web (tipos, Vitest, build)
-make desktop && make run   # compila e abre o app desktop
+make help           # every development target
+make check          # server, CLI, web and desktop
+make dev            # local API + web in dev mode (http://localhost:5173)
+make desktop run    # build and open the desktop app
+make cli            # build the standalone CLI into build/arkflix-cli
 ```
 
-O web fica em qualquer hospedagem estática (reescreva tudo pra `index.html`);
-`ARKFLIX_WEB_BASE=/app/` ajusta o caminho base. Se o web e a API ficarem em
-endereços diferentes, libere a origem com `--cors-origin` (`server/README.md`).
+Contributions follow [AGENTS.md](AGENTS.md).
 
-Instalar o app: [releases](https://github.com/stanleygomes/arkflix/releases/latest)
-ou `curl -fsSL https://raw.githubusercontent.com/stanleygomes/arkflix/master/install.sh | bash`.
+## License
 
-## Licença
-
-Código próprio ainda sem licença definida. Não copia código do Jellyfin,
-Navidrome nem RomM. ROMs e BIOS não vêm com o projeto.
+Own code, license not yet defined. No code is copied from Jellyfin, Navidrome
+or RomM. ROMs and BIOS files are not included.
