@@ -190,9 +190,13 @@ func date(t time.Time) *string {
 
 // GET /info (sem login)
 func (a *api) info(w http.ResponseWriter, r *http.Request, _ *auth.User) {
+	features := []string{"admin", "lists", "upload", "metadata", "import"}
+	if a.d.YouTube != nil {
+		features = append(features, "youtube")
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"product": "arkflix-server", "name": a.d.Config.Name, "version": a.d.Version, "writable": a.d.Config.Writable,
-		"features": []string{"admin", "lists", "upload", "metadata", "import"},
+		"features": features,
 	})
 }
 

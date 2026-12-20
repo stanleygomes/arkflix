@@ -10,15 +10,17 @@ import (
 )
 
 var schemas = map[string]any{
-	"Error":     obj(map[string]any{"error": str()}),
-	"Login":     obj(map[string]any{"username": str(), "password": str(), "name": str()}),
-	"NewToken":  obj(map[string]any{"name": str()}),
-	"NewUser":   obj(map[string]any{"name": str(), "password": str(), "admin": map[string]any{"type": "boolean"}}),
-	"UserPatch": obj(map[string]any{"password": str(), "admin": map[string]any{"type": "boolean"}}),
-	"NewList":   obj(map[string]any{"name": str(), "comment": str(), "public": map[string]any{"type": "boolean"}}),
-	"ListPatch": obj(map[string]any{"name": str(), "comment": str(), "public": map[string]any{"type": "boolean"}}),
-	"ItemIDs":   obj(map[string]any{"ids": map[string]any{"type": "array", "items": str()}}),
-	"CastEvent": obj(map[string]any{"event": str(), "itemId": str(), "data": map[string]any{"type": "object"}}),
+	"Error":        obj(map[string]any{"error": str()}),
+	"Login":        obj(map[string]any{"username": str(), "password": str(), "name": str()}),
+	"NewToken":     obj(map[string]any{"name": str()}),
+	"NewUser":      obj(map[string]any{"name": str(), "password": str(), "admin": map[string]any{"type": "boolean"}}),
+	"UserPatch":    obj(map[string]any{"password": str(), "admin": map[string]any{"type": "boolean"}}),
+	"NewList":      obj(map[string]any{"name": str(), "comment": str(), "public": map[string]any{"type": "boolean"}}),
+	"ListPatch":    obj(map[string]any{"name": str(), "comment": str(), "public": map[string]any{"type": "boolean"}}),
+	"ItemIDs":      obj(map[string]any{"ids": map[string]any{"type": "array", "items": str()}}),
+	"YouTubeToken": obj(map[string]any{"refreshToken": str()}),
+	"YouTubeVideo": obj(map[string]any{"video": str()}),
+	"CastEvent":    obj(map[string]any{"event": str(), "itemId": str(), "data": map[string]any{"type": "object"}}),
 }
 
 func str() map[string]any { return map[string]any{"type": "string"} }

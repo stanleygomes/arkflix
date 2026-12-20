@@ -8,7 +8,7 @@ What runs on an arkflix server, in Docker:
 | `compose.yml` | the app (no published port) behind the proxy, hardened containers |
 | `proxy/Caddyfile` | reverse proxy: HTTPS with automatic certificates, security headers |
 | `.env.example` | options: domain, listen addresses, folders, image |
-| `server.env.example` | secrets: admin user and password, TMDB key |
+| `server.env.example` | secrets: admin user and password, TMDB key, YouTube (Google) client |
 
 ## With the CLI (recommended)
 

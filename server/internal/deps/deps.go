@@ -8,6 +8,7 @@ import (
 	"github.com/stanleygomes/arkflix/server/internal/media"
 	"github.com/stanleygomes/arkflix/server/internal/metadata"
 	"github.com/stanleygomes/arkflix/server/internal/store"
+	"github.com/stanleygomes/arkflix/server/internal/youtube"
 )
 
 // Deps é passado pro New de cada API.
@@ -18,5 +19,6 @@ type Deps struct {
 	Library *library.Library
 	Media   *media.Media
 	Meta    *metadata.Fetcher // completa o acervo pela internet
+	YouTube *youtube.Service  // nil = sem credenciais do Google
 	Version string            // versão do arkflix-server
 }

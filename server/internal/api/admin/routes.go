@@ -60,6 +60,19 @@ func (a *api) routes() []route {
 		{Method: "POST", Path: "/lists/{id}/items", Level: user, Tag: "listas", Summary: "Põe itens na lista", Fn: a.addListItems, Body: "ItemIDs"},
 		{Method: "DELETE", Path: "/lists/{id}/items/{itemId}", Level: user, Tag: "listas", Summary: "Tira um item da lista", Fn: a.removeListItem, Status: 204},
 		{Method: "PUT", Path: "/lists/{id}/order", Level: user, Tag: "listas", Summary: "Reordena a lista", Fn: a.orderList, Body: "ItemIDs"},
+
+		{Method: "GET", Path: "/youtube", Level: user, Tag: "youtube", Summary: "Conta do YouTube: conectada, última sincronização, erro, quantos canais e vídeos", Fn: a.youtube(youtubeAPI.status)},
+		{Method: "POST", Path: "/youtube/login", Level: user, Tag: "youtube", Summary: "Link do Google pra conectar a conta (vale 10 minutos)", Fn: a.youtube(youtubeAPI.login)},
+		{Method: "GET", Path: "/youtube/callback", Level: public, Tag: "youtube", Summary: "Volta do login do Google", Fn: a.youtube(youtubeAPI.callback)},
+		{Method: "PUT", Path: "/youtube/account", Level: user, Tag: "youtube", Summary: "Conecta com um refresh token já emitido pro mesmo app do Google", Fn: a.youtube(youtubeAPI.connect), Body: "YouTubeToken", Status: 204},
+		{Method: "DELETE", Path: "/youtube/account", Level: user, Tag: "youtube", Summary: "Desconecta a conta e apaga o que era dela", Fn: a.youtube(youtubeAPI.disconnect), Status: 204},
+		{Method: "POST", Path: "/youtube/sync", Level: user, Tag: "youtube", Summary: "Sincroniza agora, em segundo plano", Fn: a.youtube(youtubeAPI.sync), Status: 202},
+		{Method: "GET", Path: "/youtube/channels", Level: user, Tag: "youtube", Summary: "Canais da conta", Fn: a.youtube(youtubeAPI.channels)},
+		{Method: "GET", Path: "/youtube/videos", Level: user, Tag: "youtube", Summary: "Vídeos dos canais, do mais novo pro mais antigo (q, channel, days, shorts=1, limit, offset)", Fn: a.youtube(youtubeAPI.videos)},
+		{Method: "GET", Path: "/youtube/playlists", Level: user, Tag: "youtube", Summary: "Playlists da conta", Fn: a.youtube(youtubeAPI.playlists)},
+		{Method: "GET", Path: "/youtube/playlists/{id}", Level: user, Tag: "youtube", Summary: "Playlist com os vídeos", Fn: a.youtube(youtubeAPI.playlist)},
+		{Method: "POST", Path: "/youtube/playlists/{id}/videos", Level: user, Tag: "youtube", Summary: "Salva um vídeo na playlist (muda a conta do YouTube)", Fn: a.youtube(youtubeAPI.add), Body: "YouTubeVideo"},
+		{Method: "DELETE", Path: "/youtube/playlists/{id}/videos/{videoId}", Level: user, Tag: "youtube", Summary: "Tira um vídeo da playlist (muda a conta do YouTube)", Fn: a.youtube(youtubeAPI.remove), Status: 204},
 	}
 }
 

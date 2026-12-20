@@ -42,6 +42,11 @@ type Config struct {
 	Metadata bool   // false desliga toda busca na internet
 	Language string // idioma dos metadados (pt-BR)
 
+	// App do Google (OAuth, tipo "Web") que liga os canais do YouTube de cada
+	// usuário. Sem id e segredo, essa parte fica desligada. YouTubeRedirect é
+	// o endereço público de /api/v1/youtube/callback, cadastrado no app.
+	YouTubeID, YouTubeSecret, YouTubeRedirect string
+
 	// WebDir é o build do web (index.html + assets): servido em /app/, com
 	// fallback pro index.html. Vazio = não serve o web.
 	WebDir string
@@ -103,6 +108,9 @@ func Flags(fs *flag.FlagSet) *Config {
 	fs.StringVar(&c.TMDBKey, "tmdb-key", env("TMDB_KEY", ""), "chave da API do TMDB (filmes e séries)")
 	// o padrão vazio: o --help não mostra a chave que vem do ambiente
 	fs.StringVar(&c.OMDBKey, "omdb-key", "", "chave da API do OMDb (notas da crítica; ou ARKFLIX_SERVER_OMDB_KEY)")
+	fs.StringVar(&c.YouTubeID, "youtube-client-id", env("YOUTUBE_CLIENT_ID", ""), "id do app do Google (canais do YouTube)")
+	fs.StringVar(&c.YouTubeSecret, "youtube-client-secret", "", "segredo do app do Google (ou ARKFLIX_SERVER_YOUTUBE_CLIENT_SECRET)")
+	fs.StringVar(&c.YouTubeRedirect, "youtube-redirect", env("YOUTUBE_REDIRECT", ""), "endereço público de /api/v1/youtube/callback")
 	fs.BoolVar(&c.Metadata, "metadata", env("METADATA", "1") != "0", "busca capas e descrições na internet")
 	fs.StringVar(&c.Language, "language", env("LANGUAGE", "pt-BR"), "idioma dos metadados")
 	fs.StringVar(&c.MusicHost, "music-host", env("MUSIC_HOST", ""), "domínio onde a música (Subsonic/Navidrome) atende na raiz")
@@ -123,6 +131,9 @@ func (c *Config) Check() error {
 	}
 	if c.OMDBKey == "" {
 		c.OMDBKey = env("OMDB_KEY", "")
+	}
+	if c.YouTubeSecret == "" {
+		c.YouTubeSecret = env("YOUTUBE_CLIENT_SECRET", "")
 	}
 	if c.Hidden == "" && c.Movies != "" {
 		c.Hidden = filepath.Join(filepath.Dir(c.Movies), "escondidos")

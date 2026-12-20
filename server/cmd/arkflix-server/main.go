@@ -33,6 +33,7 @@ import (
 	"github.com/stanleygomes/arkflix/server/internal/metadata"
 	"github.com/stanleygomes/arkflix/server/internal/store"
 	"github.com/stanleygomes/arkflix/server/internal/web"
+	"github.com/stanleygomes/arkflix/server/internal/youtube"
 )
 
 var version = "dev"
@@ -62,7 +63,7 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	d := &deps.Deps{Config: cfg, Store: st, Auth: au, Library: library.New(cfg, st), Media: media.New(cfg), Meta: metadata.New(cfg, st), Version: version}
+	d := &deps.Deps{Config: cfg, Store: st, Auth: au, Library: library.New(cfg, st), Media: media.New(cfg), Meta: metadata.New(cfg, st), YouTube: youtube.New(cfg, st, au), Version: version}
 	// depois de cada scan, completa pela internet o que faltar
 	d.Meta.Version = version
 	d.Library.OnScanned = func() { go d.Meta.Run(context.Background()) }
@@ -125,6 +126,9 @@ func serve(d *deps.Deps) error {
 			}
 		}
 	}()
+	if d.YouTube != nil {
+		go d.YouTube.Run(ctx)
+	}
 	slog.Info("arkflix-server no ar", "addr", d.Config.Addr, "version", d.Version)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err

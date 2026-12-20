@@ -29,7 +29,7 @@ servidor (nunca cabeçalho), então o serviço vai no caminho:
 | `/music/rest/*`, `/music/auth/login`, `/music/api/*` | Subsonic / OpenSubsonic + API nativa do Navidrome | apps de música (Symfonium, play:Sub, Feishin...): `https://exemplo.com/music` |
 | `/cinema/*` | Jellyfin | apps do Jellyfin (celular, TV, desktop): `https://exemplo.com/cinema` |
 | `/games/api/*`, `/games/assets/romm/*` | RomM | apps de jogos (Argosy, muOS...) e o app arkflix: `https://exemplo.com/games` |
-| `/api/v1/*` | API própria: token de API, status, métricas, busca, usuários, envio, escondidos, listas | OpenAPI em `/api/v1/openapi.json`, Swagger em `/api/v1/docs` ([notas](internal/api/admin/API.md)) |
+| `/api/v1/*` | API própria: token de API, status, métricas, busca, usuários, envio, escondidos, listas, canais do YouTube | OpenAPI em `/api/v1/openapi.json`, Swagger em `/api/v1/docs` ([notas](internal/api/admin/API.md)) |
 | `/app/*` | o web do arkflix (só com `--web-dir`; qualquer rota cai no `index.html`) | navegador |
 | `/health` | saúde, sem login | |
 
@@ -87,6 +87,26 @@ outro dia. O painel de admin força um item (`Refresh`).
   `backdrop`, `logo`, `still`; `.jpg` ou `.png`); item que sai do acervo
   leva a pasta junto. Ids e extras: `tmdb_id`, `imdb_id`, `rating`,
   `tagline`, `mbid` no `extra` do item.
+
+## Canais do YouTube
+
+Opcional (`internal/youtube`): cada usuário conecta a conta dele e vê os vídeos
+novos dos canais em que está inscrito, na ordem em que saíram, e as playlists.
+Nada é baixado: o vídeo toca no player do YouTube.
+
+1. No [Google Cloud](https://console.cloud.google.com/), ative a YouTube Data API
+   v3 e crie um cliente OAuth do tipo "Aplicativo da Web", com o endereço de
+   volta `https://media.example.com/api/v1/youtube/callback`.
+2. No servidor: `ARKFLIX_SERVER_YOUTUBE_CLIENT_ID`, `_CLIENT_SECRET` e
+   `ARKFLIX_SERVER_YOUTUBE_REDIRECT` (o mesmo endereço). Sem id e segredo, fica desligado.
+3. Conecte em Vídeos > Conta, no web, ou com `arkflix youtube connect`.
+
+- Busca a cada 3 horas: inscrições e playlists pela API; vídeos pelo RSS de cada
+  canal (sem cota); duração pela API só do que é novo.
+- Guarda 30 dias, ou os últimos 15 de cada canal. Short só aparece filtrando o canal.
+- O login fica cifrado com a chave do servidor. Com o app do Google em modo de
+  teste, ele vence em 7 dias: publique o app.
+- Salvar e tirar de playlist mudam a conta de verdade.
 
 ## Login
 

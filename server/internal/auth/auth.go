@@ -121,6 +121,12 @@ func random(n int) []byte {
 // RandomHex devolve n bytes aleatórios em hex.
 func RandomHex(n int) string { return hex.EncodeToString(random(n)) }
 
+// Seal cifra um segredo de outro pacote (login do YouTube) com a chave do servidor.
+func (a *Auth) Seal(plain string) (string, error) { return a.seal(plain) }
+
+// Open abre o que Seal cifrou.
+func (a *Auth) Open(enc string) (string, error) { return a.open(enc) }
+
 func (a *Auth) seal(plain string) (string, error) {
 	block, err := aes.NewCipher(a.key)
 	if err != nil {
