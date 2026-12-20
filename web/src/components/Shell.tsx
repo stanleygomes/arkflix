@@ -102,7 +102,8 @@ export function Shell({
       </a>
 
       {!bare && (
-        <header className="sticky top-0 z-40 border-b border-outline/70 bg-bg/80 backdrop-blur-xl text-text pt-[env(safe-area-inset-top)]">
+        // no app instalado o fundo é sólido: é dele que o iOS tira a cor da barra de status (sem isso, borra o topo)
+        <header className="sticky top-0 z-40 border-b border-outline/70 bg-bg/80 backdrop-blur-xl [@media(display-mode:standalone)]:bg-bg [@media(display-mode:standalone)]:backdrop-blur-none text-text pt-[env(safe-area-inset-top)]">
           <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-4 py-1.5`}>
             {app ? (
               <div className="flex items-center gap-2 min-w-0">
@@ -153,8 +154,9 @@ export function Shell({
         </header>
       )}
 
-      {/* app instalado (PWA): sem cabeçalho, a barra de status do celular não cobre o topo */}
-      {bare && <div aria-hidden="true" className="h-[env(safe-area-inset-top)]" />}
+      {/* app instalado (PWA): sem cabeçalho, esta faixa sólida segura a barra de status. Os 12px a mais
+          (devolvidos na margem) são o mínimo pro iOS ler a cor dela em vez de borrar o topo */}
+      {bare && <div aria-hidden="true" className="sticky top-0 z-40 -mb-3 h-[calc(env(safe-area-inset-top)+12px)] bg-bg" />}
 
       <main id="conteudo" className={`flex-1 mx-auto ${wide ? 'w-[min(980px,calc(100%-32px))]' : 'w-[min(var(--col),calc(100%-32px))]'} pb-16`}>
         {children}
