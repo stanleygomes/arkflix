@@ -145,7 +145,7 @@ export function readLastApp(allowed: AppId[]): AppId | null {
 /** Só caminhos dos apps valem como destino; nada de URL de fora. */
 export function safeNext(raw: string | null): string | null {
   if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return null
-  return /^\/(music|games|cinema)(\/|$|\?)/.test(raw) ? raw : null
+  return /^\/(music|games|cinema|videos)(\/|$|\?)/.test(raw) ? raw : null
 }
 
 /** Servido pelo próprio arkflix-server (/app/): o servidor é a própria origem. */

@@ -58,6 +58,7 @@ describe('accounts', () => {
   it('só aceita destino dentro dos apps', () => {
     expect(safeNext('/music/albuns')).toBe('/music/albuns')
     expect(safeNext('/cinema/titulo/1?x=2')).toBe('/cinema/titulo/1?x=2')
+    expect(safeNext('/videos/?canal=x')).toBe('/videos/?canal=x')
     expect(safeNext('//evil.com')).toBeNull()
     expect(safeNext('https://evil.com')).toBeNull()
     expect(safeNext('/outra')).toBeNull()

@@ -56,7 +56,7 @@ arkflix-server ── /cinema  Jellyfin API     /games   RomM API
 | Part | Folder | Status |
 | --- | --- | --- |
 | Server (core + 3 APIs) | [`server/`](server/README.md) | runs alongside the three; `import` migrates their data |
-| Web app (single sign-in; Games, Cinema, Music; admin) | [`web/`](web/) | working |
+| Web app (single sign-in; Games, Cinema, Music, Videos from your YouTube channels; admin) | [`web/`](web/) | working |
 | Desktop app (Linux, Windows, macOS) | [`desktop/`](desktop/README.md) | working; plays, downloads and installs emulators |
 | CLI (library, uploads, sync, server admin) | [`cli/`](cli/README.md) | working; also built into the desktop app |
 

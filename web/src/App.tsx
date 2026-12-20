@@ -13,6 +13,7 @@ const EntrarPage = lazy(() => import('./pages/EntrarPage').then((m) => ({ defaul
 const MusicRoutes = lazy(() => import('./music/routes'))
 const GamesRoutes = lazy(() => import('./games/routes'))
 const CinemaRoutes = lazy(() => import('./cinema/routes'))
+const VideosRoutes = lazy(() => import('./videos/routes'))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -44,6 +45,7 @@ export function App() {
             <Route path="/music/*" element={<MusicRoutes />} />
             <Route path="/games/*" element={<GamesRoutes />} />
             <Route path="/cinema/*" element={<CinemaRoutes />} />
+            <Route path="/videos/*" element={<VideosRoutes />} />
             <Route path="/contas" element={<Navigate to="/" replace />} />
             <Route path="/entrar" element={<EntrarPage />} />
             <Route path="/contas/nova" element={<RedirectEntrar />} />

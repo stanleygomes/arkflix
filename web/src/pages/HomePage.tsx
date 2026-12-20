@@ -1,6 +1,6 @@
 import { setPageTitle } from '../lib/nowPlaying'
 import { useQuery } from '@tanstack/react-query'
-import { Clapperboard, Disc3, Download, Gamepad2, Pencil, Plus, Users } from 'lucide-react'
+import { Clapperboard, Disc3, Download, Gamepad2, MonitorPlay, Pencil, Plus, Users } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { LoginScreen } from '../components/LoginScreen'
@@ -47,7 +47,7 @@ function LoginPage() {
   function done(r: SignInResult) {
     const next = safeNext(params.get('next'))
     const nextApp = (['music', 'games', 'cinema'] as AppId[]).find((a) => next?.startsWith(APP_PATH[a].slice(0, -1)))
-    if (next && nextApp && r.apps.includes(nextApp)) navigate(next, { replace: true })
+    if (next && (nextApp ? r.apps.includes(nextApp) : next.startsWith('/videos'))) navigate(next, { replace: true })
     else navigate(landingPath(r.apps))
   }
 
@@ -98,13 +98,21 @@ function useHook(app: AppId, profileId: string): string | null {
 function SectionCard({ app, profileId }: { app: AppId; profileId: string }) {
   const hook = useHook(app, profileId)
   return (
+    <SectionLink to={APP_PATH[app]} icon={APP_ICON[app]} title={APP_LABEL[app]}>
+      {hook ?? SECTION[app].blurb}
+    </SectionLink>
+  )
+}
+
+function SectionLink({ to, icon, title, children }: { to: string; icon: ReactNode; title: string; children: ReactNode }) {
+  return (
     <Link
-      to={APP_PATH[app]}
+      to={to}
       className="flex h-full min-h-[132px] flex-col items-start gap-2 rounded-[14px] border border-outline bg-card px-4 py-5 text-left text-text no-underline transition-colors hover:border-control"
     >
-      {APP_ICON[app]}
-      <span className="font-display text-[18px] font-semibold">{APP_LABEL[app]}</span>
-      <span className="text-sm text-soft">{hook ?? SECTION[app].blurb}</span>
+      {icon}
+      <span className="font-display text-[18px] font-semibold">{title}</span>
+      <span className="text-sm text-soft">{children}</span>
     </Link>
   )
 }
@@ -147,7 +155,7 @@ const WHO_SQUARE = 'relative grid h-[120px] w-[120px] place-items-center overflo
 /** A home do perfil: saudação, Trocar e Editar, e as seções que a conta abre. */
 function Hub() {
   const { profile } = useProfiles()
-  const arkAdmin = useArk().isAdmin
+  const { isAdmin: arkAdmin, info } = useArk()
   const location = useLocation()
   const [editing, setEditing] = useState(false)
   if (!profile) return null
@@ -192,7 +200,7 @@ function Hub() {
         )}
 
         <section aria-label="Seus apps">
-          <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
+          <ul className={`m-0 grid list-none gap-3 p-0 ${info?.features.includes('youtube') ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
             {apps
               .filter((app) => profile.sessions[app])
               .map((app) => (
@@ -200,6 +208,13 @@ function Hub() {
                   <SectionCard app={app} profileId={profile.id} />
                 </li>
               ))}
+            {info?.features.includes('youtube') && (
+              <li>
+                <SectionLink to="/videos/" icon={<MonitorPlay className="h-5 w-5" aria-hidden="true" />} title="Vídeos">
+                  Os vídeos novos dos seus canais do YouTube.
+                </SectionLink>
+              </li>
+            )}
           </ul>
           {arkAdmin && (
             <p className="mt-3 mb-0">
