@@ -45,6 +45,22 @@ func fakeAPI(t *testing.T) (*httptest.Server, *[]string) {
 "library":{"counts":{"movie":3},"mediaBytes":1073741824},"users":{"total":2},
 "disks":{"data":{"total":100,"free":40}}}`))
 	}))
+	mux.HandleFunc("GET /api/v1/youtube", auth(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"connected":true,"syncedAt":"","channels":2,"failing":1,"videos":30,"error":"login vencido"}`))
+	}))
+	mux.HandleFunc("GET /api/v1/youtube/channels", auth(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`[{"id":"UCa","title":"Canal Ação","videos":15},{"id":"UCb","title":"Canal Dois","videos":15}]`))
+	}))
+	mux.HandleFunc("GET /api/v1/youtube/videos", auth(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"total":1,"items":[{"id":"abcdefghijk","title":"Novo","channel":"Canal Ação","seconds":3723}]}`))
+	}))
+	mux.HandleFunc("GET /api/v1/youtube/playlists", auth(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`[{"id":"PL1","title":"Ver depois","count":3}]`))
+	}))
+	mux.HandleFunc("POST /api/v1/youtube/playlists/{id}/videos", auth(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"id":"abcdefghijk","added":true}`))
+	}))
+	mux.HandleFunc("PUT /api/v1/youtube/account", auth(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv, &seen
@@ -165,5 +181,40 @@ func TestNoLogin(t *testing.T) {
 	t.Setenv("ARKFLIX_TOKEN", "")
 	if code := Execute(a, []string{"status"}); code != app.ExitError || !strings.Contains(errb.String(), "arkflix login") {
 		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+}
+
+func TestYouTube(t *testing.T) {
+	srv, seen := fakeAPI(t)
+	run := func(want int, args ...string) (string, string) {
+		t.Helper()
+		a, _, out, errb := logged(t, srv.URL, "ark_bom")
+		a.Stdin = strings.NewReader("segredo-do-google\n")
+		if code := Execute(a, append([]string{"youtube"}, args...)); code != want {
+			t.Fatalf("%v: exit %d, queria %d: %s", args, code, want, errb)
+		}
+		return out.String(), errb.String()
+	}
+	if out, _ := run(0); !strings.Contains(out, "login vencido") || !strings.Contains(out, "nunca") {
+		t.Errorf("status: %s", out)
+	}
+	if out, _ := run(0, "videos", "novo", "--channel", "ação", "--days", "2"); !strings.Contains(out, "1:02:03") {
+		t.Errorf("vídeos: %s", out)
+	}
+	last := func() string { return (*seen)[len(*seen)-1] }
+	if last() != "GET /api/v1/youtube/videos?channel=UCa&days=2&limit=24&offset=0&q=novo" {
+		t.Error("consulta:", last())
+	}
+	if _, errs := run(2, "videos", "--channel", "canal"); !strings.Contains(errs, "Canal Dois") {
+		t.Errorf("nome ambíguo lista as opções: %s", errs)
+	}
+	run(0, "save", "https://youtu.be/abcdefghijk", "--playlist", "depois")
+	if last() != "POST /api/v1/youtube/playlists/PL1/videos" {
+		t.Error("salvar:", last())
+	}
+	run(2, "unsave", "abcdefghijk", "--playlist", "depois")
+	run(2, "disconnect")
+	if out, errs := run(0, "connect", "--token-stdin", "--json"); strings.Contains(out+errs, "segredo-do-google") {
+		t.Error("o token não pode sair na tela")
 	}
 }

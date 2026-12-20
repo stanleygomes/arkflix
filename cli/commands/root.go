@@ -114,7 +114,7 @@ func newRoot(a *app.App, extra ...func(*app.App) *cobra.Command) *cobra.Command 
 		cmdDownload(a), cmdMovie(a), cmdMusic(a), cmdLyrics(a), cmdGames(a),
 		cmdSync(a), cmdSaves(a), cmdMount(a), cmdUmount(a), cmdHealth(a),
 		cmdLogin(a), cmdLogout(a), cmdWhoami(a), cmdStatus(a), cmdMetrics(a), cmdScan(a),
-		cmdMedia(a), cmdUsers(a), cmdTokens(a), cmdLists(a),
+		cmdMedia(a), cmdUsers(a), cmdTokens(a), cmdLists(a), cmdYouTube(a),
 		cmdServer(a), cmdConfig(a), cmdDoctor(a), cmdGuide(a),
 	} {
 		root.AddCommand(c)

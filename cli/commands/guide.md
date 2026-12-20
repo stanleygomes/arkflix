@@ -39,6 +39,11 @@ arkflix media platforms --json
 arkflix media hidden --json
 arkflix users --json
 arkflix lists --json ; arkflix lists show <id> --json
+arkflix youtube --json                         # channels, videos, last sync, error
+arkflix youtube videos --days 2 --json         # new videos of the subscribed channels
+arkflix youtube videos "text" --channel "name" --limit 50 --json   # with a channel: shorts too
+arkflix youtube channels --json ; arkflix youtube playlists --json
+arkflix youtube playlist "name" --json
 arkflix tokens --json
 arkflix server status ; arkflix server logs -n 200   # containers (SSH)
 ```
@@ -61,6 +66,10 @@ arkflix users passwd NAME --generate --json
 arkflix users role NAME admin|user
 arkflix users rm NAME --yes
 arkflix lists new "Name" ; arkflix lists add <list> <item>... ; arkflix lists remove <list> <item>
+arkflix youtube connect --json           # {url}: the human opens it and authorizes
+arkflix youtube sync                     # runs by itself every 3 hours
+arkflix youtube save <link> --playlist "name"        # changes the YouTube account
+arkflix youtube unsave <id> --playlist "name" --yes
 arkflix tokens new "name" ; arkflix tokens revoke <id>
 ```
 
@@ -72,6 +81,7 @@ music <url>` detect, convert and send.
 
 - Destructive commands need `--yes`; ask the human before `purge`, `users rm`
   and `tokens revoke` of a token that is not yours.
+- `youtube save` and `unsave` change the person's real YouTube account: only when asked.
 - Never print or store a token or password outside the CLI's own files.
 - Admin-only commands return 403 for a regular user: say so, don't retry.
 - `--help` on any command is the source of truth for flags.

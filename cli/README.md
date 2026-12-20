@@ -17,7 +17,7 @@ arkflix help
 | Library on the external drive | `library`, `convert`, `optimize` |
 | Download and send | `download`, `movie`, `music`, `lyrics`, `games` |
 | Sync with the server | `sync`, `saves`, `mount`, `umount`, `health` |
-| Server through the API | `login`, `logout`, `whoami`, `status`, `metrics`, `scan`, `media`, `users`, `lists`, `tokens` |
+| Server through the API | `login`, `logout`, `whoami`, `status`, `metrics`, `scan`, `media`, `users`, `lists`, `youtube`, `tokens` |
 | Install and administer the server | `server up`, `server status`, `server logs`, `server stop`, `server password`, `server users` |
 | Setup | `config`, `doctor`, `guide`, `emulators` (desktop app only) |
 
