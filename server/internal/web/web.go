@@ -147,7 +147,7 @@ func (r *recorder) Flush() {
 func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 // segredos que clientes mandam na URL
-var secretParams = []string{"api_key", "apikey", "api-key", "token", "t", "p", "s", "x-emby-token", "x-mediabrowser-token", "access_token", "password"}
+var secretParams = []string{"api_key", "apikey", "api-key", "token", "t", "p", "s", "x-emby-token", "x-mediabrowser-token", "access_token", "password", "code", "state"}
 
 // Redact tira senha e token da query pra ir pro log.
 func Redact(u *url.URL) string {
