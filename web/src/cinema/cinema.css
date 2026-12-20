@@ -696,46 +696,267 @@
   }
 
   /* ---------- página do título ---------- */
-  .cx-title {
-    min-height: 460px;
-  }
+  /* celular primeiro: fundo em cima, esmaecendo; nome, fatos, um botão grande e as ações com legenda */
   .cx-title.is-flat {
     background: radial-gradient(120% 80% at 20% 0%, color-mix(in srgb, var(--cx-velvet) 60%, #000), var(--cx-night));
+  }
+  .cx-title .cx-title__bg {
+    bottom: auto;
+    height: min(62vw, 420px);
+    object-position: center 20%;
+    mask-image: linear-gradient(180deg, #000 45%, transparent);
+  }
+  .cx-title .cx-hero__shade {
+    display: none;
+  }
+  /* trailer de fundo ocupa só a faixa da imagem; controles em cima, longe do esmaecido */
+  .cx-title .cx-bgtrailer {
+    bottom: auto;
+    height: min(62vw, 420px);
+    mask-image: linear-gradient(180deg, #000 45%, transparent);
+  }
+  .cx-title .cx-bgtrailer__ctl {
+    top: 12px;
+    right: 12px;
+    bottom: auto;
   }
   .cx-title__body {
     position: relative;
     display: grid;
-    gap: 26px;
-    padding: 34px 28px;
+    gap: 18px;
+    padding: calc(min(62vw, 420px) - 64px) 18px 20px;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.6), 0 2px 14px rgb(0 0 0 / 0.5);
   }
-  @media (min-width: 720px) {
-    .cx-title__body {
-      grid-template-columns: 230px minmax(0, 1fr);
-      align-items: end;
-      min-height: 460px;
-      padding: 40px 36px;
-    }
-  }
-  /* celular: o texto fica embaixo do pôster, sobre a imagem; escurece daí pra baixo */
-  @media (max-width: 719px) {
-    .cx-title .cx-hero__shade {
-      background: linear-gradient(
-        180deg,
-        rgb(10 9 8 / 0.2) 0%,
-        rgb(10 9 8 / 0.55) 30%,
-        rgb(10 9 8 / 0.9) 52%,
-        rgb(10 9 8 / 0.96) 100%
-      );
-    }
-    .cx-title__body {
-      text-shadow: 0 1px 2px rgb(0 0 0 / 0.7), 0 2px 14px rgb(0 0 0 / 0.55);
-    }
+  .cx-title.is-flat .cx-title__body {
+    padding-top: 28px;
   }
   .cx-title__poster {
-    width: min(230px, 55vw);
+    width: 132px;
     aspect-ratio: 2 / 3;
     border-radius: 10px;
     box-shadow: 0 0 0 1px rgb(255 255 255 / 0.15), 0 24px 50px -16px rgb(0 0 0 / 0.8);
+  }
+  .cx-title:not(.is-flat) .cx-title__poster {
+    display: none;
+  }
+  .cx-title__info {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+  .cx-title__logo {
+    display: none;
+  }
+  .cx-title__name {
+    margin: 0;
+    color: #fff;
+    font: 500 clamp(30px, 8vw, 54px) / 1.05 var(--font-display);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .cx-title__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0;
+    color: rgb(255 255 255 / 0.88);
+    font-size: 15px;
+  }
+  .cx-title__meta > span:not(.cx-title__age) + span:not(.cx-title__age)::before {
+    content: '·';
+    margin: 0 8px;
+    opacity: 0.6;
+  }
+  .cx-title__age {
+    margin-left: 10px;
+    padding: 0 5px;
+    border: 1px solid rgb(255 255 255 / 0.55);
+    border-radius: 4px;
+    font: 700 12px/18px var(--font-sans);
+    text-shadow: none;
+  }
+  .cx-title__meta > .cx-title__age:first-child {
+    margin-left: 0;
+  }
+  .cx-title__scores {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 0;
+    color: rgb(255 255 255 / 0.7);
+    font-size: 13px;
+  }
+  .cx-title__scores b {
+    color: rgb(255 255 255 / 0.92);
+    font-weight: 700;
+  }
+  .cx-title__overview {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    color: rgb(255 255 255 / 0.88);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .cx-title__cta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .cx-title__cta:empty {
+    display: none;
+  }
+  .cx-play {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 48px;
+    font-size: 16px;
+    text-shadow: none;
+  }
+  span.cx-play {
+    display: block;
+    height: 48px;
+  }
+  .cx-acts {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 4px;
+  }
+  .cx-act {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-height: 58px;
+    padding: 8px 4px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: rgb(255 255 255 / 0.85);
+    font: 600 12px/1 var(--font-sans);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 150ms, color 150ms;
+  }
+  .cx-act svg {
+    width: 22px;
+    height: 22px;
+  }
+  .cx-act:hover {
+    background: rgb(255 255 255 / 0.1);
+    color: #fff;
+  }
+  .cx-act:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+  .cx-act.is-on svg {
+    color: #9ad5a4;
+  }
+  .cx-act.is-fav svg {
+    color: #ff7a6b;
+  }
+  @media (min-width: 720px) {
+    .cx-title {
+      min-height: 460px;
+    }
+    .cx-title .cx-title__bg {
+      inset: 0;
+      height: 100%;
+      object-position: center 25%;
+      mask-image: none;
+    }
+    .cx-title .cx-hero__shade {
+      display: block;
+    }
+    .cx-title .cx-bgtrailer {
+      bottom: 0;
+      height: auto;
+      mask-image: none;
+    }
+    .cx-title .cx-bgtrailer__ctl {
+      top: auto;
+      right: 16px;
+      bottom: 16px;
+    }
+    .cx-title__body {
+      grid-template-columns: 220px minmax(0, 1fr);
+      align-items: end;
+      gap: 32px;
+      min-height: 460px;
+      padding: 40px 36px;
+      text-shadow: none;
+    }
+    .cx-title.is-flat .cx-title__body {
+      padding-top: 40px;
+    }
+    .cx-title:not(.is-flat) .cx-title__poster,
+    .cx-title__poster {
+      display: block;
+      width: 220px;
+    }
+    .cx-title__info {
+      max-width: 620px;
+    }
+    .cx-title__logo {
+      display: block;
+      max-width: min(380px, 80%);
+      max-height: 130px;
+      object-fit: contain;
+      object-position: left bottom;
+      filter: drop-shadow(0 4px 18px rgb(0 0 0 / 0.6));
+    }
+    .cx-title__name.has-logo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .cx-play {
+      flex: 0 0 auto;
+      min-width: 220px;
+    }
+    span.cx-play {
+      width: 220px;
+    }
+    .cx-acts {
+      grid-auto-columns: 76px;
+      justify-content: start;
+    }
+  }
+  .cx-synopsis {
+    display: grid;
+    gap: 12px;
+    max-width: 72ch;
+  }
+  .cx-synopsis__tag {
+    margin: 0;
+    color: var(--text);
+    font: italic 500 20px/1.3 var(--font-display);
+  }
+  .cx-fold > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cx-fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  .cx-fold > summary::after {
+    content: '+';
+    font-size: 18px;
+    line-height: 1;
+  }
+  .cx-fold[open] > summary::after {
+    content: '−';
   }
   .cx-round {
     width: 44px;
@@ -788,12 +1009,46 @@
     color: #fff;
     font-size: 11px;
   }
+  /* abas da série: coladas no hero, pra lista de episódios aparecer sem rolar */
+  .cx-tabs {
+    margin-top: -24px;
+  }
+  .cx-tabs__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px 16px;
+  }
+  .tabs .cx-tabs__bar [role='tablist'] {
+    flex: 1 0 100%;
+  }
+  .cx-season {
+    position: relative;
+    width: 100%;
+  }
+  .cx-season svg {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    width: 18px;
+    height: 18px;
+    translate: 0 -50%;
+    pointer-events: none;
+  }
   .cx-episodes {
     display: grid;
     gap: 10px;
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .cx-ep__text {
+    display: grid;
+    flex: 1 1 0;
+    align-content: start;
+    gap: 4px;
+    min-width: 0;
   }
   .cx-ep {
     display: flex;
@@ -826,6 +1081,30 @@
   }
   .cx-ep.is-seen .cx-ep__thumb .cx-img {
     filter: grayscale(0.6) brightness(0.8);
+  }
+  @media (min-width: 720px) {
+    .tabs .cx-tabs__bar [role='tablist'] {
+      flex: 1 1 0;
+    }
+    .cx-season {
+      width: auto;
+    }
+    .cx-episodes {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px 20px;
+    }
+    .cx-ep {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+      padding: 0;
+      border: 0;
+      border-radius: 10px;
+      background: none;
+    }
+    .cx-ep__thumb {
+      width: 100%;
+    }
   }
   .cx-seen {
     border: 1px solid var(--outline);

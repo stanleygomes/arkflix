@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canPlayBackground, criticBadges, languages, peopleOf, ratingLabel, trailerEmbed, trailerKey } from './details'
+import { canPlayBackground, criticBadges, episodeTitle, languages, peopleOf, ratingLabel, sectionOf, trailerEmbed, trailerKey } from './details'
 
 describe('trailer', () => {
   it('lê a chave do YouTube', () => {
@@ -40,6 +40,23 @@ describe('idiomas', () => {
   })
 })
 
+describe('aba do menu', () => {
+  it('segue o tipo do título', () => {
+    expect(sectionOf('Series')).toBe('/cinema/series')
+    expect(sectionOf('Movie')).toBe('/cinema/filmes')
+    expect(sectionOf('BoxSet')).toBe('/cinema/colecoes')
+    expect(sectionOf(undefined)).toBeUndefined()
+  })
+})
+
+describe('nome do episódio', () => {
+  it('numera, sem repetir o nome genérico', () => {
+    expect(episodeTitle({ Name: 'Shabbat', IndexNumber: 2 })).toBe('2. Shabbat')
+    expect(episodeTitle({ Name: 'Episódio 1', IndexNumber: 1 })).toBe('Episódio 1')
+    expect(episodeTitle({ Name: 'Especial' })).toBe('Especial')
+  })
+})
+
 describe('pessoas', () => {
   it('filtra o tipo e tira repetido', () => {
     const p = [
@@ -68,6 +85,7 @@ describe('criticBadges', () => {
     expect(criticBadges({}).length).toBe(0)
     const all = criticBadges({ ImdbRating: 7.3, CriticRating: 98, Metascore: 83 })
     expect(all.map((b) => b.text)).toEqual(['★ IMDb 7,3', '🍅 98%', 'MC 83'])
+    expect(all.map((b) => b.value)).toEqual(['7,3', '98%', '83'])
     expect(criticBadges({ CriticRating: 59 })[0].fresh).toBe(false)
     expect(criticBadges({ CriticRating: 60 })[0].fresh).toBe(true)
     expect(criticBadges({ Metascore: 70 }).map((b) => b.key)).toEqual(['mc'])

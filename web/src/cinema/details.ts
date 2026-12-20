@@ -49,6 +49,20 @@ export function languages(streams: MediaStream[] | undefined, type: 'Audio' | 'S
   return out
 }
 
+/** Aba do menu a que o título pertence. */
+export function sectionOf(type: string | undefined): string | undefined {
+  if (type === 'Movie') return '/cinema/filmes'
+  if (type === 'Series') return '/cinema/series'
+  if (type === 'BoxSet') return '/cinema/colecoes'
+  return undefined
+}
+
+/** "3. Nome"; nome genérico ("Episódio 3") não repete o número. */
+export function episodeTitle(e: Pick<Item, 'Name' | 'IndexNumber'>): string {
+  if (e.IndexNumber == null || /^(epis[oó]dio|episode)\s+\d+$/i.test(e.Name.trim())) return e.Name
+  return `${e.IndexNumber}. ${e.Name}`
+}
+
 /** Pessoas de um tipo, sem repetir o nome. */
 export function peopleOf(people: Person[] | undefined, type: string): Person[] {
   const seen = new Set<string>()
@@ -63,6 +77,8 @@ export function canPlayBackground(o: { reducedMotion: boolean; saveData: boolean
 export interface CriticBadge {
   key: 'imdb' | 'rt' | 'mc'
   text: string
+  /** só o número, sem o nome da fonte ("5,4", "20%", "38") */
+  value: string
   label: string
   /** Rotten Tomatoes: fresco (>= 60%) ou podre. */
   fresh?: boolean
@@ -73,16 +89,16 @@ export function criticBadges(item: Pick<Item, 'ImdbRating' | 'CriticRating' | 'M
   const out: CriticBadge[] = []
   if (item.ImdbRating) {
     const v = item.ImdbRating.toFixed(1).replace('.', ',')
-    out.push({ key: 'imdb', text: `★ IMDb ${v}`, label: `Nota no IMDb: ${v} de 10` })
+    out.push({ key: 'imdb', text: `★ IMDb ${v}`, value: v, label: `Nota no IMDb: ${v} de 10` })
   }
   if (item.CriticRating) {
     const v = Math.round(item.CriticRating)
     const fresh = v >= 60
-    out.push({ key: 'rt', text: `${fresh ? '🍅' : '🤢'} ${v}%`, label: `Rotten Tomatoes: ${v}%, ${fresh ? 'fresco' : 'podre'}`, fresh })
+    out.push({ key: 'rt', text: `${fresh ? '🍅' : '🤢'} ${v}%`, value: `${v}%`, label: `Rotten Tomatoes: ${v}%, ${fresh ? 'fresco' : 'podre'}`, fresh })
   }
   if (item.Metascore) {
     const v = Math.round(item.Metascore)
-    out.push({ key: 'mc', text: `MC ${v}`, label: `Metacritic: ${v} de 100` })
+    out.push({ key: 'mc', text: `MC ${v}`, value: String(v), label: `Metacritic: ${v} de 100` })
   }
   return out
 }

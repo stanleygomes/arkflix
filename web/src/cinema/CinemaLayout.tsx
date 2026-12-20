@@ -14,7 +14,8 @@ export function useCinemaSession() {
   return useSyncExternalStore(subscribeSession, getSession, () => null)
 }
 
-export function CinemaLayout({ children, title, bleed }: { children: ReactNode; title: string; bleed?: ReactNode }) {
+/** `section`: aba do menu a marcar quando o endereço não diz qual é (a página do título). */
+export function CinemaLayout({ children, title, bleed, section }: { children: ReactNode; title: string; bleed?: ReactNode; section?: string }) {
   const session = useCinemaSession()
   // no arkflix-server a administração é a tela da conta (avatar): sem aba própria
   const isArk = useArk().isArk
@@ -50,7 +51,7 @@ export function CinemaLayout({ children, title, bleed }: { children: ReactNode; 
             <Clapperboard className="h-4 w-4" />
           </span>
         ),
-        nav: nav.map(({ match, ...item }) => ({ ...item, active: match(pathname) })),
+        nav: nav.map(({ match, ...item }) => ({ ...item, active: section ? item.to === section : match(pathname) })),
       }}
     >
       <div className="cx pt-6 sm:pt-8 space-y-12">

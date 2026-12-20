@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Clapperboard, Download, FolderPlus, Heart, LoaderCircle, Pencil, Play, RefreshCw, Trash, X } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { Check, ChevronDown, Clapperboard, Download, FolderPlus, Heart, LoaderCircle, Pencil, Play, RefreshCw, Trash, X } from 'lucide-react'
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   backdropUrl,
@@ -27,10 +27,10 @@ import {
 } from './api'
 import { CastButton, useCastState } from './cast/CastButton'
 import { HeroTrailer } from './HeroTrailer'
-import { canPlayBackground, criticBadges, languages, peopleOf, ratingLabel, trailerEmbed, trailerKey } from './details'
+import { canPlayBackground, criticBadges, episodeTitle, languages, peopleOf, ratingLabel, sectionOf, trailerEmbed, trailerKey } from './details'
 import { CinemaLayout, useCinemaSession } from './CinemaLayout'
 import { confirmAction, markFavorite, markPlayed, openCollection, refreshCinema } from './manage'
-import { Empty, ErrorBox, Grid, Img, Modal, PosterCard, ProgressLine, Row, Ticket, toast } from './ui'
+import { Empty, ErrorBox, Grid, Img, Modal, PosterCard, ProgressLine, Row, toast } from './ui'
 
 export function DetailPage() {
   const { id = '' } = useParams()
@@ -39,9 +39,9 @@ export function DetailPage() {
   // episódio aberto direto: mostra a série
   if (item?.Type === 'Episode' && item.SeriesId) return <EpisodeRedirect seriesId={item.SeriesId} />
   return (
-    <CinemaLayout title={item?.Name ?? 'Título'} bleed={item ? <TitleHero item={item} /> : <span className="skel-shimmer block aspect-[21/9] w-full rounded-[20px]" />}>
+    <CinemaLayout title={item?.Name ?? 'Título'} section={sectionOf(item?.Type)} bleed={item ? <TitleHero item={item} /> : <span className="skel-shimmer block aspect-[21/9] w-full rounded-[20px]" />}>
       {q.isError && <ErrorBox error={q.error} />}
-      {item && <Body item={item} />}
+      {item && <Body key={item.Id} item={item} />}
     </CinemaLayout>
   )
 }
@@ -57,6 +57,7 @@ function EpisodeRedirect({ seriesId }: { seriesId: string }) {
 function TitleHero({ item }: { item: Item }) {
   const qc = useQueryClient()
   const logo = logoUrl(item)
+  const [logoOk, setLogoOk] = useState(true)
   const bg = backdropUrl(item, 1800)
   const fav = !!item.UserData?.IsFavorite
   const played = !!item.UserData?.Played
@@ -74,6 +75,8 @@ function TitleHero({ item }: { item: Item }) {
       saveData: (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ?? false,
       castActive: cast.phase !== 'off',
     })
+  const showLogo = !!logo && logoOk
+  const scores = scoresOf(item)
   return (
     <section className={`cx-title ${bg ? '' : 'is-flat'}`}>
       {bg && <img src={bg} alt="" aria-hidden="true" className="cx-title__bg" />}
@@ -81,49 +84,64 @@ function TitleHero({ item }: { item: Item }) {
       <div className="cx-hero__shade" aria-hidden="true" />
       <div className="cx-title__body">
         <Img src={posterUrl(item, 500)} alt={`Pôster de ${item.Name}`} className="cx-title__poster" eager />
-        <div className="space-y-4">
-          <p className="cx-marquee cx-marquee--light m-0">
-            <span>{item.Type === 'Series' ? 'Série' : isBox ? 'Coleção' : 'Filme'}</span>
-          </p>
-          {logo ? <img src={logo} alt={item.Name} className="cx-hero__logo" /> : <h1 className="cx-hero__title">{item.Name}</h1>}
-          {logo && <h1 className="sr-only">{item.Name}</h1>}
-          {item.Taglines?.[0] && <p className="m-0 font-display text-[19px] italic text-white/85">“{item.Taglines[0]}”</p>}
-          <div className="flex flex-wrap gap-2">
-            {item.ProductionYear && <Ticket tone="dark">{item.Type === 'Series' && item.EndDate ? `${item.ProductionYear}–${new Date(item.EndDate).getFullYear()}` : item.ProductionYear}</Ticket>}
-            {item.RunTimeTicks && item.Type === 'Movie' ? <Ticket tone="dark">{runtime(item.RunTimeTicks)}</Ticket> : null}
-            {item.OfficialRating && <Ticket tone="dark">{item.OfficialRating}</Ticket>}
-            {criticBadges(item).map((b) => (
-              <span key={b.key} aria-label={b.label} className="contents">
-                <Ticket tone="dark">{b.text}</Ticket>
-              </span>
+        <div className="cx-title__info">
+          {/* logo só na tela larga: no celular o nome em texto lê melhor que logo escura sobre o fundo */}
+          {showLogo && <img src={logo} alt="" aria-hidden="true" className="cx-title__logo" onError={() => setLogoOk(false)} />}
+          <h1 className={`cx-title__name ${showLogo ? 'has-logo' : ''}`}>{item.Name}</h1>
+          <p className="cx-title__meta">
+            {metaOf(item).map((m, i) => (
+              <span key={i}>{m}</span>
             ))}
-            {!item.ImdbRating && item.CommunityRating ? <Ticket tone="dark">★ {item.CommunityRating.toFixed(1)}</Ticket> : null}
-            {item.Type === 'Series' && item.ChildCount ? <Ticket tone="dark">{plural(item.ChildCount, 'temporada', 'temporadas')}</Ticket> : null}
-          </div>
-          {item.Genres?.length ? <p className="m-0 text-white/75">{item.Genres.join(' · ')}</p> : null}
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            {item.Type === 'Movie' && (
-              <Link to={`/cinema/assistir/${item.Id}`} className="am-btn cx-btn-light no-underline">
-                <Play className="h-4 w-4 fill-current" aria-hidden="true" /> {pct ? `Continuar de ${Math.round(pct)}%` : 'Assistir'}
-              </Link>
+            {item.OfficialRating && (
+              <span className="cx-title__age" title={ratingLabel(item.OfficialRating)} aria-label={`Classificação: ${ratingLabel(item.OfficialRating)}`}>
+                {item.OfficialRating}
+              </span>
             )}
-            {item.Type === 'Movie' && <CastButton item={item} />}
+          </p>
+          {scores.length > 0 && (
+            <p className="cx-title__scores">
+              {scores.map((s) => (
+                <span key={s.key} aria-label={s.label}>
+                  <b>{s.name}</b> {s.value}
+                </span>
+              ))}
+            </p>
+          )}
+
+          {/* na série a sinopse mora aqui, curta: embaixo do hero vêm direto os episódios */}
+          {item.Type === 'Series' && item.Overview && <p className="cx-title__overview">{item.Overview}</p>}
+
+          <div className="cx-title__cta">
+            {item.Type === 'Movie' && (
+              <>
+                <Link to={`/cinema/assistir/${item.Id}`} className="am-btn cx-btn-light cx-play no-underline">
+                  <Play className="h-4 w-4 fill-current" aria-hidden="true" /> {pct ? `Continuar de ${Math.round(pct)}%` : 'Assistir'}
+                </Link>
+                <CastButton item={item} />
+              </>
+            )}
             {item.Type === 'Series' && <NextEpisodeButton series={item} />}
+          </div>
+
+          <div className="cx-acts" role="group" aria-label="Ações">
             <TrailerButton item={item} open={trailerOpen} setOpen={setTrailerOpen} />
             {!isBox && (
-              <button type="button" className={`am-icon-btn cx-round ${played ? 'is-on' : ''}`} aria-pressed={played} title={played ? 'Marcar como não assistido' : 'Marcar como assistido'} aria-label={played ? 'Marcar como não assistido' : 'Marcar como assistido'} onClick={() => void markPlayed(qc, [item], !played)}>
-                <Check className="h-[18px] w-[18px]" aria-hidden="true" />
+              <button type="button" className={`cx-act ${played ? 'is-on' : ''}`} aria-pressed={played} title={played ? 'Marcar como não assistido' : 'Marcar como assistido'} onClick={() => void markPlayed(qc, [item], !played)}>
+                <Check aria-hidden="true" />
+                <span>Assistido</span>
               </button>
             )}
-            <button type="button" className={`am-icon-btn cx-round ${fav ? 'is-fav' : ''}`} aria-pressed={fav} title={fav ? 'Tirar dos favoritos' : 'Favoritar'} aria-label={fav ? 'Tirar dos favoritos' : 'Favoritar'} onClick={() => void markFavorite(qc, [item], !fav)}>
-              <Heart className={`h-[18px] w-[18px] ${fav ? 'fill-current' : ''}`} aria-hidden="true" />
+            <button type="button" className={`cx-act ${fav ? 'is-fav' : ''}`} aria-pressed={fav} title={fav ? 'Tirar dos favoritos' : 'Favoritar'} onClick={() => void markFavorite(qc, [item], !fav)}>
+              <Heart className={fav ? 'fill-current' : ''} aria-hidden="true" />
+              <span>Favorito</span>
             </button>
-            {item.Type === 'Movie' && <DownloadLink id={item.Id} name={item.Name} className="am-icon-btn cx-round" />}
             {!isBox && (
-              <button type="button" className="am-icon-btn cx-round" title="Pôr numa coleção" aria-label="Pôr numa coleção" onClick={() => openCollection([item])}>
-                <FolderPlus className="h-[18px] w-[18px]" aria-hidden="true" />
+              <button type="button" className="cx-act" title="Pôr numa coleção" onClick={() => openCollection([item])}>
+                <FolderPlus aria-hidden="true" />
+                <span>Coleção</span>
               </button>
             )}
+            {item.Type === 'Movie' && <DownloadLink id={item.Id} name={item.Name} />}
           </div>
         </div>
       </div>
@@ -131,13 +149,40 @@ function TitleHero({ item }: { item: Item }) {
   )
 }
 
+/** Linha de fatos do hero: série diz o que é; filme não precisa. */
+function metaOf(item: Item): string[] {
+  const year = item.ProductionYear
+    ? item.Type === 'Series' && item.EndDate
+      ? `${item.ProductionYear}–${new Date(item.EndDate).getFullYear()}`
+      : String(item.ProductionYear)
+    : ''
+  return [
+    item.Type === 'Series' ? 'Série' : item.Type === 'BoxSet' ? 'Coleção' : '',
+    year,
+    item.Type === 'Movie' && item.RunTimeTicks ? runtime(item.RunTimeTicks) : '',
+    item.Type === 'Series' && item.ChildCount ? plural(item.ChildCount, 'temporada', 'temporadas') : '',
+  ].filter(Boolean)
+}
+
+/** Notas com o nome escrito (o emoji sozinho não diz de onde vem). */
+function scoresOf(item: Item): Array<{ key: string; name: string; value: string; label: string }> {
+  const names = { imdb: 'IMDb', rt: 'Rotten', mc: 'Metacritic' } as const
+  const out: Array<{ key: string; name: string; value: string; label: string }> = criticBadges(item).map((b) => ({ key: b.key, name: names[b.key], value: b.value, label: b.label }))
+  if (!item.ImdbRating && item.CommunityRating) {
+    const v = item.CommunityRating.toFixed(1).replace('.', ',')
+    out.unshift({ key: 'community', name: '★', value: v, label: `Nota do público: ${v} de 10` })
+  }
+  return out
+}
+
 function TrailerButton({ item, open, setOpen }: { item: Item; open: boolean; setOpen: (v: boolean) => void }) {
   const key = trailerKey(item)
   if (!key) return null
   return (
     <>
-      <button type="button" className="am-btn cx-btn-ghost" onClick={() => setOpen(true)}>
-        <Clapperboard className="h-4 w-4" aria-hidden="true" /> Trailer
+      <button type="button" className="cx-act" onClick={() => setOpen(true)}>
+        <Clapperboard aria-hidden="true" />
+        <span>Trailer</span>
       </button>
       {open && (
         <Modal title={`Trailer: ${item.Name}`} onClose={() => setOpen(false)} wide>
@@ -170,11 +215,12 @@ function NextEpisodeButton({ series }: { series: Item }) {
     },
   })
   const ep = q.data
+  if (q.isLoading) return <span className="skel-shimmer cx-play rounded-[12px]" aria-hidden="true" />
   if (!ep) return null
   const pct = progressOf(ep)
   return (
     <>
-      <Link to={`/cinema/assistir/${ep.Id}`} className="am-btn cx-btn-light no-underline">
+      <Link to={`/cinema/assistir/${ep.Id}`} className="am-btn cx-btn-light cx-play no-underline">
         <Play className="h-4 w-4 fill-current" aria-hidden="true" />
         {pct ? 'Continuar' : 'Assistir'} {episodeLabel(ep)}
       </Link>
@@ -187,31 +233,142 @@ function Body({ item }: { item: Item }) {
   const session = useCinemaSession()
   const similar = useQuery({ queryKey: ['cinema', 'similar', item.Id], queryFn: () => getSimilar(item.Id), enabled: item.Type !== 'BoxSet' })
 
+  const related = similar.data?.Items ?? []
+
+  if (item.Type === 'Series') return <SeriesTabs series={item} related={related} isAdmin={!!session?.isAdmin} />
+
   return (
     <>
-      <Details item={item} />
-
-      {item.Type === 'Series' && <Seasons series={item} />}
+      <Synopsis item={item} />
       {item.Type === 'BoxSet' && <BoxSetItems box={item} />}
-
-      {!!similar.data?.Items.length && (
+      <Details item={item} />
+      {related.length > 0 && (
         <Row title="Se você gostou" kicker="Na mesma sessão">
-          {similar.data.Items.map((i) => (
+          {related.map((i) => (
             <PosterCard key={i.Id} item={i} />
           ))}
         </Row>
       )}
-
       {session?.isAdmin && <AdminTools item={item} />}
     </>
   )
 }
 
-// ---------- detalhes em cartões ----------
+// ---------- série: abas ----------
+
+type SeriesTab = 'episodios' | 'relacionados' | 'detalhes'
+
+/** Episódios primeiro; o resto da informação fica a um toque, sem empurrar a lista pra baixo. */
+function SeriesTabs({ series, related, isAdmin }: { series: Item; related: Item[]; isAdmin: boolean }) {
+  const [tab, setTab] = useState<SeriesTab>('episodios')
+  const [picked, setPicked] = useState<string | null>(null)
+  const seasons = useQuery({ queryKey: ['cinema', 'seasons', series.Id], queryFn: () => getSeasons(series.Id) })
+  const list = seasons.data?.Items ?? []
+  const season = picked ?? list.find((s) => (s.UserData?.UnplayedItemCount ?? 0) > 0)?.Id ?? list[0]?.Id ?? null
+
+  const tabs: Array<[SeriesTab, string]> = [['episodios', 'Episódios']]
+  if (related.length) tabs.push(['relacionados', 'Relacionados'])
+  tabs.push(['detalhes', 'Detalhes'])
+
+  function onKey(e: KeyboardEvent<HTMLDivElement>) {
+    const i = tabs.findIndex(([id]) => id === tab)
+    const to = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    setTab(tabs[to][0])
+    document.getElementById(`aba-${tabs[to][0]}`)?.focus()
+  }
+
+  return (
+    <div className="tabs cx-tabs">
+      <div className="cx-tabs__bar">
+        <div role="tablist" aria-label="Seções da série" onKeyDown={onKey}>
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`aba-${id}`}
+              aria-selected={tab === id}
+              aria-controls={tab === id ? `painel-${id}` : undefined}
+              tabIndex={tab === id ? 0 : -1}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {tab === 'episodios' && list.length > 1 && (
+          <span className="cx-season">
+            <select className="input w-full min-h-[44px] !appearance-none !bg-none !pr-10 !font-semibold" aria-label="Temporada" value={season ?? ''} onChange={(e) => setPicked(e.target.value)}>
+              {list.map((s) => (
+                <option key={s.Id} value={s.Id}>
+                  {s.Name}
+                  {s.UserData?.UnplayedItemCount ? ` · ${s.UserData.UnplayedItemCount} pra ver` : ''}
+                </option>
+              ))}
+            </select>
+            <ChevronDown aria-hidden="true" />
+          </span>
+        )}
+      </div>
+      <div role="tabpanel" id={`painel-${tab}`} aria-labelledby={`aba-${tab}`}>
+        {tab === 'episodios' && (seasons.isError ? <ErrorBox error={seasons.error} /> : <Episodes seriesId={series.Id} seasonId={season} loading={seasons.isLoading} />)}
+        {tab === 'relacionados' && (
+          <Grid>
+            {related.map((i) => (
+              <PosterCard key={i.Id} item={i} />
+            ))}
+          </Grid>
+        )}
+        {tab === 'detalhes' && (
+          <div className="space-y-10">
+            <Synopsis item={series} />
+            <Details item={series} />
+            {isAdmin && <AdminTools item={series} />}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ---------- sinopse ----------
+
+function Synopsis({ item }: { item: Item }) {
+  const [more, setMore] = useState(false)
+  // na série esta é a aba Detalhes: o texto curto já está no hero, aqui vai inteiro
+  const long = item.Type !== 'Series' && (item.Overview?.length ?? 0) > 280
+  const tagline = item.Taglines?.[0]
+  if (!item.Overview && !tagline && !item.Genres?.length) return null
+  return (
+    <section className="cx-synopsis" aria-label="Sinopse">
+      {tagline && <p className="cx-synopsis__tag">“{tagline}”</p>}
+      {item.Overview ? (
+        <>
+          <p className={`m-0 whitespace-pre-line text-[16px] leading-relaxed text-body ${long && !more ? 'line-clamp-4' : ''}`}>{item.Overview}</p>
+          {long && (
+            <button type="button" className="cx-more" aria-expanded={more} onClick={() => setMore(!more)}>
+              {more ? 'Menos' : 'Ler mais'}
+            </button>
+          )}
+        </>
+      ) : (
+        <p className="m-0 text-soft">Sem sinopse.</p>
+      )}
+      {(!!item.Genres?.length || (item.OriginalTitle && item.OriginalTitle !== item.Name)) && (
+        <p className="m-0 text-[14px] text-soft">
+          {[item.Genres?.join(' · '), item.OriginalTitle && item.OriginalTitle !== item.Name ? `Título original: ${item.OriginalTitle}` : ''].filter(Boolean).join('  —  ')}
+        </p>
+      )}
+    </section>
+  )
+}
+
+// ---------- créditos e ficha ----------
 
 function Details({ item }: { item: Item }) {
   const session = useCinemaSession()
-  const [more, setMore] = useState(false)
   const source = item.MediaSources?.[0]
   const streams = source?.MediaStreams
   const video = streams?.find((s) => s.Type === 'Video')
@@ -219,93 +376,52 @@ function Details({ item }: { item: Item }) {
   const subs = languages(streams, 'Subtitle')
   const groups: Array<[string, string[]]> = [
     [item.Type === 'Series' ? 'Criação' : 'Direção', peopleOf(item.People, item.Type === 'Series' ? 'Creator' : 'Director').map((p) => p.Name)],
+    ['Elenco', peopleOf(item.People, 'Actor').map((p) => p.Name)],
     ['Roteiro', peopleOf(item.People, 'Writer').map((p) => p.Name)],
     ['Produção', peopleOf(item.People, 'Producer').map((p) => p.Name)],
-    ['Elenco', peopleOf(item.People, 'Actor').map((p) => p.Name)],
     ['Estúdio', (item.Studios ?? []).map((s) => s.Name)],
   ]
   const credits = groups.filter(([, v]) => v.length > 0)
-  const long = (item.Overview?.length ?? 0) > 320
-  const facts = [
-    item.ProductionYear ? String(item.ProductionYear) : '',
-    item.Type === 'Movie' && item.RunTimeTicks ? runtime(item.RunTimeTicks) : '',
-    item.Type === 'Series' && item.ChildCount ? plural(item.ChildCount, 'temporada', 'temporadas') : '',
-    video?.Height ? `${video.Width}×${video.Height}` : '',
-  ].filter(Boolean)
+  const rating = item.OfficialRating ? [ratingLabel(item.OfficialRating), ...(item.RatingDescriptors ?? [])].join(' · ') : ''
+  const specs: Array<[string, string, boolean?]> = [
+    ['Classificação', rating],
+    ['Áudio', audio.join(', ')],
+    ['Legendas', subs.join(', ')],
+    ['Estreia', item.PremiereDate ? new Date(item.PremiereDate).toLocaleDateString('pt-BR') : ''],
+    ['Vídeo', video ? `${video.Codec?.toUpperCase()} · ${video.Width}×${video.Height}` : ''],
+    ['Arquivo', source?.Size ? `${source.Container?.toUpperCase()} · ${formatBytes(source.Size)}` : ''],
+    ['Você viu', item.UserData?.PlayCount ? `${item.UserData.PlayCount}×` : ''],
+    ['Caminho', session?.isAdmin && item.Path ? item.Path : '', true],
+  ]
+  const facts = specs.filter(([, v]) => !!v)
+  if (!credits.length && !facts.length) return null
 
   return (
     <div className="cx-details">
-      <div className="cx-details__main">
-        <section className="cx-info" aria-label="Resumo">
-          <h2 className="cx-info__h">Resumo</h2>
-          <p className="m-0 font-display text-[22px] font-medium">{item.Name}</p>
-          {item.OriginalTitle && item.OriginalTitle !== item.Name && <p className="m-0 text-soft">{item.OriginalTitle}</p>}
-          <p className="m-0 text-soft">
-            {[item.Genres?.join(', '), ...(item.ImdbRating || !item.CommunityRating ? [] : [`★ ${item.CommunityRating.toFixed(1)}`]), ...facts, ...criticBadges(item).map((b) => b.text)].filter(Boolean).join(' · ')}
-          </p>
-          {item.Overview ? (
-            <>
-              <p className={`m-0 whitespace-pre-line text-[16px] leading-relaxed text-body ${long && !more ? 'line-clamp-4' : ''}`}>{item.Overview}</p>
-              {long && (
-                <button type="button" className="cx-more" aria-expanded={more} onClick={() => setMore(!more)}>
-                  {more ? 'Menos' : 'Mais'}
-                </button>
-              )}
-            </>
-          ) : (
-            <p className="m-0 text-soft">Sem sinopse.</p>
-          )}
-        </section>
-        {credits.length > 0 && (
-          <section className="cx-info" aria-label="Criadores e elenco">
-            <h2 className="cx-info__h">Criadores e elenco</h2>
-            <dl className="cx-credits">
-              {credits.map(([label, names]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{names.join(', ')}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-      </div>
-      <div className="cx-details__side">
-        {item.OfficialRating && (
-          <section className="cx-info" aria-label="Classificação">
-            <h2 className="cx-info__h">Classificação</h2>
-            <p className="m-0 flex items-center gap-2.5">
-              <span className="cx-rating" aria-hidden="true">
-                {item.OfficialRating.toUpperCase() === 'L' ? 'L' : item.OfficialRating}
-              </span>
-              <span className="text-text">{ratingLabel(item.OfficialRating)}</span>
-            </p>
-            {!!item.RatingDescriptors?.length && <p className="m-0 text-soft">{item.RatingDescriptors.join(', ')}</p>}
-          </section>
-        )}
-        {audio.length > 0 && (
-          <section className="cx-info" aria-label="Idiomas de áudio">
-            <h2 className="cx-info__h">Idiomas de áudio</h2>
-            <p className="m-0 text-text">{audio.join(', ')}</p>
-          </section>
-        )}
-        {subs.length > 0 && (
-          <section className="cx-info" aria-label="Legendas">
-            <h2 className="cx-info__h">Legendas</h2>
-            <p className="m-0 text-text">{subs.join(', ')}</p>
-          </section>
-        )}
-        <section className="cx-info" aria-label="Ficha técnica">
-          <h2 className="cx-info__h">Ficha técnica</h2>
+      {credits.length > 0 && (
+        <section className="cx-info" aria-label="Criadores e elenco">
+          <h2 className="cx-info__h">Criadores e elenco</h2>
           <dl className="cx-credits">
-            {item.PremiereDate && <Spec label="Estreia" value={new Date(item.PremiereDate).toLocaleDateString('pt-BR')} />}
-            {video && <Spec label="Vídeo" value={`${video.Codec?.toUpperCase()} · ${video.Width}×${video.Height}`} />}
-            {source?.Size ? <Spec label="Arquivo" value={`${source.Container?.toUpperCase()} · ${formatBytes(source.Size)}`} /> : null}
-            {item.UserData?.PlayCount ? <Spec label="Você viu" value={`${item.UserData.PlayCount}×`} /> : null}
-            {session?.isAdmin && item.Path && <Spec label="Caminho" value={item.Path} mono />}
+            {credits.map(([label, names]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{names.join(', ')}</dd>
+              </div>
+            ))}
           </dl>
         </section>
-      </div>
+      )}
+      {facts.length > 0 && (
+        // detalhe técnico fica recolhido: quase ninguém precisa dele pra decidir o que ver
+        <details className="cx-info cx-fold">
+          <summary className="cx-info__h">Ficha técnica</summary>
+          <dl className="cx-credits cx-credits--pairs">
+            {facts.map(([label, value, mono]) => (
+              <Spec key={label} label={label} value={value} mono={mono} />
+            ))}
+          </dl>
+        </details>
+      )}
     </div>
   )
 }
@@ -320,77 +436,44 @@ function Spec({ label, value, mono = false }: { label: string; value: string; mo
 }
 
 /** Baixa o arquivo original; o servidor manda como anexo, então não sai da página. */
-function DownloadLink({ id, name, className }: { id: string; name?: string; className: string }) {
+function DownloadLink({ id, name }: { id: string; name?: string }) {
   return (
-    <a href={downloadUrl(id)} download className={className} title="Baixar" aria-label={`Baixar ${name ?? ''}`.trim()}>
-      <Download className="h-[18px] w-[18px]" aria-hidden="true" />
+    <a href={downloadUrl(id)} download className="cx-act" title="Baixar" aria-label={`Baixar ${name ?? ''}`.trim()}>
+      <Download aria-hidden="true" />
+      <span aria-hidden="true">Baixar</span>
     </a>
   )
 }
 
-// ---------- temporadas e episódios ----------
+// ---------- episódios ----------
 
-function Seasons({ series }: { series: Item }) {
-  const seasons = useQuery({ queryKey: ['cinema', 'seasons', series.Id], queryFn: () => getSeasons(series.Id) })
-  const [season, setSeason] = useState<string | null>(null)
-  const current = season ?? seasons.data?.Items.find((s) => (s.UserData?.UnplayedItemCount ?? 0) > 0)?.Id ?? seasons.data?.Items[0]?.Id ?? null
-  const eps = useQuery({ queryKey: ['cinema', 'episodes', series.Id, current], queryFn: () => getEpisodes(series.Id, current!), enabled: !!current })
-
+function Episodes({ seriesId, seasonId, loading }: { seriesId: string; seasonId: string | null; loading: boolean }) {
+  const eps = useQuery({ queryKey: ['cinema', 'episodes', seriesId, seasonId], queryFn: () => getEpisodes(seriesId, seasonId!), enabled: !!seasonId })
+  if (loading || eps.isLoading) return <span className="skel-shimmer block h-40 w-full rounded-[12px]" />
+  if (eps.isError) return <ErrorBox error={eps.error} />
+  if (!eps.data?.Items.length) return <p className="m-0 text-soft">Nenhum episódio por aqui ainda.</p>
   return (
-    <section className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
-          <p className="cx-marquee m-0">
-            <span>Programação</span>
-          </p>
-          <h2 className="font-display text-[26px] font-medium tracking-tight m-0">Episódios</h2>
-        </div>
-      </header>
-      {(seasons.data?.Items.length ?? 0) > 1 && (
-        <div className="am-nav w-fit max-w-full" role="tablist" aria-label="Temporadas">
-          {seasons.data!.Items.map((s) => (
-            <a
-              key={s.Id}
-              href="#"
-              role="tab"
-              aria-selected={s.Id === current}
-              aria-current={s.Id === current ? 'page' : undefined}
-              onClick={(e) => {
-                e.preventDefault()
-                setSeason(s.Id)
-              }}
-            >
-              {s.Name}
-              {s.UserData?.UnplayedItemCount ? <span className="cx-count">{s.UserData.UnplayedItemCount}</span> : null}
-            </a>
-          ))}
-        </div>
-      )}
-      {eps.isLoading && <span className="skel-shimmer block h-40 w-full rounded-[12px]" />}
-      <ol className="cx-episodes">
-        {eps.data?.Items.map((e) => (
-          <li key={e.Id}>
-            <Link to={`/cinema/assistir/${e.Id}`} className={`cx-ep ${e.UserData?.Played ? 'is-seen' : ''}`} aria-label={`Assistir episódio ${e.IndexNumber ?? ''}: ${e.Name}`}>
-              <span className="cx-ep__thumb">
-                <Img src={thumbUrl(e, 480)} />
-                <span className="cx-wide__play" aria-hidden="true">
-                  <Play className="fill-current" />
-                </span>
-                <ProgressLine pct={progressOf(e)} done={!!e.UserData?.Played} />
+    <ol className="cx-episodes">
+      {eps.data.Items.map((e) => (
+        <li key={e.Id}>
+          <Link to={`/cinema/assistir/${e.Id}`} className={`cx-ep ${e.UserData?.Played ? 'is-seen' : ''}`}>
+            <span className="cx-ep__thumb">
+              <Img src={thumbUrl(e, 480)} />
+              <span className="cx-wide__play" aria-hidden="true">
+                <Play className="fill-current" />
               </span>
-              <span className="min-w-0 flex-1 space-y-1">
-                <span className="block text-[12px] font-semibold uppercase tracking-[0.12em] text-accent-dark">
-                  Episódio {e.IndexNumber ?? '?'}
-                  {e.RunTimeTicks ? ` · ${runtime(e.RunTimeTicks)}` : ''}
-                </span>
-                <span className="block text-[17px] font-semibold text-text">{e.Name}</span>
-                {e.Overview && <span className="line-clamp-2 text-[14px] text-soft">{e.Overview}</span>}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ol>
-    </section>
+              <ProgressLine pct={progressOf(e)} done={!!e.UserData?.Played} />
+            </span>
+            <span className="cx-ep__text">
+              <span className="line-clamp-2 text-[16px] font-semibold leading-snug text-text">{episodeTitle(e)}</span>
+              {e.UserData?.Played && <span className="sr-only">Já visto</span>}
+              {e.RunTimeTicks ? <span className="block text-[13px] text-soft">{runtime(e.RunTimeTicks)}</span> : null}
+              {e.Overview && <span className="line-clamp-2 text-[14px] text-soft">{e.Overview}</span>}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ol>
   )
 }
 
