@@ -151,7 +151,7 @@ function ModeButtons({ btn }: { btn: string }) {
   const repeat = usePlayer((s) => s.repeat)
   return {
     shuffle: (
-      <button type="button" onClick={toggleShuffle} aria-pressed={shuffle} aria-label="Aleatório" title="Aleatório" className={btn}>
+      <button type="button" onClick={toggleShuffle} aria-pressed={shuffle} aria-label="Aleatório" title={shuffle ? 'Aleatório ligado' : 'Aleatório'} className={`${btn} am-mode`}>
         <Shuffle className="h-[18px] w-[18px]" aria-hidden="true" />
       </button>
     ),
@@ -162,7 +162,7 @@ function ModeButtons({ btn }: { btn: string }) {
         aria-pressed={repeat !== 'off'}
         aria-label={repeat === 'one' ? 'Repetir esta' : repeat === 'all' ? 'Repetir tudo' : 'Repetir desligado'}
         title={repeat === 'one' ? 'Repetir esta' : repeat === 'all' ? 'Repetir tudo' : 'Repetir'}
-        className={btn}
+        className={`${btn} am-mode`}
       >
         {repeat === 'one' ? (
           <Repeat1 className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -321,9 +321,8 @@ export function PlayerBar() {
 
         <div className="flex items-center justify-end gap-1 min-[860px]:flex-col min-[860px]:items-stretch min-[860px]:gap-0.5">
           <div className="flex items-center justify-center gap-1 min-[860px]:gap-3">
-            <span className="hidden min-[860px]:inline-flex">
-              <Modes btn="am-icon-btn text-soft" which="shuffle" />
-            </span>
+            {/* sempre à vista: ligado escondido, embaralhava a playlist sem a pessoa ver */}
+            <Modes btn="am-icon-btn text-soft" which="shuffle" />
             <button type="button" onClick={prev} className="am-icon-btn text-text hidden sm:inline-grid" aria-label="Anterior">
               <SkipBack className="h-5 w-5 fill-current" aria-hidden="true" />
             </button>

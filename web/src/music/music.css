@@ -87,6 +87,21 @@
 .am-icon-btn[aria-pressed='true'] {
   color: var(--accent);
 }
+/* aleatório e repetir: só a cor não basta pra ver que estão ligados */
+.am-mode {
+  position: relative;
+}
+.am-mode[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: currentColor;
+}
 
 @keyframes am-pop {
   0% { transform: scale(0.6); }
