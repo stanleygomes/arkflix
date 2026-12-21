@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -61,12 +62,19 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // data entrega um arquivo do EmulatorJS, baixando na 1ª vez.
 func (h *Handler) data(w http.ResponseWriter, r *http.Request, name string) {
 	clean := path.Clean("/" + name)[1:]
-	if clean == "" || clean != name || strings.Contains(name, "\\") {
+	// só nome de arquivo do CDN: com "?" no caminho (%3F), cada valor virava
+	// um pedido diferente ao CDN e mais uma cópia no disco, sem login
+	if clean == "" || clean != name || !dataName.MatchString(name) {
 		http.NotFound(w, r)
 		return
 	}
 	file := filepath.Join(h.dir, filepath.FromSlash(clean))
-	if _, err := os.Stat(file); err != nil {
+	fi, err := os.Stat(file)
+	if err == nil && fi.IsDir() { // sem listagem de pasta
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
 		if err := h.fetch(r, clean, file); err != nil {
 			slog.Warn("emulador: não baixou", "arquivo", clean, "err", err)
 			http.Error(w, "arquivo do emulador indisponível", http.StatusBadGateway)
@@ -77,7 +85,14 @@ func (h *Handler) data(w http.ResponseWriter, r *http.Request, name string) {
 	http.ServeFile(w, r, file)
 }
 
-var errUpstream = errors.New("resposta inesperada do CDN")
+var (
+	errUpstream = errors.New("resposta inesperada do CDN")
+	errTooBig   = errors.New("arquivo do CDN grande demais")
+	dataName    = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
+)
+
+// maxDataFile: o maior core do EmulatorJS fica bem abaixo disso.
+const maxDataFile = 256 << 20
 
 func (h *Handler) fetch(r *http.Request, name, file string) error {
 	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, Cdn+name, nil)
@@ -101,7 +116,11 @@ func (h *Handler) fetch(r *http.Request, name, file string) error {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	if _, err := io.Copy(tmp, res.Body); err != nil {
+	n, err := io.Copy(tmp, io.LimitReader(res.Body, maxDataFile+1))
+	if err == nil && n > maxDataFile {
+		err = errTooBig
+	}
+	if err != nil {
 		tmp.Close()
 		return err
 	}

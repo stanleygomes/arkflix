@@ -57,6 +57,16 @@ func TestEmulator(t *testing.T) {
 			t.Fatalf("%s devia ser recusado", bad)
 		}
 	}
+	// "?" no caminho (%3F) virava query no CDN: uma cópia nova no disco a cada valor
+	before := hits.Load()
+	for _, bad := range []string{"/data/loader.js%3Fx=1", "/data/loader.js%23a", "/data/a%20b.js", "/data/cores"} {
+		if w := get(bad); w.Code != 404 {
+			t.Fatalf("%s devia dar 404, deu %d", bad, w.Code)
+		}
+	}
+	if hits.Load() != before {
+		t.Fatal("nome recusado não pode chegar ao CDN")
+	}
 	if w := get("/outra"); w.Code != 404 {
 		t.Fatalf("rota: %d", w.Code)
 	}
