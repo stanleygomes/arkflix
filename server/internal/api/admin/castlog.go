@@ -41,9 +41,10 @@ func (a *api) castLog(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		keys = keys[:castLogMaxFields]
 	}
 	for _, k := range keys {
-		attrs = append(attrs, clip(k), castValue(e.Data[k]))
+		// com prefixo: sem ele o app escolhia chaves como "user" e "level" na linha do log
+		attrs = append(attrs, "data."+clip(k), castValue(e.Data[k]))
 	}
-	attrs = append(attrs, "ua", r.UserAgent())
+	attrs = append(attrs, "ua", clip(r.UserAgent()))
 	if e.Event == "load-failed" || e.Event == "session-failed" || e.Event == "idle-error" {
 		slog.Warn("cast: app", attrs...)
 	} else {

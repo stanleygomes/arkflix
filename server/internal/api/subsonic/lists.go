@@ -211,7 +211,8 @@ func (a *API) nowPlaying(c *call) (*resp, error) {
 	out := &nowPlaying{}
 	list := a.fresh()
 	for i, p := range list {
-		t, err := a.oneTrack(c.ctx, p.userID, p.itemID)
+		// favorito, nota e contagem são de quem pergunta, não de quem está ouvindo
+		t, err := a.oneTrack(c.ctx, c.user.ID, p.itemID)
 		if err != nil {
 			continue
 		}

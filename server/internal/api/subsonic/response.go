@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"time"
@@ -60,7 +61,9 @@ func toAPIErr(err error) apiErr {
 	case errors.Is(err, store.ErrNotFound):
 		return apiErr{errNotFound, "data not found"}
 	default:
-		return apiErr{errGeneric, "Internal Server Error: " + err.Error()}
+		// o detalhe (SQL, saída do ffmpeg com caminho do disco) fica só no log
+		slog.Error("subsonic", "err", err)
+		return apiErr{errGeneric, "Internal Server Error"}
 	}
 }
 

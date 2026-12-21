@@ -76,7 +76,11 @@ func (n *Native) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "user":
 		n.users(w, r, u, parts[2:])
 	case "library":
-		jsonOut(w, http.StatusOK, []map[string]any{{"id": 1, "name": "Música", "path": n.d.Config.Music}})
+		lib := map[string]any{"id": 1, "name": "Música"}
+		if u.Admin { // caminho do disco só pro admin
+			lib["path"] = n.d.Config.Music
+		}
+		jsonOut(w, http.StatusOK, []map[string]any{lib})
 	case "player", "transcoding", "playlist", "radio":
 		w.Header().Set("X-Total-Count", "0")
 		jsonOut(w, http.StatusOK, []any{})
