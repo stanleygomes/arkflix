@@ -168,6 +168,17 @@ func (s *Service) LoginURL(userID string) (string, error) {
 	}.Encode(), nil
 }
 
+// PendingUser diz de que usuário é um login em andamento, sem gastar o state.
+func (s *Service) PendingUser(state string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.states[state]
+	if !ok || time.Now().After(p.until) {
+		return "", false
+	}
+	return p.userID, true
+}
+
 // Finish recebe a volta do Google. O state vale uma vez só.
 func (s *Service) Finish(ctx context.Context, state, code string) error {
 	s.mu.Lock()

@@ -50,9 +50,20 @@ func TestYouTube(t *testing.T) {
 	if code, _ := e.req("GET", base+"/callback?code=x&state=errado", "", nil, ""); code != 400 {
 		t.Errorf("state errado: %d", code)
 	}
+	// a volta só pergunta, dizendo em que usuário a conta vai entrar; nada é gravado
 	code, page := e.req("GET", base+"/callback?code="+youtubetest.Code+"&state="+state, "", nil, "")
-	if code != 200 || !strings.Contains(string(page), "conectado") {
+	if code != 200 || !strings.Contains(string(page), "Conectar o YouTube?") || !strings.Contains(string(page), `method="post"`) {
 		t.Fatalf("volta do login: %d %s", code, page)
+	}
+	var before youtubeStatus
+	e.must(200, "GET", base, e.admin, nil, &before)
+	if before.Connected {
+		t.Fatal("o GET da volta não pode conectar sozinho")
+	}
+	form := url.Values{"state": {state}, "code": {youtubetest.Code}}.Encode()
+	code, page = e.req("POST", base+"/callback", "", strings.NewReader(form), "application/x-www-form-urlencoded")
+	if code != 200 || !strings.Contains(string(page), "conectado") {
+		t.Fatalf("confirmação do login: %d %s", code, page)
 	}
 	if err := yt.Sync(context.Background()); err != nil {
 		t.Fatal(err)

@@ -14,7 +14,10 @@ import (
 )
 
 // youtubeAPI são as rotas /youtube: cada usuário vê só a conta dele.
-type youtubeAPI struct{ yt *youtube.Service }
+type youtubeAPI struct {
+	yt *youtube.Service
+	au *auth.Auth
+}
 
 // youtube responde 404 nas rotas quando o servidor não tem as credenciais do Google.
 func (a *api) youtube(fn func(youtubeAPI, http.ResponseWriter, *http.Request, *auth.User)) handlerFunc {
@@ -23,7 +26,7 @@ func (a *api) youtube(fn func(youtubeAPI, http.ResponseWriter, *http.Request, *a
 			fail(w, http.StatusNotFound, "YouTube desligado neste servidor (faltam as credenciais do Google)")
 			return
 		}
-		fn(youtubeAPI{a.d.YouTube}, w, r, u)
+		fn(youtubeAPI{a.d.YouTube, a.d.Auth}, w, r, u)
 	}
 }
 
@@ -62,26 +65,58 @@ func (y youtubeAPI) login(w http.ResponseWriter, _ *http.Request, u *auth.User) 
 var callbackPage = template.Must(template.New("").Parse(`<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title><style>:root{color-scheme:light dark}body{font:17px/1.6 system-ui,sans-serif;max-width:32rem;margin:20vh auto;padding:0 1rem}</style></head>
-<body><h1>{{.Title}}</h1><p>{{.Text}}</p></body></html>`))
+<body><h1>{{.Title}}</h1><p>{{.Text}}</p>
+{{if .State}}<form method="post" action="callback"><input type="hidden" name="state" value="{{.State}}">
+<input type="hidden" name="code" value="{{.Code}}"><button style="font:inherit;padding:.5rem 1.25rem">Conectar</button></form>{{end}}
+</body></html>`))
 
-// GET /youtube/callback: o navegador volta do Google aqui, sem token; quem diz
-// de que usuário é o login é o state.
-func (y youtubeAPI) callback(w http.ResponseWriter, r *http.Request, _ *auth.User) {
-	q := r.URL.Query()
-	page := struct{ Title, Text string }{"YouTube conectado", "Pode fechar esta aba e voltar pro Arkflix. Os vídeos chegam em instantes."}
-	status := http.StatusOK
-	if err := y.yt.Finish(r.Context(), q.Get("state"), q.Get("code")); err != nil {
-		slog.Warn("youtube: login", "err", err)
-		status = http.StatusBadRequest
-		page.Title, page.Text = "Não deu pra conectar", "O login do Google não foi concluído. Volte pro Arkflix e comece de novo."
-	}
+type callbackData struct{ Title, Text, State, Code string }
+
+var callbackFailed = callbackData{Title: "Não deu pra conectar", Text: "O login do Google não foi concluído. Volte pro Arkflix e comece de novo."}
+
+func writeCallback(w http.ResponseWriter, status int, page callbackData) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
 	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
 	w.WriteHeader(status)
 	callbackPage.Execute(w, page)
+}
+
+// GET /youtube/callback: o navegador volta do Google aqui, sem token; quem diz
+// de que usuário é o login é o state. Nada é gravado ainda: a página mostra em
+// que usuário do Arkflix a conta do Google vai entrar e pede a confirmação.
+// Sem isso, quem começa o login podia mandar o link pra outra pessoa e ficar
+// com a conta do YouTube dela.
+func (y youtubeAPI) callback(w http.ResponseWriter, r *http.Request, _ *auth.User) {
+	q := r.URL.Query()
+	uid, ok := y.yt.PendingUser(q.Get("state"))
+	if !ok || q.Get("code") == "" {
+		writeCallback(w, http.StatusBadRequest, callbackFailed)
+		return
+	}
+	u, err := y.au.User(r.Context(), uid)
+	if err != nil {
+		writeCallback(w, http.StatusBadRequest, callbackFailed)
+		return
+	}
+	writeCallback(w, http.StatusOK, callbackData{
+		Title: "Conectar o YouTube?",
+		Text:  "A conta do Google em que você acabou de entrar vai ser ligada ao usuário \"" + u.Name + "\" do Arkflix. Se não foi você que pediu, feche esta aba.",
+		State: q.Get("state"), Code: q.Get("code"),
+	})
+}
+
+// POST /youtube/callback (formulário da página acima): conclui o login.
+func (y youtubeAPI) confirm(w http.ResponseWriter, r *http.Request, _ *auth.User) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<16)
+	if err := y.yt.Finish(r.Context(), r.PostFormValue("state"), r.PostFormValue("code")); err != nil {
+		slog.Warn("youtube: login", "err", err)
+		writeCallback(w, http.StatusBadRequest, callbackFailed)
+		return
+	}
+	writeCallback(w, http.StatusOK, callbackData{Title: "YouTube conectado", Text: "Pode fechar esta aba e voltar pro Arkflix. Os vídeos chegam em instantes."})
 }
 
 // PUT /youtube/account {refreshToken}

@@ -63,7 +63,8 @@ func (a *api) routes() []route {
 
 		{Method: "GET", Path: "/youtube", Level: user, Tag: "youtube", Summary: "Conta do YouTube: conectada, última sincronização, erro, quantos canais e vídeos", Fn: a.youtube(youtubeAPI.status)},
 		{Method: "POST", Path: "/youtube/login", Level: user, Tag: "youtube", Summary: "Link do Google pra conectar a conta (vale 10 minutos)", Fn: a.youtube(youtubeAPI.login)},
-		{Method: "GET", Path: "/youtube/callback", Level: public, Tag: "youtube", Summary: "Volta do login do Google", Fn: a.youtube(youtubeAPI.callback)},
+		{Method: "GET", Path: "/youtube/callback", Level: public, Tag: "youtube", Summary: "Volta do login do Google: página que pede a confirmação", Fn: a.youtube(youtubeAPI.callback)},
+		{Method: "POST", Path: "/youtube/callback", Level: public, Tag: "youtube", Summary: "Confirmação da página acima: conclui o login", Fn: a.youtube(youtubeAPI.confirm)},
 		{Method: "PUT", Path: "/youtube/account", Level: user, Tag: "youtube", Summary: "Conecta com um refresh token já emitido pro mesmo app do Google", Fn: a.youtube(youtubeAPI.connect), Body: "YouTubeToken", Status: 204},
 		{Method: "DELETE", Path: "/youtube/account", Level: user, Tag: "youtube", Summary: "Desconecta a conta e apaga o que era dela", Fn: a.youtube(youtubeAPI.disconnect), Status: 204},
 		{Method: "POST", Path: "/youtube/sync", Level: user, Tag: "youtube", Summary: "Sincroniza agora, em segundo plano", Fn: a.youtube(youtubeAPI.sync), Status: 202},
