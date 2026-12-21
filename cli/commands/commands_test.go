@@ -141,3 +141,18 @@ func TestLocalModeSkipsSSH(t *testing.T) {
 		t.Errorf("sem sudo: %v", args)
 	}
 }
+
+func TestServerLogsFallsBackToContainer(t *testing.T) {
+	c := config.Default()
+	c.SSH = "meuservidor"
+	a, f, _, _ := newApp(t, c)
+	if code := Execute(a, []string{"server", "logs", "--lines", "20"}); code != app.ExitOK {
+		t.Fatalf("exit %d", code)
+	}
+	joined := strings.Join(f.calls[len(f.calls)-1], " ")
+	for _, want := range []string{"/.env", "compose", "logs --tail 20", "docker logs --tail 20 arkflix-server"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("logs sem %q: %s", want, joined)
+		}
+	}
+}
