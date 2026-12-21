@@ -38,6 +38,10 @@ arkflix media info <id> --json
 arkflix media platforms --json
 arkflix media hidden --json
 arkflix users --json
+arkflix plays --json                           # usage log, newest first: {items:[{at, user,
+                                               # itemId, library, name, event, position, client}]}
+arkflix plays --user NAME --library music --days 7 --limit 1000 --json
+                                               # event: start | done (counted) | stop (position, s)
 arkflix lists --json ; arkflix lists show <id> --json
 arkflix youtube --json                         # channels, videos, last sync, error
 arkflix youtube videos --days 2 --json         # new videos of the subscribed channels

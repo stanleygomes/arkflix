@@ -60,6 +60,10 @@ func fakeAPI(t *testing.T) (*httptest.Server, *[]string) {
 	mux.HandleFunc("POST /api/v1/youtube/playlists/{id}/videos", auth(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"id":"abcdefghijk","added":true}`))
 	}))
+	mux.HandleFunc("GET /api/v1/plays", auth(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"items":[{"at":"2026-12-21T17:35:00Z","user":"ana","itemId":"m1","library":"movies","name":"Filme","event":"stop","position":95,"client":"arkflix"},
+{"at":"2026-12-21T17:34:00Z","user":"ana","itemId":"t1","library":"music","name":"Johnny Cash — Hurt","event":"start","client":"arkflix-music"}]}`))
+	}))
 	mux.HandleFunc("PUT /api/v1/youtube/account", auth(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -216,5 +220,21 @@ func TestYouTube(t *testing.T) {
 	run(2, "disconnect")
 	if out, errs := run(0, "connect", "--token-stdin", "--json"); strings.Contains(out+errs, "segredo-do-google") {
 		t.Error("o token não pode sair na tela")
+	}
+}
+
+func TestPlaysListsAndFilters(t *testing.T) {
+	srv, seen := fakeAPI(t)
+	a, _, out, _ := logged(t, srv.URL, "ark_bom")
+	if code := Execute(a, []string{"plays", "--user", "ana", "--library", "music", "--days", "7", "--limit", "30"}); code != app.ExitOK {
+		t.Fatalf("exit %d", code)
+	}
+	if last := (*seen)[len(*seen)-1]; last != "GET /api/v1/plays?days=7&library=music&limit=30&user=ana" {
+		t.Errorf("chamada: %s", last)
+	}
+	for _, want := range []string{"Johnny Cash — Hurt", "tocou", "parou em 1:35", "arkflix-music"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("saída sem %q:\n%s", want, out)
+		}
 	}
 }
