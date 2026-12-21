@@ -87,7 +87,9 @@ func newCaller(u *auth.User, asked []string) *caller {
 func (a *api) authenticate(r *http.Request) *caller {
 	ctx := r.Context()
 	if ck, err := r.Cookie(sessionCookie); err == nil && ck.Value != "" {
-		if u, _, err := a.d.Auth.CheckToken(ctx, ck.Value, auth.KindRomM); err == nil {
+		// só token de sessão: o access token do OAuth é do mesmo tipo, e por
+		// aqui ganharia todos os escopos do usuário em vez dos que pediu
+		if u, t, err := a.d.Auth.CheckToken(ctx, ck.Value, auth.KindRomM); err == nil && t.Client == "session" {
 			return newCaller(u, userScopes(u))
 		}
 	}
@@ -181,6 +183,7 @@ func (a *api) basicLogin(ctx context.Context, name, pass string) *auth.User {
 // token é o POST /api/token (OAuth2: password e refresh_token).
 func (a *api) token(w http.ResponseWriter, r *http.Request, _ *caller) {
 	ctx := r.Context()
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20) // rota sem login: arquivo no multipart iria pro disco sem limite
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
 		r.ParseMultipartForm(1 << 20)
 	} else {

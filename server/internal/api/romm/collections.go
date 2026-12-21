@@ -188,6 +188,7 @@ func readCollectionForm(r *http.Request) (collectionForm, error) {
 		}
 		_, f.hasRoms = raw["rom_ids"]
 	} else {
+		r.Body = http.MaxBytesReader(nil, r.Body, 1<<20)
 		r.ParseMultipartForm(1 << 20)
 		if _, ok := r.PostForm["name"]; ok {
 			v := r.PostFormValue("name")
