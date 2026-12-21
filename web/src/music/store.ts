@@ -2,6 +2,8 @@
 // navegação do SPA. Componentes leem fatias do estado com usePlayer(selector)
 // e só re-renderizam quando a fatia muda (o tempo muda 4x/s; a lista, não).
 // Estado salvo no localStorage: F5 volta na mesma música e no mesmo segundo.
+// O aleatório não é salvo: ligado escondido de uma sessão antiga, embaralhava
+// a playlist seguinte sem a pessoa saber.
 
 import { useSyncExternalStore } from 'react'
 import {
@@ -98,7 +100,6 @@ interface Saved {
   time: number
   volume: number
   muted: boolean
-  shuffle: boolean
   repeat: Repeat
 }
 
@@ -115,7 +116,6 @@ function save() {
     time: audio ? audio.currentTime : state.time,
     volume: state.volume,
     muted: state.muted,
-    shuffle: state.shuffle,
     repeat: state.repeat,
   }
   try {
@@ -160,7 +160,6 @@ function restore() {
       duration: saved.queue[index]?.duration || 0,
       volume: saved.volume ?? state.volume,
       muted: !!saved.muted,
-      shuffle: !!saved.shuffle,
       repeat: saved.repeat || 'off',
     })
     load(saved.time || 0, false)
