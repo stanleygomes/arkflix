@@ -16,8 +16,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/dhowden/tag"
@@ -76,7 +79,16 @@ func sourceFile(src string) string {
 	return src
 }
 
+// maxImageSide é o maior lado que se entrega. Sem teto, um pedido sem login
+// (as rotas de imagem do Jellyfin são públicas) com fillWidth=60000 aloca
+// gigabytes e derruba o servidor.
+const maxImageSide = 4096
+
+func clampSide(n int) int { return min(max(n, 0), maxImageSide) }
+
 func normalize(o ImageOpts, src string) ImageOpts {
+	o.MaxWidth, o.MaxHeight = clampSide(o.MaxWidth), clampSide(o.MaxHeight)
+	o.Width, o.Height = clampSide(o.Width), clampSide(o.Height)
 	if o.Quality <= 0 || o.Quality > 100 {
 		o.Quality = 90
 	}
@@ -133,7 +145,64 @@ func (m *Media) render(ctx context.Context, src, file string, o ImageOpts, dst s
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), dst)
+	if err := os.Rename(tmp.Name(), dst); err != nil {
+		return err
+	}
+	if fi, err := os.Stat(dst); err == nil && imagesWritten.Add(fi.Size()) >= imagePruneEvery {
+		imagesWritten.Store(0)
+		go m.PruneImages()
+	}
+	return nil
+}
+
+// Cada combinação de tamanho vira um arquivo no cache, e quem pede pode nem
+// ter login: sem teto, o cache enche o disco.
+const (
+	imageCacheMax   = 2 << 30   // tamanho máximo de <data>/cache/images
+	imagePruneEvery = 128 << 20 // confere o teto a cada tanto gravado
+)
+
+var (
+	imagesWritten atomic.Int64
+	pruning       sync.Mutex
+)
+
+// PruneImages apaga as imagens mais antigas do cache até ele caber em 3/4 do
+// teto (elas se refazem no próximo pedido).
+func (m *Media) PruneImages() {
+	if !pruning.TryLock() {
+		return
+	}
+	defer pruning.Unlock()
+	type entry struct {
+		path string
+		size int64
+		mod  time.Time
+	}
+	var files []entry
+	var total int64
+	filepath.WalkDir(filepath.Join(m.Cache, "images"), func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if fi, err := d.Info(); err == nil {
+			files = append(files, entry{p, fi.Size(), fi.ModTime()})
+			total += fi.Size()
+		}
+		return nil
+	})
+	if total <= imageCacheMax {
+		return
+	}
+	sort.Slice(files, func(i, j int) bool { return files[i].mod.Before(files[j].mod) })
+	for _, f := range files {
+		if total <= imageCacheMax/4*3 {
+			break
+		}
+		if os.Remove(f.path) == nil {
+			total -= f.size
+		}
+	}
 }
 
 // encode grava jpg ou png.
