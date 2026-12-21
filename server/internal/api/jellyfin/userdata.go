@@ -1,6 +1,7 @@
 package jellyfin
 
 import (
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -168,6 +169,16 @@ func (s *Server) report(c *rc, event string, rep playReport) {
 	var pos int64
 	if rep.PositionTicks != nil {
 		pos = *rep.PositionTicks
+	}
+	if it != nil && kindType[it.Kind] != "" && (event == "start" || event == "stop") {
+		p := store.Play{UserID: c.uid(), ItemID: it.ID, Event: store.PlayStart, Client: c.tok.Client}
+		if event == "stop" {
+			p.Event, p.Position = store.PlayStop, float64(pos)/ticksPerSecond
+		}
+		// o log de uso nunca derruba o play
+		if err := s.d.Store.LogPlay(c.ctx(), p); err != nil {
+			slog.Warn("log de plays", "err", err)
+		}
 	}
 	if event == "stop" {
 		s.sessions.playing(c.tok.Token, "", "", 0, false)

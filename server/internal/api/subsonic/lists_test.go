@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/stanleygomes/arkflix/server/internal/store"
 	"github.com/stanleygomes/arkflix/server/internal/testkit"
 )
 
@@ -176,5 +177,17 @@ func TestScrobble(t *testing.T) {
 	}
 	if r := e.ok("getSong", q("id", e.ids.TrackBop)); r.Song.PlayCount != 0 {
 		t.Fatal("submission=false contou execução")
+	}
+
+	// log de uso: tocando agora = start, submission = done, na ordem
+	plays, err := e.k.Store.Plays(context.Background(), store.PlayFilter{})
+	if err != nil || len(plays) != 3 {
+		t.Fatalf("plays: %+v %v", plays, err)
+	}
+	if p := plays[0]; p.Event != store.PlayStart || p.ItemID != e.ids.TrackBop || p.Client != "Symfonium" || p.Library != "music" {
+		t.Errorf("start: %+v", p)
+	}
+	if p := plays[2]; p.Event != store.PlayDone || p.ItemID != e.ids.TrackBip {
+		t.Errorf("done: %+v", p)
 	}
 }

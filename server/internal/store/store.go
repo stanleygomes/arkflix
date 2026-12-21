@@ -188,4 +188,19 @@ CREATE TABLE userdata (
   PRIMARY KEY (user_id, item_id)
 );
 CREATE INDEX userdata_resume ON userdata(user_id, last_played);
+`}, {Name: "core/002-plays", SQL: `
+CREATE TABLE plays (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  at       TEXT NOT NULL,
+  user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  item_id  TEXT NOT NULL,              -- sem FK: o log sobrevive ao item sumir
+  kind     TEXT NOT NULL DEFAULT '',
+  library  TEXT NOT NULL DEFAULT '',
+  name     TEXT NOT NULL DEFAULT '',   -- o nome na hora do play
+  event    TEXT NOT NULL,              -- start | done | stop
+  position REAL NOT NULL DEFAULT 0,    -- segundos, no stop
+  client   TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX plays_user_at ON plays(user_id, at);
+CREATE INDEX plays_at ON plays(at);
 `}}

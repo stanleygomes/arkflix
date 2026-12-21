@@ -38,6 +38,7 @@ func (a *api) routes() []route {
 		{Method: "POST", Path: "/users", Level: admin, Tag: "admin", Summary: "Cria usuário", Fn: a.createUser, Body: "NewUser", Status: 201},
 		{Method: "PATCH", Path: "/users/{id}", Level: admin, Tag: "admin", Summary: "Troca senha ou papel", Fn: a.patchUser, Body: "UserPatch"},
 		{Method: "DELETE", Path: "/users/{id}", Level: admin, Tag: "admin", Summary: "Apaga usuário", Fn: a.deleteUser, Status: 204},
+		{Method: "GET", Path: "/plays", Level: user, Tag: "uso", Summary: "Log de plays, do mais novo pro mais antigo (user só pro admin; library, days, limit até 1000)", Fn: a.plays},
 		{Method: "GET", Path: "/platforms", Level: admin, Tag: "admin", Summary: "Consoles do acervo", Fn: a.platforms},
 		{Method: "POST", Path: "/upload", Level: admin, Tag: "arquivos", Summary: "Envia arquivo pra pasta certa (exige writable)", Fn: a.upload, Multipart: true, Status: 201},
 

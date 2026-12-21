@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/stanleygomes/arkflix/server/internal/store"
 )
 
 type pbInfo struct {
@@ -195,6 +197,11 @@ func TestProgressReporting(t *testing.T) {
 	eq(t, "zerou", it.UserData.PlaybackPositionTicks, int64(0))
 	eq(t, "contagem", it.UserData.PlayCount, 1)
 	eq(t, "resume vazio", e.list("/Items/Resume").TotalRecordCount, 0)
+	// log de uso: start e stop com a posição; progress não entra
+	plays, _ := e.k.Store.Plays(context.Background(), store.PlayFilter{})
+	if len(plays) != 2 || plays[0].Event != store.PlayStop || plays[0].Position != 1.95 || plays[1].Event != store.PlayStart || plays[1].Library != "shows" {
+		t.Fatalf("plays: %+v", plays)
+	}
 
 	// legado
 	eq(t, "legado start", e.call("POST", "/Users/"+e.userID+"/PlayingItems/"+e.ids.Ep2+"?PositionTicks=10000000", nil, nil), 204)

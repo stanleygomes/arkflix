@@ -42,6 +42,16 @@ Não edite este arquivo pra listar rota: mude `routes.go` e o OpenAPI acompanha.
   `?disk=1` mede as pastas de verdade (`folders`: bibliotecas, escondidos e
   cada pasta dos dados): percorre o disco, lento em acervo grande.
 
+## Log de plays
+
+- `GET /plays?user=&library=&days=&limit=` → `{items: [{id, at, userId, user,
+  itemId, kind, library, name, event, position, client}]}`, do mais novo pro
+  mais antigo. Cada um vê o seu; o admin vê todos, ou um com `user` (nome).
+  `limit` padrão 100, até 1000.
+- Entra sozinho: o scrobble do Subsonic (`submission=false` = `start`,
+  `true` = `done`) e o start/stop do Jellyfin (`stop` com `position` em
+  segundos). `name` é o da hora do play, e o log fica 1 ano.
+
 ## Escondidos
 
 `POST /items/{id}/hide` (admin, exige `--writable`) move o item pra pasta de

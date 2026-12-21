@@ -1,6 +1,7 @@
 package subsonic
 
 import (
+	"log/slog"
 	"strconv"
 	"time"
 
@@ -70,6 +71,7 @@ func (a *API) scrobble(c *call) (*resp, error) {
 	if !c.p.bool("submission", true) {
 		if t, err := a.oneTrack(c.ctx, c.user.ID, ids[0]); err == nil {
 			a.setPlaying(c, t.ID, t.Duration, int64(c.p.int("position", 0))*1000)
+			a.logPlay(c, t.ID, store.PlayStart, time.Time{})
 		}
 		return a.newResp(), nil
 	}
@@ -94,6 +96,15 @@ func (a *API) scrobble(c *call) (*resp, error) {
 		if err != nil {
 			return nil, err
 		}
+		a.logPlay(c, id, store.PlayDone, at)
 	}
 	return a.newResp(), nil
+}
+
+// logPlay: o log de uso nunca derruba o play.
+func (a *API) logPlay(c *call, id, event string, at time.Time) {
+	p := store.Play{UserID: c.user.ID, ItemID: cleanID(id), Event: event, At: at, Client: c.client}
+	if err := a.d.Store.LogPlay(c.ctx, p); err != nil {
+		slog.Warn("log de plays", "err", err)
+	}
 }

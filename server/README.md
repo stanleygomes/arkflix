@@ -29,7 +29,7 @@ servidor (nunca cabeçalho), então o serviço vai no caminho:
 | `/music/rest/*`, `/music/auth/login`, `/music/api/*` | Subsonic / OpenSubsonic + API nativa do Navidrome | apps de música (Symfonium, play:Sub, Feishin...): `https://exemplo.com/music` |
 | `/cinema/*` | Jellyfin | apps do Jellyfin (celular, TV, desktop): `https://exemplo.com/cinema` |
 | `/games/api/*`, `/games/assets/romm/*` | RomM | apps de jogos (Argosy, muOS...) e o app arkflix: `https://exemplo.com/games` |
-| `/api/v1/*` | API própria: token de API, status, métricas, busca, usuários, envio, escondidos, listas, canais do YouTube | OpenAPI em `/api/v1/openapi.json`, Swagger em `/api/v1/docs` ([notas](internal/api/admin/API.md)) |
+| `/api/v1/*` | API própria: token de API, status, métricas, busca, usuários, log de plays, envio, escondidos, listas, canais do YouTube | OpenAPI em `/api/v1/openapi.json`, Swagger em `/api/v1/docs` ([notas](internal/api/admin/API.md)) |
 | `/app/*` | o web do arkflix (só com `--web-dir`; qualquer rota cai no `index.html`) | navegador |
 | `/health` | saúde, sem login | |
 
@@ -149,7 +149,7 @@ Jellyfin, coleção no RomM (só as ROMs), playlist no Subsonic (só as faixas).
   `<data>/romm/...`, props do jogo, coleções (= listas).
 - **arkflix** (`/api/v1`): token de API (`ark_`, o da CLI), info, status
   (bibliotecas, scan, metadados, sessões), métricas, busca e detalhe do acervo,
-  usuários, envio de arquivo, esconder (com listar, restaurar e apagar de vez),
+  usuários, log de plays por usuário, envio de arquivo, esconder (com listar, restaurar e apagar de vez),
   listas, capas. Aceita também o token do Jellyfin ou do RomM.
 
 Fora: HLS de áudio, cliente web embutido do Jellyfin, coleções virtuais e
