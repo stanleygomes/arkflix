@@ -542,19 +542,6 @@
   from { opacity: 0; transform: translate(-50%, 20px); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
-.am-bar__app {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  color: var(--accent-dark);
-  font: 600 11px/1.4 var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  text-decoration: none;
-}
-.am-bar__app:hover {
-  text-decoration: underline;
-}
 .am-bar__lyric {
   grid-column: 1 / -1;
   display: flex;

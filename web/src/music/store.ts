@@ -315,6 +315,10 @@ export function removeFromQueue(index: number) {
   set({ queue, index: index < state.index ? state.index - 1 : state.index })
 }
 
+export function pause() {
+  if (audio && !audio.paused) audio.pause()
+}
+
 export function toggle() {
   const a = el()
   if (!currentSong()) return

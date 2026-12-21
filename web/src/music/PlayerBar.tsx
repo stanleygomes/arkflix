@@ -1,7 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  ChevronRight,
-  Library,
   ListPlus,
   ListMusic,
   LoaderCircle,
@@ -34,6 +32,7 @@ import {
   setExpanded,
   setVolume,
   startPlayer,
+  pause,
   toggle,
   toggleMute,
   toggleShuffle,
@@ -178,7 +177,7 @@ function Modes({ btn, which }: { btn: string; which: 'shuffle' | 'repeat' }) {
   return ModeButtons({ btn })[which]
 }
 
-// ---------- mini player (todas as páginas, logado e com fila) ----------
+// ---------- mini player (só no Music, logado e com fila) ----------
 
 const MINI_LYRICS_KEY = 'am:mini-lyrics'
 
@@ -248,7 +247,11 @@ export function PlayerBar() {
     startPlayer()
   }, [])
 
-  const visible = !!session && !!song
+  // o player é do Music: fora dele some, e a música para junto
+  const visible = !!session && !!song && inApp
+  useEffect(() => {
+    if (!inApp) pause()
+  }, [inApp])
   const isPlaying = usePlayer((s) => s.playing)
   useEffect(() => {
     setNowPlaying(visible && song ? nowPlayingTitle(song.title, song.artist, isPlaying) : null)
@@ -292,11 +295,6 @@ export function PlayerBar() {
             <Cover art={song.coverArt} size={160} className="h-14 w-14 rounded-[8px]" eager />
           </button>
           <div className="min-w-0">
-            {!inApp && (
-              <Link to="/music/" className="am-bar__app" title="Voltar pro Arkflix Music">
-                Arkflix Music <ChevronRight className="h-3 w-3" aria-hidden="true" />
-              </Link>
-            )}
             <button
               type="button"
               onClick={() => setExpanded(true)}
@@ -351,11 +349,6 @@ export function PlayerBar() {
 
         <div className="hidden items-center justify-end gap-1 min-[860px]:flex">
           <VolumeControl className="text-soft" />
-          {!inApp && (
-            <Link to="/music/" className="am-icon-btn text-soft" aria-label="Abrir o Arkflix Music" title="Abrir o Arkflix Music">
-              <Library className="h-[17px] w-[17px]" aria-hidden="true" />
-            </Link>
-          )}
           <button
             type="button"
             onClick={toggleMiniLyrics}
