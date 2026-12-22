@@ -27,11 +27,14 @@ import { Empty, ErrorBox, Grid, GridSkeleton, ItemSelection, PosterCard, Row, Ti
 function Hero({ items }: { items: Item[] }) {
   const [i, setI] = useState(0)
   const [paused, setPaused] = useState(false)
+  // foco do teclado dentro do destaque também pausa: a troca remonta o texto e o link
+  // focado ("Assistir", "Detalhes") sumia, jogando o foco pro <body>
+  const [focused, setFocused] = useState(false)
   useEffect(() => {
-    if (paused || items.length < 2) return
+    if (paused || focused || items.length < 2) return
     const t = setInterval(() => setI((x) => (x + 1) % items.length), 8000)
     return () => clearInterval(t)
-  }, [items.length, paused])
+  }, [items.length, paused, focused])
   // arrastar com o dedo troca o destaque (só toque; o rolar vertical continua livre)
   const swipe = useRef<{ x: number; y: number } | null>(null)
   const item = items[i]
@@ -60,6 +63,10 @@ function Hero({ items }: { items: Item[] }) {
       aria-label="Em destaque"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false)
+      }}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
       onTouchCancel={() => {
