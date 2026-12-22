@@ -389,7 +389,7 @@ WHERE l.rid = ? AND (l.user_id = ? OR l.public = 1))`, cid, c.user.ID)
 		if err != nil {
 			return nil, errors.New("Invalid updated_after")
 		}
-		add(`i.updated_at > ?`, t.UTC().Format(time.RFC3339Nano))
+		add(`i.updated_at > ?`, store.Stamp(t))
 	}
 
 	dir := "ASC"
