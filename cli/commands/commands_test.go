@@ -2,6 +2,7 @@ package commands
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -14,9 +15,11 @@ import (
 
 // fake grava o que seria executado e nunca roda nada (reply responde o Output).
 type fake struct {
-	calls [][]string
-	reply func(args []string) string
-	code  int // exit code do Run
+	calls  [][]string
+	reply  func(args []string) string
+	code   int                      // exit code do Run
+	fail   func(args []string) bool // Output que falha
+	stdins []string                 // o que cada Output recebeu na entrada
 }
 
 func (f *fake) Run(args ...string) (int, error) {
@@ -24,8 +27,15 @@ func (f *fake) Run(args ...string) (int, error) {
 	return f.code, nil
 }
 
-func (f *fake) Output(_ io.Reader, args ...string) (string, error) {
+func (f *fake) Output(in io.Reader, args ...string) (string, error) {
 	f.calls = append(f.calls, args)
+	if in != nil {
+		b, _ := io.ReadAll(in)
+		f.stdins = append(f.stdins, string(b))
+	}
+	if f.fail != nil && f.fail(args) {
+		return "", errors.New("falhou")
+	}
 	if f.reply != nil {
 		return f.reply(args), nil
 	}
@@ -213,5 +223,27 @@ func TestCorruptConfigIsReported(t *testing.T) {
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("não devia rodar nada com a config quebrada: %v", f.calls)
+	}
+}
+
+// A senha do admin nasce no server.env antes do build: se o resto falhar, ela
+// tem que aparecer mesmo assim (na próxima subida o server.env já existe).
+func TestServerUpShowsNewPasswordWhenLaterStepFails(t *testing.T) {
+	c := config.Default()
+	c.SSH = "meuservidor"
+	a, f, _, errb := newApp(t, c)
+	f.fail = func(args []string) bool { return strings.Contains(strings.Join(args, " "), "test -f") }
+	f.code = 1 // o build falha
+	if code := Execute(a, []string{"server", "up"}); code != app.ExitError {
+		t.Fatalf("exit %d", code)
+	}
+	pass := ""
+	for _, in := range f.stdins {
+		if _, after, ok := strings.Cut(in, "ARKFLIX_SERVER_ADMIN_PASSWORD="); ok {
+			pass = strings.SplitN(after, "\n", 2)[0]
+		}
+	}
+	if pass == "" || !strings.Contains(errb.String(), pass) {
+		t.Errorf("senha %q não apareceu: %s", pass, errb)
 	}
 }

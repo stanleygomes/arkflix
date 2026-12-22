@@ -127,7 +127,16 @@ func stackOf(a *app.App, o serverOptions) stack.Options {
 	return st.WithDefaults()
 }
 
-func serverUp(a *app.App, c *cobra.Command, o serverOptions, tmdb, admin string, dry bool) (string, error) {
+func serverUp(a *app.App, c *cobra.Command, o serverOptions, tmdb, admin string, dry bool) (summary string, err error) {
+	password := ""
+	// a senha nova já está no server.env: se um passo depois falhar, ela some
+	// (a próxima subida mantém o server.env) a menos que apareça aqui
+	defer func() {
+		var partial app.PartialError
+		if err != nil && password != "" && !errors.As(err, &partial) {
+			err = fmt.Errorf("%w\n   senha do admin %s criada: %s (anote: só aparece agora)", err, admin, password)
+		}
+	}()
 	cfg, err := a.NeedServer()
 	if err != nil {
 		return "", err
@@ -207,7 +216,6 @@ func serverUp(a *app.App, c *cobra.Command, o serverOptions, tmdb, admin string,
 	if err := write("options.json", string(opts)+"\n", "644"); err != nil {
 		return "", err
 	}
-	password := ""
 	if _, err := a.SSH(sudo+"test -f "+run.Quote(st.Dir+"/server.env"), ""); err != nil {
 		password = stack.Password()
 		if err := write("server.env", stack.ServerEnv(admin, password, tmdb), "600"); err != nil {
