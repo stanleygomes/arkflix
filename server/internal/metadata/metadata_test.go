@@ -748,3 +748,16 @@ func TestRefreshAll(t *testing.T) {
 		t.Fatalf("devia rever o filme pelo id guardado: %v", e.fk.hits)
 	}
 }
+
+// TestNetErrorHidesQuery: erro de rede não leva a URL com a chave do TMDB
+// (api_key vai na query) pro status nem pro "missed" gravado no item.
+func TestNetErrorHidesQuery(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	base := srv.URL
+	srv.Close() // ninguém escuta mais: erro de conexão
+	g := &getter{client: &http.Client{Timeout: time.Second}, ua: func() string { return "teste" }, tries: 1}
+	_, err := g.get(context.Background(), &limiter{}, base+"/3/search/movie?api_key=segredo123&query=x", nil)
+	if err == nil || strings.Contains(err.Error(), "segredo123") {
+		t.Fatalf("erro com a chave: %v", err)
+	}
+}

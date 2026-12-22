@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -100,6 +101,12 @@ func (g *getter) once(ctx context.Context, url string, hdr http.Header) ([]byte,
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, -1, ctx.Err()
+		}
+		// o erro do cliente traz a URL inteira, e a chave do TMDB vai na
+		// query: ela acabaria no status do painel e no "missed" do item
+		var ue *neturl.Error
+		if errors.As(err, &ue) {
+			err = fmt.Errorf("%s: %w", host(url), ue.Err)
 		}
 		return nil, 0, err
 	}
