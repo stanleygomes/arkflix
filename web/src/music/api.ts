@@ -416,6 +416,9 @@ export function formatTime(seconds: number | undefined): string {
 
 export function formatLong(seconds: number | undefined): string {
   if (!seconds) return ''
+  // menos de meio minuto arredondava pra "0 min": curtinho vai em segundos
+  const sec = Math.round(seconds)
+  if (sec < 60) return `${Math.max(1, sec)} s`
   const m = Math.round(seconds / 60)
   if (m < 60) return `${m} min`
   const h = Math.floor(m / 60)
