@@ -53,7 +53,8 @@ INSERT INTO lists_items (entry, list_id, pos, item_id, added_at)
   FROM subsonic_playlist_items pi JOIN subsonic_playlists p ON p.id = pi.playlist_id
   WHERE pi.playlist_id IN (SELECT id FROM lists);
 DROP TABLE subsonic_playlist_items;
-DROP TABLE subsonic_playlists;`})
+DROP TABLE subsonic_playlists;`}, store.Migration{Name: "subsonic/005-stamps", SQL: store.NormalizeStampsSQL("subsonic_playqueue", "changed_at") +
+		store.NormalizeStampsSQL("subsonic_bookmarks", "created_at", "changed_at")})
 }
 
 // extra acrescenta colunas depois das de ItemColumns no Scan.
