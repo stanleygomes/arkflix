@@ -234,6 +234,9 @@ func metricsText(a *app.App, m map[string]any) string {
 				parts = append(parts, fmt.Sprintf("%.0f %s", n, k))
 			}
 		}
+		if len(parts) == 0 {
+			parts = []string{"0"} // acervo vazio ({} do servidor), não uma linha em branco
+		}
 		rows = append(rows, [2]string{"itens", strings.Join(parts, ", ")})
 	}
 	if by, ok := lib["bytesByKind"].(map[string]any); ok {

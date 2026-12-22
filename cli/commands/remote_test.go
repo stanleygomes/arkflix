@@ -354,3 +354,26 @@ func TestAPIBadRequestIsUsage(t *testing.T) {
 		t.Errorf("texto: exit %d %s", code, errb)
 	}
 }
+
+func TestMetricsTextEmptyCounts(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"uptimeSeconds":60,"library":{"counts":{}}}`))
+	}))
+	t.Cleanup(srv.Close)
+	a, _, out, _ := logged(t, srv.URL, "ark_bom")
+	if code := Execute(a, []string{"metrics"}); code != 0 {
+		t.Fatal("exit", code)
+	}
+	found := false
+	for _, line := range strings.Split(out.String(), "\n") {
+		if strings.Contains(line, "itens") {
+			found = true
+			if !strings.Contains(line, "itens  0") && !strings.Contains(line, " 0 ") {
+				t.Errorf("linha itens vazia: %q", line)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("sem a linha itens:\n%s", out)
+	}
+}
