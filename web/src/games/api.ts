@@ -444,6 +444,20 @@ export async function getRoms(q: RomQuery = {}, signal?: AbortSignal): Promise<R
   return { items: r.items ?? [], total: r.total ?? r.items?.length ?? 0 }
 }
 
+/** A biblioteca inteira: o servidor devolve no máximo `pageSize` por pedido, então pagina até o total. */
+export async function getAllRoms(q: Omit<RomQuery, 'limit' | 'offset'> = {}, pageSize = 500): Promise<RomPage> {
+  const items: Rom[] = []
+  let total = 0
+  // teto de segurança: um servidor que ignora o offset não prende o laço
+  for (let page = 0; page < 200; page++) {
+    const r = await getRoms({ ...q, limit: pageSize, offset: items.length })
+    items.push(...r.items)
+    total = r.total
+    if (r.items.length < pageSize || items.length >= total) break
+  }
+  return { items, total: Math.max(total, items.length) }
+}
+
 export const getRom = (id: number) => api<Rom>(`/api/roms/${id}`)
 export const getPlatforms = () => api<Platform[]>('/api/platforms')
 export const getPlatform = (id: number) => api<Platform>(`/api/platforms/${id}`)
