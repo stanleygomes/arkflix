@@ -39,7 +39,7 @@ export function DetailPage() {
   // episódio aberto direto: mostra a série
   if (item?.Type === 'Episode' && item.SeriesId) return <EpisodeRedirect seriesId={item.SeriesId} />
   return (
-    <CinemaLayout title={item?.Name ?? 'Título'} section={sectionOf(item?.Type)} bleed={item ? <TitleHero item={item} /> : <span className="skel-shimmer block aspect-[21/9] w-full rounded-[20px]" />}>
+    <CinemaLayout title={item?.Name ?? 'Título'} section={sectionOf(item?.Type)} bleed={item ? <TitleHero item={item} /> : q.isError ? undefined : <span className="skel-shimmer block aspect-[21/9] w-full rounded-[20px]" />}>
       {q.isError && <ErrorBox error={q.error} />}
       {item && <Body key={item.Id} item={item} />}
     </CinemaLayout>
