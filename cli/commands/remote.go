@@ -226,7 +226,8 @@ func metricsText(a *app.App, m map[string]any) string {
 		{"usuários", fmt.Sprintf("%.0f (%.0f ativos em 15 min), %.0f tokens de API", num(m, "users", "total"),
 			num(m, "users", "activeLast15m"), num(m, "users", "apiTokens"))},
 	}
-	if counts, ok := m["library"].(map[string]any)["counts"].(map[string]any); ok {
+	lib, _ := m["library"].(map[string]any)
+	if counts, ok := lib["counts"].(map[string]any); ok {
 		var parts []string
 		for _, k := range []string{"movie", "series", "episode", "album", "track", "rom"} {
 			if n, ok := counts[k].(float64); ok {
@@ -235,7 +236,6 @@ func metricsText(a *app.App, m map[string]any) string {
 		}
 		rows = append(rows, [2]string{"itens", strings.Join(parts, ", ")})
 	}
-	lib, _ := m["library"].(map[string]any)
 	if by, ok := lib["bytesByKind"].(map[string]any); ok {
 		var parts []string
 		for _, k := range []struct{ key, label string }{{"movie", "filmes"}, {"episode", "séries"},

@@ -197,6 +197,20 @@ func TestMetricsText(t *testing.T) {
 	}
 }
 
+func TestMetricsTextWithoutLibrary(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"uptimeSeconds":60}`))
+	}))
+	t.Cleanup(srv.Close)
+	a, _, out, _ := logged(t, srv.URL, "ark_bom")
+	if code := Execute(a, []string{"metrics"}); code != 0 {
+		t.Fatal("exit", code)
+	}
+	if !strings.Contains(out.String(), "1 min") {
+		t.Errorf("saída:\n%s", out)
+	}
+}
+
 func TestNoLogin(t *testing.T) {
 	a, _, _, errb := newApp(t, &config.Config{SSH: "host"})
 	t.Setenv("ARKFLIX_URL", "")
