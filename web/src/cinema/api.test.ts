@@ -11,6 +11,11 @@ describe('arkflix cinema api', () => {
   it('formata duração, relógio e episódio', () => {
     expect(runtime(63 * 60 * TICKS)).toBe('1h 03min')
     expect(runtime(42 * 60 * TICKS)).toBe('42 min')
+    expect(runtime(20 * TICKS)).toBe('20 s')
+    expect(runtime(TICKS / 4)).toBe('1 s')
+    expect(runtime(45 * TICKS)).toBe('45 s')
+    expect(runtime(59.6 * TICKS)).toBe('1 min')
+    expect(runtime(90 * TICKS)).toBe('2 min')
     expect(clock(3725)).toBe('1:02:05')
     expect(episodeLabel({ ParentIndexNumber: 2, IndexNumber: 10 } as Item)).toBe('T2 · E10')
   })

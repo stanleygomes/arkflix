@@ -626,6 +626,9 @@ export const deleteItem = (id: string) => jf(`/Items/${id}`, { method: 'DELETE' 
 
 export function runtime(ticks?: number): string {
   if (!ticks) return ''
+  // menos de meio minuto arredondava pra "0 min": curtinho vai em segundos
+  const sec = Math.round(ticks / TICKS)
+  if (sec < 60) return `${Math.max(1, sec)} s`
   const min = Math.round(ticks / TICKS / 60)
   const h = Math.floor(min / 60)
   return h ? `${h}h ${String(min % 60).padStart(2, '0')}min` : `${min} min`
