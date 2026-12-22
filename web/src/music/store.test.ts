@@ -96,4 +96,28 @@ describe('player do Music', () => {
     await Promise.resolve()
     expect(submissions()).toBe(2)
   })
+
+  it('o que entra na fila com o aleatório ligado continua ao desligar', () => {
+    store.playList([song('a'), song('b'), song('c')], 0, { shuffle: true })
+    store.addToQueue([song('d')])
+    store.playNext([song('e')])
+    store.toggleShuffle()
+    const ids = store.getPlayer().queue.map((s) => s.id)
+    expect(ids).toHaveLength(5)
+    expect(ids).toEqual(expect.arrayContaining(['a', 'b', 'c', 'd', 'e']))
+    expect(ids[ids.length - 1]).toBe('d')
+    expect(store.currentSong()?.id).toBe(ids[store.getPlayer().index])
+    // a próxima é a que foi pedida pra tocar em seguida
+    expect(ids[store.getPlayer().index + 1]).toBe('e')
+  })
+
+  it('o que sai da fila com o aleatório ligado não volta ao desligar', () => {
+    store.playList([song('a'), song('b'), song('c')], 0, { shuffle: true })
+    const removed = store.getPlayer().queue[2].id
+    store.removeFromQueue(2)
+    store.toggleShuffle()
+    const ids = store.getPlayer().queue.map((s) => s.id)
+    expect(ids).toHaveLength(2)
+    expect(ids).not.toContain(removed)
+  })
 })

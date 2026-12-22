@@ -294,16 +294,29 @@ export function playSong(song: Song) {
   playList([song], 0, { shuffle: false })
 }
 
+/** Posição de uma faixa da fila na ordem original (a mesma referência; senão o id). */
+function originalIndex(original: Song[], song: Song | null | undefined): number {
+  if (!song) return -1
+  const same = original.indexOf(song)
+  return same >= 0 ? same : original.findIndex((s) => s.id === song.id)
+}
+
 export function playNext(songs: Song[]) {
   if (!state.queue.length) return playList(songs)
   const queue = state.queue.slice()
   queue.splice(state.index + 1, 0, ...songs)
-  set({ queue })
+  // com o aleatório ligado, a ordem original também ganha as faixas (senão somem ao desligar)
+  let original = state.original
+  if (original) {
+    original = original.slice()
+    original.splice(originalIndex(original, currentSong()) + 1, 0, ...songs)
+  }
+  set({ queue, original })
 }
 
 export function addToQueue(songs: Song[]) {
   if (!state.queue.length) return playList(songs)
-  set({ queue: [...state.queue, ...songs] })
+  set({ queue: [...state.queue, ...songs], original: state.original && [...state.original, ...songs] })
 }
 
 export function jumpTo(index: number) {
@@ -315,8 +328,11 @@ export function jumpTo(index: number) {
 export function removeFromQueue(index: number) {
   if (index === state.index || index < 0 || index >= state.queue.length) return
   const queue = state.queue.slice()
-  queue.splice(index, 1)
-  set({ queue, index: index < state.index ? state.index - 1 : state.index })
+  const [removed] = queue.splice(index, 1)
+  let original = state.original
+  const at = original ? originalIndex(original, removed) : -1
+  if (original && at >= 0) original = original.filter((_, i) => i !== at)
+  set({ queue, original, index: index < state.index ? state.index - 1 : state.index })
 }
 
 export function pause() {
@@ -386,7 +402,7 @@ export function toggleShuffle() {
     set({ shuffle: true, original, queue: [song, ...rest], index: 0 })
   } else {
     const original = state.original ?? state.queue
-    const index = Math.max(0, original.findIndex((s) => s.id === song.id))
+    const index = Math.max(0, originalIndex(original, song))
     set({ shuffle: false, original: null, queue: original, index })
   }
 }
