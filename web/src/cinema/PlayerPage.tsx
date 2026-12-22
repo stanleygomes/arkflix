@@ -9,6 +9,7 @@ import {
   clock,
   downloadUrl,
   episodeLabel,
+  playbackFallback,
   getEpisodes,
   getItem,
   reportProgress,
@@ -65,7 +66,8 @@ function Player({ item }: { item: Item }) {
   const video = useRef<HTMLVideoElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const source = item.MediaSources?.[0]
-  const direct = useMemo(() => canDirectPlay(source), [source])
+  // vira false quando o navegador não abre o arquivo e o Jellyfin passa a converter
+  const [direct, setDirect] = useState(() => canDirectPlay(source))
   const resumeAt = params.get('inicio') === '0' ? 0 : (item.UserData?.PlaybackPositionTicks ?? 0) / TICKS
   const duration = (item.RunTimeTicks ?? 0) / TICKS
   const playSession = useMemo(() => crypto.randomUUID(), [])
@@ -267,8 +269,9 @@ function Player({ item }: { item: Item }) {
           if (next) setCountdown(10)
         }}
         onError={() => {
-          if (direct && video.current?.error) {
-            // o navegador não decodificou: pede pro Jellyfin converter
+          if (playbackFallback(direct, !!video.current?.error) === 'transcode') {
+            // o navegador não decodificou: pede pro Jellyfin converter (uma vez só)
+            setDirect(false)
             setError(null)
             const at = time
             setOffset(at)

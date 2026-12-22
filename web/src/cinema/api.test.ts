@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clock, episodeLabel, normalizeServer, progressOf, runtime, TICKS, type Item } from './api'
+import { clock, episodeLabel, normalizeServer, playbackFallback, progressOf, runtime, TICKS, type Item } from './api'
 
 describe('arkflix cinema api', () => {
   it('normaliza o servidor digitado no login', () => {
@@ -18,5 +18,23 @@ describe('arkflix cinema api', () => {
   it('calcula o progresso pela posição quando o servidor não manda a porcentagem', () => {
     const item = { RunTimeTicks: 100 * TICKS, UserData: { PlaybackPositionTicks: 25 * TICKS } } as Item
     expect(progressOf(item)).toBe(25)
+  })
+})
+
+describe('plano B do player', () => {
+  it('converte uma vez quando o direto falha e depois mostra o erro', () => {
+    let direct = true
+    const tentativas: string[] = []
+    for (let i = 0; i < 3; i++) {
+      const r = playbackFallback(direct, true)
+      tentativas.push(r)
+      if (r === 'transcode') direct = false
+      else break
+    }
+    expect(tentativas).toEqual(['transcode', 'fail'])
+  })
+
+  it('erro sem MediaError no direto não troca a fonte', () => {
+    expect(playbackFallback(true, false)).toBe('fail')
   })
 })

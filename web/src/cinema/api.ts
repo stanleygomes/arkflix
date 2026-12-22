@@ -506,6 +506,14 @@ export function canDirectPlay(source: MediaSource | undefined): boolean {
   return v.canPlayType(`video/${container}; codecs="${vmime}, ${amime}"`) !== ''
 }
 
+/**
+ * Erro no <video>: arquivo direto que o navegador não decodificou cai pra
+ * conversão do Jellyfin; se a conversão também falha, é erro (sem repetir).
+ */
+export function playbackFallback(direct: boolean, mediaError: boolean): 'transcode' | 'fail' {
+  return direct && mediaError ? 'transcode' : 'fail'
+}
+
 /** Link do arquivo original como anexo (filme ou episódio). */
 export function downloadUrl(id: string): string {
   const s = getSession()!
