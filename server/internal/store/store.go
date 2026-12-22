@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -48,7 +49,7 @@ func Open(dir string) (*Store, error) {
 	// _txlock=immediate: toda transação pega a trava de escrita no BEGIN. A
 	// padrão (deferred) lê e depois tenta escrever, e com outro escritor no
 	// meio dá SQLITE_BUSY na hora, sem esperar o busy_timeout.
-	dsn := "file:" + filepath.Join(dir, "arkflix.db") + "?_txlock=immediate&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
+	dsn := "file:" + uriPath(filepath.Join(dir, "arkflix.db")) + "?_txlock=immediate&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
 	if dir == ":memory:" {
 		// um banco por chamada: testes não se enxergam
 		dsn = fmt.Sprintf("file:mem%d?mode=memory&cache=shared&_txlock=immediate&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)", memSeq.Add(1))
@@ -63,6 +64,12 @@ func Open(dir string) (*Store, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// uriPath escapa o caminho pra URI do SQLite: "?" e "#" encerrariam o
+// caminho (o resto virava parâmetro) e "%" seria lido como escape.
+func uriPath(p string) string {
+	return strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(p)
 }
 
 // Close fecha o banco.
