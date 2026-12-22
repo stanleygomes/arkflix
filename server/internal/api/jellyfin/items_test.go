@@ -256,3 +256,11 @@ func TestSortByRating(t *testing.T) {
 	l = e.list(base + "SortBy=CriticRating&SortOrder=Descending")
 	eq(t, "crítica", joined(names(l.Items)), "Curta Pixel|O Grande Teste|Filme Sem Ano")
 }
+
+// SortBy=PremiereDate (o "Lançamento" do web) dava 500: a expressão tem
+// vírgula e era cortada como se fossem duas colunas.
+func TestSortByPremiereDate(t *testing.T) {
+	e := setup(t)
+	l := e.list("/Items?Recursive=true&IncludeItemTypes=Movie&SortBy=PremiereDate&SortOrder=Descending")
+	eq(t, "lançamento", joined(names(l.Items)), "O Grande Teste|Curta Pixel|Filme Sem Ano")
+}

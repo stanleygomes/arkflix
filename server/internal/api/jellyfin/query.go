@@ -269,30 +269,30 @@ func (c *rc) filters(q *query) {
 	}
 }
 
-var sortCols = map[string]string{
-	"sortname":             "i.sort_name",
-	"name":                 "i.name COLLATE NOCASE",
-	"datecreated":          "i.added_at",
-	"datelastcontentadded": "i.added_at",
-	"premieredate":         "(CASE WHEN i.premiere != '' THEN i.premiere ELSE printf('%04d', i.year) END)",
-	"productionyear":       "i.year",
-	"random":               "RANDOM()",
-	"dateplayed":           "u.last_played",
-	"indexnumber":          "i.idx",
-	"parentindexnumber":    "i.parent_idx",
-	"album":                "i.album COLLATE NOCASE",
-	"albumartist":          "i.album_artist COLLATE NOCASE",
-	"artist":               "i.artist COLLATE NOCASE",
-	"runtime":              "i.duration",
-	"playcount":            "COALESCE(u.play_count,0)",
-	"isfavoriteorliked":    "COALESCE(u.favorite,0)",
-	"airedepisodeorder":    "i.parent_idx, i.idx",
-	"seriessortname":       "i.sort_name",
-	"filename":             "i.rel_path",
-	// as notas do dto (details): IMDb quando tem, senão a do TMDB (sem
-	// ", " dentro: sortOrder corta as colunas por ele)
-	"communityrating": "COALESCE(NULLIF(json_extract(i.extra,'$.imdb_rating'),0),json_extract(i.extra,'$.rating'),0)",
-	"criticrating":    "COALESCE(json_extract(i.extra,'$.rt_score'),0)",
+// sortCols: cada SortBy vira uma ou mais colunas (a direção vai em todas).
+var sortCols = map[string][]string{
+	"sortname":             {"i.sort_name"},
+	"name":                 {"i.name COLLATE NOCASE"},
+	"datecreated":          {"i.added_at"},
+	"datelastcontentadded": {"i.added_at"},
+	"premieredate":         {"(CASE WHEN i.premiere != '' THEN i.premiere ELSE printf('%04d', i.year) END)"},
+	"productionyear":       {"i.year"},
+	"random":               {"RANDOM()"},
+	"dateplayed":           {"u.last_played"},
+	"indexnumber":          {"i.idx"},
+	"parentindexnumber":    {"i.parent_idx"},
+	"album":                {"i.album COLLATE NOCASE"},
+	"albumartist":          {"i.album_artist COLLATE NOCASE"},
+	"artist":               {"i.artist COLLATE NOCASE"},
+	"runtime":              {"i.duration"},
+	"playcount":            {"COALESCE(u.play_count,0)"},
+	"isfavoriteorliked":    {"COALESCE(u.favorite,0)"},
+	"airedepisodeorder":    {"i.parent_idx", "i.idx"},
+	"seriessortname":       {"i.sort_name"},
+	"filename":             {"i.rel_path"},
+	// as notas do dto (details): IMDb quando tem, senão a do TMDB
+	"communityrating": {"COALESCE(NULLIF(json_extract(i.extra, '$.imdb_rating'), 0), json_extract(i.extra, '$.rating'), 0)"},
+	"criticrating":    {"COALESCE(json_extract(i.extra, '$.rt_score'), 0)"},
 }
 
 // sortOrder lê SortBy/SortOrder; def quando não pedirem nada.
@@ -318,7 +318,7 @@ func (c *rc) sortOrder(def ...string) []string {
 		if strings.EqualFold(o, "Descending") {
 			dir = "DESC"
 		}
-		for p := range strings.SplitSeq(col, ", ") {
+		for _, p := range col {
 			out = append(out, p+" "+dir)
 		}
 	}
