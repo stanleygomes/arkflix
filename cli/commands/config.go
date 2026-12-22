@@ -112,9 +112,16 @@ func configShow(a *app.App) string {
 		}
 		return s.Yellow("⚠ " + no)
 	}
-	sp := se.Spin(a.Stderr, "testando o servidor "+c.SSH)
-	_, sshErr := a.Exec.Output(nil, app.ShellArgs(c.SSH, "test -d "+run.Quote(c.RemoteMedia))...)
-	sp.End(sshErr == nil, map[bool]string{true: "servidor respondeu", false: "servidor não respondeu"}[sshErr == nil])
+	// sem ssh não há o que testar: `ssh ''` só daria um erro confuso
+	server := ok(false, "", "não configurado") + " " + s.Dim("(arkflix config set ssh <host>)")
+	media := c.RemoteMedia + "  " + ok(false, "", "não conferida")
+	if c.SSH != "" {
+		sp := se.Spin(a.Stderr, "testando o servidor "+c.SSH)
+		_, sshErr := a.Exec.Output(nil, app.ShellArgs(c.SSH, "test -d "+run.Quote(c.RemoteMedia))...)
+		sp.End(sshErr == nil, map[bool]string{true: "servidor respondeu", false: "servidor não respondeu"}[sshErr == nil])
+		server = c.SSH + "  " + ok(sshErr == nil, "conecta", "não conecta")
+		media = c.RemoteMedia + "  " + ok(sshErr == nil, "existe", "não conferida")
+	}
 
 	hd := s.Dim("—")
 	if c.MediaRoot != "" {
@@ -129,8 +136,8 @@ func configShow(a *app.App) string {
 		health = fmt.Sprintf("%d endereços %s", len(c.Health), s.Dim("(arkflix health testa)"))
 	}
 	rows := [][2]string{
-		{"servidor", c.SSH + "  " + ok(sshErr == nil, "conecta", "não conecta")},
-		{"mídia", c.RemoteMedia + "  " + ok(sshErr == nil, "existe", "não conferida")},
+		{"servidor", server},
+		{"mídia", media},
 		{"sudo", sudo},
 		{"HD", hd},
 		{"jogos (games)", orDash(s, c.GamesInbox)},

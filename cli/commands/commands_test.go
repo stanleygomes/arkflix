@@ -263,3 +263,20 @@ func TestRemoteServerNeverUsesLocalMusicDir(t *testing.T) {
 		t.Error("modo local devia usar a pasta direto")
 	}
 }
+
+func TestConfigShowEmptySSHSkipsTest(t *testing.T) {
+	c := config.Default()
+	c.SSH = ""
+	a, f, out, _ := newApp(t, c)
+	if code := Execute(a, []string{"config", "show"}); code != app.ExitOK {
+		t.Fatalf("exit %d", code)
+	}
+	for _, call := range f.calls {
+		if call[0] == "ssh" {
+			t.Errorf("sem ssh configurado não devia testar: %v", call)
+		}
+	}
+	if !strings.Contains(out.String(), "não configurado") {
+		t.Errorf("painel sem 'não configurado':\n%s", out)
+	}
+}
