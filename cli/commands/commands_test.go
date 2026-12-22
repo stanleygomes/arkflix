@@ -247,3 +247,19 @@ func TestServerUpShowsNewPasswordWhenLaterStepFails(t *testing.T) {
 		t.Errorf("senha %q não apareceu: %s", pass, errb)
 	}
 }
+
+func TestRemoteServerNeverUsesLocalMusicDir(t *testing.T) {
+	media := t.TempDir()
+	os.MkdirAll(filepath.Join(media, "musicas"), 0o755)
+	c := config.Default()
+	c.SSH, c.RemoteMedia = "meuservidor", media
+	a, _, _, _ := newApp(t, c)
+	if dir := localMusicDir(a); dir != "" {
+		t.Errorf("servidor remoto usou a pasta local %s", dir)
+	}
+	c.SSH = app.Local
+	a, _, _, _ = newApp(t, c)
+	if dir := localMusicDir(a); dir == "" {
+		t.Error("modo local devia usar a pasta direto")
+	}
+}

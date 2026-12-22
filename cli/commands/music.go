@@ -27,8 +27,12 @@ const (
 
 func remoteMusic(a *app.App) string { return a.RemotePath("musicas") }
 
-// localMusicDir: rodando no próprio servidor, a pasta de música é local.
+// localMusicDir: rodando no próprio servidor (ssh: local), a pasta de música é
+// local. Com um servidor remoto, nunca: a mesma pasta pode existir aqui.
 func localMusicDir(a *app.App) string {
+	if !a.IsLocal() {
+		return ""
+	}
 	dir := remoteMusic(a)
 	if info, err := os.Stat(dir); err == nil && info.IsDir() && writable(dir) {
 		return dir
