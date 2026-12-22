@@ -32,3 +32,15 @@ test('jogo que já está no PC: joga direto', async ({ page, app }) => {
   await expect(page.getByRole('button', { name: 'Jogar no PC' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Baixar pro PC' })).toHaveCount(0)
 })
+
+test.describe('download lento', () => {
+  test.use({ romSlowMs: 300 })
+
+  test('o botão mostra o andamento do download', async ({ page, app }) => {
+    await signIn(page, app)
+    await page.goto(app.url + '/games/jogo/1')
+    await page.getByRole('button', { name: 'Baixar pro PC' }).click()
+    await expect(page.getByRole('status').filter({ hasText: /Baixando \d+%/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Jogar no PC' })).toBeVisible({ timeout: 20_000 })
+  })
+})

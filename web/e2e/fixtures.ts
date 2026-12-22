@@ -13,11 +13,13 @@ export interface App {
   calls: () => string
 }
 
-export const test = base.extend<{ app: App }>({
-  app: async ({}, use, info) => {
+export const test = base.extend<{ app: App; romSlowMs: number }>({
+  /** Pausa (ms) entre pedaços dos downloads do RomM falso: dá tempo de ver o progresso. */
+  romSlowMs: [0, { option: true }],
+  app: async ({ romSlowMs }, use, info) => {
     const root = info.outputPath('fx')
     const proc = spawn(BIN, ['--web', '127.0.0.1:0', '--fixture', root, '--test', '--assets', DIST], {
-      env: { ...process.env, ARKFLIX_FAKE_SLEEP: '0.3' },
+      env: { ...process.env, ARKFLIX_FAKE_SLEEP: '0.3', ...(romSlowMs ? { ARKFLIX_FAKE_ROMM_SLOW: String(romSlowMs) } : {}) },
     })
     let log = ''
     const url = await new Promise<string>((resolve, reject) => {

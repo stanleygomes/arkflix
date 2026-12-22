@@ -4,7 +4,7 @@
  * No navegador comum ou servido pelo arkflix-server, nada disso existe:
  * desktopInfo() devolve null e o web segue como sempre.
  */
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 export interface DesktopInfo {
@@ -75,8 +75,12 @@ export function useDesktop() {
 
 /** Eventos do núcleo (library, task, game...) enquanto o componente vive. */
 export function useDesktopEvents(on: boolean, handler: (name: string, data: unknown) => void) {
+  // o handler de agora (não o do 1º render): ele lê estado que muda, como o jogo carregado
+  const latest = useRef(handler)
+  latest.current = handler
   useEffect(() => {
     if (!on) return
+    const handler = (name: string, data: unknown) => latest.current(name, data)
     const rt = wails()
     if (rt) {
       return rt.EventsOn('arkflix:event', (raw) => {
@@ -95,7 +99,6 @@ export function useDesktopEvents(on: boolean, handler: (name: string, data: unkn
       }
     }
     return () => es.close()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on])
 }
 
