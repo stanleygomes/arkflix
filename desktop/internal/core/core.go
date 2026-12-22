@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -749,6 +750,15 @@ func (s *Service) DeleteState(id, stateID string) (saves.Listing, error) {
 	path, err := s.decodeToken(stateID)
 	if err != nil {
 		return saves.Listing{}, err
+	}
+	// só um state que a lista deste jogo mostra (não o de outro jogo nem um
+	// save de bateria, que também moram nas pastas de save)
+	l, err := s.Saves(id)
+	if err != nil {
+		return saves.Listing{}, err
+	}
+	if !slices.ContainsFunc(l.States, func(st saves.State) bool { return st.Path == path }) {
+		return saves.Listing{}, errors.New("esse save state não é deste jogo")
 	}
 	if err := s.opt.Saves.Delete(path); err != nil {
 		return saves.Listing{}, err

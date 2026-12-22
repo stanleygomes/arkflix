@@ -242,6 +242,23 @@ func TestDeleteState(t *testing.T) {
 	}
 }
 
+// O id do state tem de ser de um state deste jogo: não apaga o state de
+// outro jogo nem o save de bateria, mesmo dentro das pastas de save.
+func TestDeleteStateOnlyThisGame(t *testing.T) {
+	h := setup(t)
+	g := h.game(t, "Super Mario World")
+	other := filepath.Join(h.env.Settings.Saves.RetroArchStates, "Super Mario World (U) [!] Hack.state")
+	srm := filepath.Join(h.env.Settings.Saves.RetroArchSaves, "Super Mario World (U) [!].srm")
+	for _, p := range []string{other, srm} {
+		if _, err := h.svc.DeleteState(g.ID, core.EncodeToken(p)); err == nil {
+			t.Errorf("apagou %s pelo jogo errado", filepath.Base(p))
+		}
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("%s sumiu: %v", filepath.Base(p), err)
+		}
+	}
+}
+
 func TestImport(t *testing.T) {
 	h := setup(t)
 	items := h.svc.AnalyzeImport([]string{
