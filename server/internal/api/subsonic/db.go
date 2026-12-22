@@ -255,25 +255,34 @@ func (a *API) tracksByIDs(ctx context.Context, uid string, ids []string) ([]*tra
 }
 
 func (a *API) albumsByIDs(ctx context.Context, uid string, ids []string) ([]*album, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	all, err := a.albums(ctx, uid, `AND i.id IN `+inList(len(ids)), anys(ids)...)
-	if err != nil {
-		return nil, err
-	}
-	return reorder(all, ids, func(x *album) string { return x.ID }), nil
+	return inBatches(ids, func(part []string) ([]*album, error) {
+		return a.albums(ctx, uid, `AND i.id IN `+inList(len(part)), anys(part)...)
+	}, func(x *album) string { return x.ID })
 }
 
 func (a *API) artistsByIDs(ctx context.Context, uid string, ids []string) ([]*artistRow, error) {
+	return inBatches(ids, func(part []string) ([]*artistRow, error) {
+		return a.artists(ctx, uid, `AND i.id IN `+inList(len(part)), anys(part)...)
+	}, func(x *artistRow) string { return x.ID })
+}
+
+// inBatches consulta em lotes de 500 ids (search3 com count enorme passaria
+// do limite de variáveis do SQLite) e devolve na ordem dos ids.
+func inBatches[T any](ids []string, query func([]string) ([]T, error), key func(T) string) ([]T, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	all, err := a.artists(ctx, uid, `AND i.id IN `+inList(len(ids)), anys(ids)...)
-	if err != nil {
-		return nil, err
+	var all []T
+	for rest := ids; len(rest) > 0; {
+		n := min(len(rest), 500)
+		part, err := query(rest[:n])
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, part...)
+		rest = rest[n:]
 	}
-	return reorder(all, ids, func(x *artistRow) string { return x.ID }), nil
+	return reorder(all, ids, key), nil
 }
 
 func reorder[T any](items []T, ids []string, key func(T) string) []T {
