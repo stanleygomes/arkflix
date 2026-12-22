@@ -54,3 +54,23 @@ func TestEnvBools(t *testing.T) {
 		t.Fatalf("padrão: metadata=%v writable=%v", c.Metadata, c.Writable)
 	}
 }
+
+func TestTrustedProxies(t *testing.T) {
+	c := &Config{Data: t.TempDir()}
+	if err := c.Check(); err != nil || !reflect.DeepEqual(c.TrustedProxies, DefaultTrustedProxies) {
+		t.Fatalf("padrão: %v %v", c.TrustedProxies, err)
+	}
+	t.Setenv("ARKFLIX_SERVER_TRUSTED_PROXIES", "172.16.0.0/12, 10.0.0.3")
+	fs := flag.NewFlagSet("t", flag.ContinueOnError)
+	c = Flags(fs)
+	if err := fs.Parse([]string{"--data", t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Check(); err != nil || !reflect.DeepEqual(c.TrustedProxies, []string{"172.16.0.0/12", "10.0.0.3"}) {
+		t.Fatalf("do ambiente: %v %v", c.TrustedProxies, err)
+	}
+	c = &Config{Data: t.TempDir(), TrustedProxies: []string{"proxy"}}
+	if err := c.Check(); err == nil {
+		t.Error("aceitou proxy que não é endereço")
+	}
+}

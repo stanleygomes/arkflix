@@ -63,18 +63,15 @@ func (g *guard) fail(key string) {
 	g.seen[key] = append(g.recent(key, now), now)
 }
 
-// clientIP: o endereço de quem chamou. Atrás do proxy (conexão de rede
-// privada), vale o X-Forwarded-For que o proxy põe.
+// clientIP: o endereço de quem chamou, o mesmo do freio das outras APIs
+// (auth.ClientAddr, com os proxies confiáveis).
 func clientIP(r *http.Request) string {
+	if addr := auth.Addr(r.Context()); addr != "" {
+		return addr
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		host = r.RemoteAddr
-	}
-	if ip := net.ParseIP(host); ip != nil && (ip.IsPrivate() || ip.IsLoopback()) {
-		if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-			parts := strings.Split(fwd, ",")
-			return strings.TrimSpace(parts[len(parts)-1])
-		}
+		return r.RemoteAddr
 	}
 	return host
 }

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
@@ -23,14 +24,58 @@ const (
 
 type addrKey struct{}
 
-// WithAddr guarda no contexto o endereço do cliente.
-func WithAddr(ctx context.Context, r *http.Request) context.Context {
-	return context.WithValue(ctx, addrKey{}, clientAddr(r))
+// WithAddr guarda no contexto o endereço do cliente (de ClientAddr).
+func WithAddr(ctx context.Context, addr string) context.Context {
+	return context.WithValue(ctx, addrKey{}, addr)
 }
 
-// clientAddr: atrás de um proxy (rede privada) vale o último endereço do
-// X-Forwarded-For, o que o próprio proxy viu; o resto o cliente inventa.
-func clientAddr(r *http.Request) string {
+// Addr é o endereço guardado por WithAddr ("" numa chamada interna).
+func Addr(ctx context.Context) string {
+	addr, _ := ctx.Value(addrKey{}).(string)
+	return addr
+}
+
+// Proxies são os proxies reversos confiáveis: só deles vale o
+// X-Forwarded-For.
+type Proxies []netip.Prefix
+
+// ParseProxies lê endereços ("10.0.0.3") e redes ("172.16.0.0/12").
+func ParseProxies(list []string) (Proxies, error) {
+	var out Proxies
+	for _, v := range list {
+		v = strings.TrimSpace(v)
+		if v == "" {
+			continue
+		}
+		if p, err := netip.ParsePrefix(v); err == nil {
+			out = append(out, p.Masked())
+			continue
+		}
+		ip, err := netip.ParseAddr(v)
+		if err != nil {
+			return nil, fmt.Errorf("proxy confiável inválido: %q", v)
+		}
+		ip = ip.Unmap()
+		out = append(out, netip.PrefixFrom(ip, ip.BitLen()))
+	}
+	return out, nil
+}
+
+func (ps Proxies) has(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	for _, p := range ps {
+		if p.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// ClientAddr é o endereço de quem chamou. Só quando a conexão vem de um
+// proxy confiável o X-Forwarded-For conta: dele, da direita pra esquerda,
+// vale o primeiro endereço que não é proxy (o que o nosso proxy viu); o que
+// está à esquerda disso o cliente pode ter inventado.
+func ClientAddr(r *http.Request, trusted Proxies) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
@@ -39,19 +84,22 @@ func clientAddr(r *http.Request) string {
 	if err != nil {
 		return host
 	}
-	if ip.Unmap().IsPrivate() || ip.IsLoopback() {
-		list := r.Header.Values("X-Forwarded-For")
-		if len(list) > 0 {
-			last := list[len(list)-1]
-			if seen, err := netip.ParseAddr(strings.TrimSpace(last[strings.LastIndex(last, ",")+1:])); err == nil {
-				ip = seen
-			}
-		}
-	}
 	ip = ip.Unmap().WithZone("")
-	if ip.Is6() { // um cliente IPv6 tem um /64 inteiro
-		if p, err := ip.Prefix(64); err == nil {
-			return p.String()
+	if !trusted.has(ip) {
+		return ip.String()
+	}
+	var hops []string
+	for _, v := range r.Header.Values("X-Forwarded-For") {
+		hops = append(hops, strings.Split(v, ",")...)
+	}
+	for i := len(hops) - 1; i >= 0; i-- {
+		seen, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
+		if err != nil {
+			break // lixo: não dá pra confiar no que vem antes
+		}
+		ip = seen.Unmap().WithZone("")
+		if !trusted.has(ip) {
+			break
 		}
 	}
 	return ip.String()
@@ -71,7 +119,15 @@ type guard struct {
 func newGuard() *guard { return &guard{m: map[string]fails{}, now: time.Now} }
 
 func guardKeys(ctx context.Context, name string) (perName, perAddr string) {
-	addr, _ := ctx.Value(addrKey{}).(string)
+	addr := Addr(ctx)
+	if addr == "" {
+		return "", ""
+	}
+	if ip, err := netip.ParseAddr(addr); err == nil && ip.Is6() { // um cliente IPv6 tem um /64 inteiro
+		if p, err := ip.Prefix(64); err == nil {
+			addr = p.String()
+		}
+	}
 	return addr + "|" + strings.ToLower(name), addr
 }
 

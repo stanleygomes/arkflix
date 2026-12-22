@@ -63,8 +63,13 @@ func New(d *deps.Deps) http.Handler {
 			hosts[strings.ToLower(host)] = h
 		}
 	}
+	proxies, err := auth.ParseProxies(d.Config.TrustedProxies)
+	if err != nil {
+		slog.Error("proxies confiáveis", "err", err) // Config.Check já barrou: só em teste
+	}
 	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r = r.WithContext(auth.WithAddr(r.Context(), r)) // o freio de força bruta conta por endereço
+		// o freio de força bruta conta por endereço
+		r = r.WithContext(auth.WithAddr(r.Context(), auth.ClientAddr(r, proxies)))
 		if h, ok := hosts[hostName(r.Host)]; ok {
 			h.ServeHTTP(w, r) // domínio do serviço: atende na raiz
 			return

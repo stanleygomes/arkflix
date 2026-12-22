@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"flag"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,7 +56,14 @@ type Config struct {
 	// CORSOrigins são as origens (https://app.exemplo.com) que podem chamar as
 	// três APIs do navegador. Vazio = só o que cada API já liberava; "*" libera todas.
 	CORSOrigins []string
+	// TrustedProxies são os proxies reversos (endereço ou rede) dos quais o
+	// X-Forwarded-For vale pro endereço do cliente (freio de força bruta).
+	// Vazio = DefaultTrustedProxies.
+	TrustedProxies []string
 }
+
+// DefaultTrustedProxies: sem --trusted-proxy, só um proxy no próprio host.
+var DefaultTrustedProxies = []string{"127.0.0.0/8", "::1"}
 
 // stringList é uma flag repetível (--cors-origin a --cors-origin b ou "a,b").
 type stringList struct{ p *[]string }
@@ -133,6 +141,10 @@ func Flags(fs *flag.FlagSet) *Config {
 		stringList{&c.CORSOrigins}.Set(v)
 	}
 	fs.Var(stringList{&c.CORSOrigins}, "cors-origin", "origem liberada pra chamar as APIs do navegador (repetível; * libera todas)")
+	if v := env("TRUSTED_PROXIES", ""); v != "" {
+		stringList{&c.TrustedProxies}.Set(v)
+	}
+	fs.Var(stringList{&c.TrustedProxies}, "trusted-proxy", "proxy reverso (endereço ou rede) cujo X-Forwarded-For vale (repetível; padrão: 127.0.0.1 e ::1)")
 	return c
 }
 
@@ -140,6 +152,16 @@ func Flags(fs *flag.FlagSet) *Config {
 func (c *Config) Check() error {
 	if c.Data == "" {
 		return errors.New("falta --data")
+	}
+	if len(c.TrustedProxies) == 0 {
+		c.TrustedProxies = DefaultTrustedProxies
+	}
+	for _, p := range c.TrustedProxies {
+		if _, err := netip.ParsePrefix(p); err != nil {
+			if _, err := netip.ParseAddr(p); err != nil {
+				return errors.New("--trusted-proxy inválido (use endereço ou rede): " + p)
+			}
+		}
 	}
 	if c.OMDBKey == "" {
 		c.OMDBKey = env("OMDB_KEY", "")

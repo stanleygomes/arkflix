@@ -35,6 +35,9 @@ services:
       ARKFLIX_SERVER_MUSIC: /media/musicas
       ARKFLIX_SERVER_GAMES: /media/jogos
       ARKFLIX_SERVER_WRITABLE: "1"
+      # X-Forwarded-For only counts from the proxy. No port is published, so
+      # only containers on this compose network (private ranges) reach it.
+      ARKFLIX_SERVER_TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
     volumes:
       - "${ARKFLIX_DATA:-./data}:/data"
       - "${ARKFLIX_MEDIA:-./media}:/media"

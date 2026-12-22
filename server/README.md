@@ -117,6 +117,15 @@ Um usuário vale pras três APIs. A senha fica em bcrypt e também cifrada
 Força bruta: 10 senhas erradas no mesmo usuário, ou 50 no total, e o endereço
 fica 15 minutos sem conseguir entrar, em todas as APIs. Quem já tem token segue.
 
+O endereço é o da conexão. O `X-Forwarded-For` só vale quando ela vem de um
+proxy confiável, `--trusted-proxy` (endereço ou rede, repetível, ou
+`ARKFLIX_SERVER_TRUSTED_PROXIES=a,b`; padrão: `127.0.0.1` e `::1`, um proxy
+no próprio host). Dele vale o endereço mais à direita que não é proxy: o
+que o proxy viu, não o que o cliente escreveu. O `infra/compose.yml` já
+confia na rede do compose (o servidor não publica porta, só o Caddy chega
+nele). Sem proxy na frente, na LAN, deixe o padrão: um vizinho não escolhe o
+próprio endereço.
+
 ```sh
 make server
 build/arkflix-server --data /tmp/ark user add stanley --admin   # senha pela entrada
