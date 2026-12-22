@@ -43,7 +43,22 @@ func withSidecars(path string) []string {
 // hidePaths diz o que mover pra esconder o item.
 func (a *api) hidePaths(ctx context.Context, it *store.Item, root string) ([]string, error) {
 	switch it.Kind {
-	case store.KindSeries, store.KindSeason, store.KindRom:
+	case store.KindSeason:
+		if st, err := os.Stat(it.Path); err == nil && st.IsDir() {
+			return []string{it.Path}, nil
+		}
+		// temporada sem pasta (episódios soltos na pasta da série): o caminho
+		// dela é só uma chave, então vão os episódios
+		eps, err := a.d.Store.Items(ctx, `SELECT `+store.ItemColumns+` FROM items i WHERE i.kind = 'episode' AND i.season_id = ?`, it.ID)
+		if err != nil {
+			return nil, err
+		}
+		var out []string
+		for _, ep := range eps {
+			out = append(out, withSidecars(ep.Path)...)
+		}
+		return out, nil
+	case store.KindSeries, store.KindRom:
 		// pasta da série/temporada, ou arquivo/pasta (multidisco) da ROM
 		return []string{it.Path}, nil
 	case store.KindMovie:

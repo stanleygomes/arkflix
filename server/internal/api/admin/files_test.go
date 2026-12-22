@@ -242,6 +242,28 @@ func TestHide(t *testing.T) {
 	there("escondidos/musicas/Banda Teste/Disco Teste/02 - Bop.flac", true)
 	gone(e.ids.TrackBip)
 
+	// temporada sem pasta (episódios soltos na pasta da série): os episódios
+	serDir := filepath.Join(e.k.Root, "Shows", "Série de Teste")
+	solto := filepath.Join(serDir, "Série de Teste - S03E01.webm")
+	os.WriteFile(solto, []byte("x"), 0o644)
+	os.WriteFile(strings.TrimSuffix(solto, ".webm")+".pt.srt", []byte("x"), 0o644)
+	s3 := &store.Item{Kind: store.KindSeason, Library: "shows", Path: filepath.Join(serDir, "Season 03"), Name: "Temporada 3",
+		Index: 3, ParentID: e.ids.Series, SeriesID: e.ids.Series}
+	if err := e.k.Store.UpsertItem(ctx, s3); err != nil {
+		t.Fatal(err)
+	}
+	ep := &store.Item{Kind: store.KindEpisode, Library: "shows", Path: solto, Name: "Episódio 1", Index: 1, ParentIndex: 3,
+		ParentID: s3.ID, SeriesID: e.ids.Series, SeasonID: s3.ID}
+	if err := e.k.Store.UpsertItem(ctx, ep); err != nil {
+		t.Fatal(err)
+	}
+	if code, raw := hide(s3.ID); code != 204 {
+		t.Fatalf("temporada sem pasta: %d %s", code, raw)
+	}
+	there("Shows/Série de Teste/Série de Teste - S03E01.webm", false)
+	there("escondidos/Shows/Série de Teste/Série de Teste - S03E01.webm", true)
+	there("escondidos/Shows/Série de Teste/Série de Teste - S03E01.pt.srt", true)
+
 	// BIOS: só o arquivo; outro arquivo da pasta com o mesmo nome é outra BIOS
 	os.WriteFile(filepath.Join(e.k.Root, "jogos", "bios", "psx", "scph1001.rom"), []byte("x"), 0o644)
 	if code, raw := hide(e.ids.BiosPSX); code != 204 {
