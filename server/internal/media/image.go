@@ -298,9 +298,17 @@ func resize(img image.Image, o ImageOpts) image.Image {
 	switch {
 	case o.Width > 0 && o.Height > 0:
 		return fill(img, o.Width, o.Height)
+	// o lado que sai da proporção também tem teto: imagem estreita e alta
+	// com fillWidth grande pedia gigabytes
 	case o.Width > 0:
+		if nh := h * o.Width / w; nh > maxImageSide {
+			return scale(img, max(1, w*maxImageSide/h), maxImageSide)
+		}
 		return scale(img, o.Width, max(1, h*o.Width/w))
 	case o.Height > 0:
+		if nw := w * o.Height / h; nw > maxImageSide {
+			return scale(img, maxImageSide, max(1, h*maxImageSide/w))
+		}
 		return scale(img, max(1, w*o.Height/h), o.Height)
 	}
 	f := 1.0
