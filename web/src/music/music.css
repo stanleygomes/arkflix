@@ -756,6 +756,30 @@
 .am-lyric.is-past {
   color: rgb(255 255 255 / 0.55);
 }
+/* folga à esquerda pro contorno do foco não ser cortado pela rolagem */
+.am-lyrics {
+  margin-left: -8px;
+  padding-left: 8px;
+}
+/* botão sem cara de botão: a linha continua igual, só ganha foco visível */
+.am-lyric__seek {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.am-lyric__seek:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
 
 /* ---------- hero das páginas de detalhe ---------- */
 

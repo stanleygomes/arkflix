@@ -593,15 +593,21 @@ function LyricsPanel({ song }: { song: Song }) {
     )
   }
   return (
-    <div ref={boxRef} className="am-now__panel relative pr-2">
+    <div ref={boxRef} className="am-now__panel am-lyrics relative pr-2">
       {lines.map((l, i) => (
         <p
           key={i}
           data-line={i}
           className={`am-lyric ${!data?.synced ? '!text-white/85 !text-[18px] !font-medium !cursor-default' : i === active ? 'is-on' : i < active ? 'is-past' : ''}`}
-          onClick={() => data?.synced && l.start !== undefined && seek(l.start / 1000)}
         >
-          {l.value || '♪'}
+          {/* linha sincronizada é um botão: clique, Enter ou Espaço pulam pra ela */}
+          {data?.synced && l.start !== undefined ? (
+            <button type="button" className="am-lyric__seek" aria-current={i === active ? 'true' : undefined} onClick={() => seek(l.start! / 1000)}>
+              {l.value || '♪'}
+            </button>
+          ) : (
+            l.value || '♪'
+          )}
         </p>
       ))}
     </div>
