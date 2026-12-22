@@ -42,7 +42,7 @@ import {
 import { addToQueue, isStarred, playList, playNext, rate, ratingOf, setStarred, usePlayer } from './store'
 import { useNd } from '../lib/useArk'
 import { toast, useToast } from './toast'
-import { Cover } from './ui'
+import { Cover, ErrorBox } from './ui'
 
 function errorText(err: unknown, fallback: string): string {
   return err instanceof MusicError && err.message ? err.message : fallback
@@ -302,6 +302,7 @@ function AddToPlaylistDialog({ songs, onClose }: { songs: Song[]; onClose: () =>
           <span className="font-semibold">Nova playlist…</span>
         </button>
         {q.isLoading && <p className="m-0 p-3 text-sm text-soft">Carregando…</p>}
+        {q.isError && <ErrorBox error={q.error} />}
         {mine.map((p) => (
           <button key={p.id} type="button" className="am-pick__item" disabled={!!busy} onClick={() => void add(p)}>
             <Cover art={p.coverArt} size={96} className="h-12 w-12 shrink-0 rounded-[8px]" />

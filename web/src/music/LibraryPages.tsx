@@ -280,7 +280,7 @@ export function FavoritesPage() {
       {q.isError && <ErrorBox error={q.error} />}
       {q.isLoading ? (
         <RowSkeletons />
-      ) : songs.length + albums.length + artists.length === 0 ? (
+      ) : q.isError && !q.data ? null : songs.length + albums.length + artists.length === 0 ? (
         <Empty title="Nenhuma favorita ainda">Toque no coração de uma música e ela vem morar aqui.</Empty>
       ) : (
         <>

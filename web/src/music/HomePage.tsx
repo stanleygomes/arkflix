@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { Pause, Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { SketchArrow } from '../components/Sketch'
@@ -32,9 +32,14 @@ export function firstName(name = ''): string {
   return first.charAt(0).toUpperCase() + first.slice(1)
 }
 
-function AlbumShelf({ type, title, kicker }: { type: 'recent' | 'newest' | 'frequent' | 'random'; title: string; kicker?: string }) {
-  const q = useQuery({ queryKey: ['music', 'albums', type], queryFn: () => getAlbumList(type, 15) })
-  if (q.isSuccess && !q.data.length) return null
+type ShelfType = 'recent' | 'newest' | 'frequent' | 'random'
+const SHELVES: ShelfType[] = ['recent', 'newest', 'frequent', 'random']
+const shelfQuery = (type: ShelfType) => ({ queryKey: ['music', 'albums', type], queryFn: () => getAlbumList(type, 15) })
+
+function AlbumShelf({ type, title, kicker }: { type: ShelfType; title: string; kicker?: string }) {
+  const q = useQuery(shelfQuery(type))
+  // com erro a página mostra um aviso só (não uma prateleira vazia por tipo)
+  if ((q.isSuccess && !q.data.length) || (q.isError && !q.data)) return null
   return (
     <Shelf title={title} kicker={kicker} href={type === 'random' ? undefined : `/music/albuns?ordem=${type}`}>
       {q.isLoading ? <CardSkeletons count={5} /> : q.data?.map((a) => <AlbumCard key={a.id} album={a} onPlay={() => void playAlbum(a)} />)}
@@ -76,6 +81,11 @@ export function MusicHomePage() {
   const playlists = useQuery({ queryKey: ['music', 'playlists'], queryFn: getPlaylists })
   const starred = useQuery({ queryKey: ['music', 'starred'], queryFn: getStarred })
   const favorites = starred.data?.song ?? []
+  const shelfError = useQueries({
+    queries: SHELVES.map(shelfQuery),
+    combine: (rs) => rs.find((r) => r.isError && !r.data)?.error,
+  })
+  const error = shelfError ?? (playlists.isError && !playlists.data ? playlists.error : null)
 
   return (
     <MusicLayout title="Ouvir agora">
@@ -88,6 +98,8 @@ export function MusicHomePage() {
 
       <NowCard />
 
+      {error && <ErrorBox error={error} />}
+
       <AlbumShelf type="recent" title="Continue ouvindo" />
 
       {(playlists.isLoading || (playlists.data?.length ?? 0) > 0) && (
@@ -99,7 +111,6 @@ export function MusicHomePage() {
           )}
         </Shelf>
       )}
-      {playlists.isError && <ErrorBox error={playlists.error} />}
 
       {favorites.length > 0 && (
         <section className="space-y-3">

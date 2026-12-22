@@ -429,7 +429,7 @@ export function ArtistPage() {
         <div className="space-y-4">
           <p className="am-kicker m-0 !text-white/75">Artista</p>
           <h1 className="font-display text-[44px] sm:text-[64px] font-medium leading-[0.98] tracking-tight m-0 !text-white">
-            {artist?.name ?? <span className="skel-shimmer inline-block h-14 w-64 rounded" />}
+            {artist?.name ?? (q.isError ? 'Artista' : <span className="skel-shimmer inline-block h-14 w-64 rounded" />)}
           </h1>
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="am-btn am-btn--ink !bg-white !text-[#1f1e1b] !border-white" disabled={!songs.length} onClick={() => playList(songs, 0, { shuffle: false })}>
@@ -446,10 +446,12 @@ export function ArtistPage() {
         </div>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="font-display text-[26px] font-medium tracking-tight m-0">Músicas</h2>
-        {albumSongs.isLoading || top.isLoading ? <RowSkeletons count={5} /> : <SongList songs={songs.slice(0, 10)} />}
-      </section>
+      {!(q.isError && !artist) && (
+        <section className="space-y-3">
+          <h2 className="font-display text-[26px] font-medium tracking-tight m-0">Músicas</h2>
+          {q.isLoading || albumSongs.isLoading || top.isLoading ? <RowSkeletons count={5} /> : <SongList songs={songs.slice(0, 10)} />}
+        </section>
+      )}
 
       {latest.length > 0 && (
         <Shelf title="Álbuns" kicker="Discografia">

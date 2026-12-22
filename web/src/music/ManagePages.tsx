@@ -72,7 +72,7 @@ export function RadiosPage() {
       {q.isError && <ErrorBox error={q.error} />}
       {q.isLoading ? (
         <RowSkeletons count={4} />
-      ) : !q.data?.length ? (
+      ) : q.isError && !q.data ? null : !q.data?.length ? (
         <Empty title="Nenhuma rádio cadastrada">
           {admin ? 'Cadastre uma com o endereço do stream (https).' : `Peça pra um admin ${nd.do} cadastrar.`}
         </Empty>
