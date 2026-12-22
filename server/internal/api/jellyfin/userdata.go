@@ -182,7 +182,7 @@ func (s *Server) report(c *rc, event string, rep playReport) {
 	}
 	if event == "stop" {
 		s.sessions.playing(c.tok.Token, "", "", 0, false)
-		s.hls.stopSession(rep.PlaySessionId)
+		s.hls.stopSession(c.user.ID, rep.PlaySessionId)
 	} else if it != nil {
 		s.sessions.playing(c.tok.Token, it.ID, rep.PlaySessionId, pos, rep.IsPaused)
 	}

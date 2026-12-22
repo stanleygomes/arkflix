@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stanleygomes/arkflix/server/internal/testkit"
 )
 
 func TestHLS(t *testing.T) {
@@ -94,4 +96,38 @@ func TestHLSIdleCleanup(t *testing.T) {
 	// DELETE /Videos/ActiveEncodings
 	e.req("GET", "/Videos/"+e.ids.Ep1+"/main.m3u8?PlaySessionId=x2", nil)
 	eq(t, "delete", e.call("DELETE", "/Videos/ActiveEncodings?deviceId=aparelho-1&playSessionId=x2", nil, nil), 204)
+}
+
+// DELETE /Videos/ActiveEncodings só para as conversões de quem chama: o
+// DeviceId e o PlaySessionId vêm do cliente, então outro usuário não pode
+// derrubar a sessão alheia só repetindo os mesmos valores.
+func TestStopEncodingsScopedToUser(t *testing.T) {
+	e := setup(t)
+	if e.k.Config.FFmpeg == "" {
+		t.Skip("sem ffmpeg")
+	}
+	jobs := func() int {
+		e.s.hls.mu.Lock()
+		defer e.s.hls.mu.Unlock()
+		return len(e.s.hls.jobs)
+	}
+	resp, _ := e.req("GET", "/Videos/"+e.ids.Ep1+"/main.m3u8?PlaySessionId=a1&AudioStreamIndex=1", nil)
+	eq(t, "main", resp.StatusCode, 200)
+	resp, _ = e.req("GET", "/Videos/"+e.ids.Ep1+"/main.m3u8?AudioStreamIndex=1", nil)
+	eq(t, "main sem sessão", resp.StatusCode, 200)
+	eq(t, "jobs", jobs(), 2)
+	nina, _ := e.login(testkit.User, testkit.UserPass, "aparelho-1")
+	as := []string{"Authorization", authHdr("aparelho-1", nina)}
+	eq(t, "nina por aparelho", e.call("DELETE", "/Videos/ActiveEncodings?deviceId=aparelho-1", nil, nil, as...), 204)
+	eq(t, "nina por sessão", e.call("DELETE", "/Videos/ActiveEncodings?playSessionId=a1", nil, nil, as...), 204)
+	eq(t, "jobs depois da nina", jobs(), 2)
+	// a mesma sessão com outro áudio, pela nina, não derruba a do dono
+	resp, _ = e.req("GET", "/Videos/"+e.ids.Ep1+"/main.m3u8?PlaySessionId=a1&AudioStreamIndex=2", nil, as...)
+	eq(t, "main da nina", resp.StatusCode, 200)
+	eq(t, "jobs com a da nina", jobs(), 3)
+	eq(t, "nina para a dela", e.call("DELETE", "/Videos/ActiveEncodings?playSessionId=a1", nil, nil, as...), 204)
+	eq(t, "dono por sessão", e.call("DELETE", "/Videos/ActiveEncodings?playSessionId=a1", nil, nil), 204)
+	eq(t, "jobs depois da sessão", jobs(), 1)
+	eq(t, "dono por aparelho", e.call("DELETE", "/Videos/ActiveEncodings?deviceId=aparelho-1", nil, nil), 204)
+	eq(t, "jobs depois do aparelho", jobs(), 0)
 }

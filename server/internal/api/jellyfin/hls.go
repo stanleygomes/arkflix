@@ -67,6 +67,7 @@ func (r *ffRun) running() bool {
 
 type hlsJob struct {
 	key, token, playSession, device string
+	user                            string // dono: só ele para a conversão
 	dir                             string
 	item                            *store.Item
 	args                            hlsArgs
@@ -117,7 +118,7 @@ func (j *hlsJob) throttle() {
 	}
 }
 
-func (t *transcoder) get(key, token, playSession, device string, it *store.Item, args hlsArgs) *hlsJob {
+func (t *transcoder) get(key, user, token, playSession, device string, it *store.Item, args hlsArgs) *hlsJob {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if !t.started {
@@ -131,7 +132,7 @@ func (t *transcoder) get(key, token, playSession, device string, it *store.Item,
 		delete(t.jobs, key)
 		go j.close()
 	}
-	j := &hlsJob{key: key, token: token, playSession: playSession, device: device, item: it, args: args,
+	j := &hlsJob{key: key, user: user, token: token, playSession: playSession, device: device, item: it, args: args,
 		dir:  filepath.Join(t.dir, hash(key, fmt.Sprint(args), strconv.FormatInt(time.Now().UnixNano(), 10))[:20]),
 		done: map[int]bool{}, lastAccess: time.Now()}
 	t.jobs[key] = j
@@ -153,15 +154,17 @@ func (t *transcoder) stopWhere(match func(*hlsJob) bool) {
 	}
 }
 
-func (t *transcoder) stopSession(ps string) {
+// stopSession e stopDevice só pegam as conversões do usuário: sessão e
+// aparelho vêm do cliente, e outro usuário poderia repetir os valores.
+func (t *transcoder) stopSession(user, ps string) {
 	if ps != "" {
-		t.stopWhere(func(j *hlsJob) bool { return j.playSession == ps })
+		t.stopWhere(func(j *hlsJob) bool { return j.user == user && j.playSession == ps })
 	}
 }
 
-func (t *transcoder) stopDevice(dev string) {
+func (t *transcoder) stopDevice(user, dev string) {
 	if dev != "" {
-		t.stopWhere(func(j *hlsJob) bool { return j.device == dev })
+		t.stopWhere(func(j *hlsJob) bool { return j.user == user && j.device == dev })
 	}
 }
 
@@ -319,11 +322,11 @@ func (c *rc) hlsJob(it *store.Item) *hlsJob {
 	if dev == "" {
 		dev = c.ah.DeviceID
 	}
-	key := it.ID + "|" + ps
+	key := it.ID + "|" + c.user.ID + "|" + ps // a sessão de outro usuário não é reaproveitada
 	if ps == "" {
 		key = it.ID + "|" + dev + "|" + c.tok.Token
 	}
-	return c.s.hls.get(key, c.tok.Token, ps, dev, it, c.hlsArgs(it))
+	return c.s.hls.get(key, c.user.ID, c.tok.Token, ps, dev, it, c.hlsArgs(it))
 }
 
 func segments(it *store.Item) int { return max(int(math.Ceil(it.Duration/segLen)), 1) }
@@ -476,9 +479,9 @@ func (s *Server) hlsSegment(c *rc) {
 // DELETE /Videos/ActiveEncodings?deviceId=&playSessionId=
 func (s *Server) stopEncodings(c *rc) {
 	if ps := c.qs("PlaySessionId"); ps != "" {
-		s.hls.stopSession(ps)
+		s.hls.stopSession(c.user.ID, ps)
 	} else {
-		s.hls.stopDevice(c.qs("DeviceId"))
+		s.hls.stopDevice(c.user.ID, c.qs("DeviceId"))
 	}
 	c.noContent()
 }
