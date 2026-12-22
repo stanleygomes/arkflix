@@ -188,3 +188,30 @@ func TestLogin404NaoEhSenhaErrada(t *testing.T) {
 		t.Fatalf("erro: %v", err)
 	}
 }
+
+// RomM com a biblioteca no formato "<console>/roms/<jogo>" (estrutura B, ou
+// pasta configurada): file_path não começa com roms/<console>, mas fica
+// dentro do fs_path do jogo. Jogo com vários arquivos tem de baixar igual.
+func TestDownloadMultiOtherStructure(t *testing.T) {
+	fake := fixture.NewFakeRomM()
+	srv := httptest.NewServer(fake)
+	defer srv.Close()
+	c := &romm.Client{Base: srv.URL, Token: "token-do-app"}
+	dirB := "psx/roms/Spyro the Dragon (USA)"
+	rom := romm.Rom{ID: 2, FsName: "Spyro the Dragon (USA)", FsDir: "psx/roms", Platform: "psx", Multi: true, Files: []romm.File{
+		{ID: 21, Name: "Spyro the Dragon (USA).cue", Path: dirB},
+		{ID: 22, Name: "Spyro the Dragon (USA).bin", Path: dirB + "/extra"},
+	}}
+	path, err := c.Download(context.Background(), rom, filepath.Join(t.TempDir(), "psx"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(path, "extra", "Spyro the Dragon (USA).bin")); string(data) != "PSX-DISCO" {
+		t.Fatalf("arquivo da subpasta: %q", data)
+	}
+	// fora da pasta do jogo continua recusado
+	rom.Files = []romm.File{{ID: 21, Name: "x.cue", Path: "psx/roms/Outro"}}
+	if _, err := c.Download(context.Background(), rom, filepath.Join(t.TempDir(), "psx"), nil); err == nil {
+		t.Fatal("arquivo fora da pasta do jogo devia ser recusado")
+	}
+}

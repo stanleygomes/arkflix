@@ -42,9 +42,12 @@ type Account struct {
 
 // Rom é um jogo do servidor.
 type Rom struct {
-	ID       int      `json:"id"`
-	Name     string   `json:"name"`
-	FsName   string   `json:"fsName"`   // nome no disco (arquivo ou pasta)
+	ID     int    `json:"id"`
+	Name   string `json:"name"`
+	FsName string `json:"fsName"` // nome no disco (arquivo ou pasta)
+	// FsDir: pasta do jogo relativa à biblioteca do servidor (fs_path:
+	// roms/snes, ou snes/roms na outra estrutura do RomM)
+	FsDir    string   `json:"fsDir,omitempty"`
 	Platform string   `json:"platform"` // pasta do console no RomM (snes, psx...)
 	Size     int64    `json:"size"`
 	Multi    bool     `json:"multi"` // pasta com vários arquivos (discos)
@@ -227,6 +230,7 @@ type apiRom struct {
 	ID            int    `json:"id"`
 	Name          string `json:"name"`
 	FsName        string `json:"fs_name"`
+	FsPath        string `json:"fs_path"`
 	Platform      string `json:"platform_fs_slug"`
 	Size          int64  `json:"fs_size_bytes"`
 	Multi         bool   `json:"has_multiple_files"`
@@ -247,7 +251,7 @@ type apiRom struct {
 }
 
 func (r apiRom) rom() Rom {
-	out := Rom{ID: r.ID, Name: r.Name, FsName: r.FsName, Platform: r.Platform, Size: r.Size, Multi: r.Multi,
+	out := Rom{ID: r.ID, Name: r.Name, FsName: r.FsName, FsDir: r.FsPath, Platform: r.Platform, Size: r.Size, Multi: r.Multi,
 		Summary: r.Summary, Genres: r.Metadatum.Genres, Players: r.Metadatum.Players, Cover: r.Cover}
 	if r.Metadatum.Release > 0 {
 		out.Year = time.UnixMilli(r.Metadatum.Release).UTC().Year()
@@ -332,7 +336,13 @@ func (c *Client) Download(ctx context.Context, r Rom, dir string, progress func(
 	if st, err := os.Stat(part); err == nil && !st.IsDir() {
 		os.Remove(part)
 	}
-	prefix := path.Join("roms", r.Platform, r.FsName)
+	// file_path é relativo à biblioteca: roms/<console>/<jogo> no padrão,
+	// mas o RomM também monta <console>/roms/<jogo>; vale o fs_path do jogo
+	dirOf := r.FsDir
+	if dirOf == "" {
+		dirOf = path.Join("roms", r.Platform)
+	}
+	prefix := path.Join(dirOf, r.FsName)
 	for _, f := range r.Files {
 		clean := path.Clean(f.Path)
 		rel, inside := strings.CutPrefix(clean, prefix)
