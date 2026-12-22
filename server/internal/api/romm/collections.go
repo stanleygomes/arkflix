@@ -48,6 +48,7 @@ func (a *api) collection(ctx context.Context, l *lists.List, es []lists.Entry) (
 	if u, err := a.d.Auth.User(ctx, l.UserID); err == nil {
 		s.UserID = u.RID
 	}
+	s.IsFavorite = a.favoriteList(ctx, l.UserID) == l.ID
 	seen := map[int64]bool{}
 	for _, id := range lists.ItemIDs(es, store.KindRom) {
 		it, err := a.d.Store.Item(ctx, id)
@@ -68,6 +69,13 @@ func (a *api) collection(ctx context.Context, l *lists.List, es []lists.Entry) (
 	}
 	s.RomCount = len(s.RomIDs)
 	return s, nil
+}
+
+// favoriteList é o id da lista de favoritos do usuário ("" se não tem).
+func (a *api) favoriteList(ctx context.Context, userID string) string {
+	var id string
+	a.d.Store.DB.QueryRowContext(ctx, `SELECT list_id FROM romm_favorites WHERE user_id = ?`, userID).Scan(&id)
+	return id
 }
 
 // visibleCollections são as listas que viram coleção pro usuário.
@@ -171,6 +179,7 @@ type collectionForm struct {
 	Name        *string `json:"name"`
 	Description *string `json:"description"`
 	IsPublic    *bool   `json:"is_public"`
+	IsFavorite  *bool   `json:"is_favorite"`
 	RomIDs      []int64 `json:"rom_ids"`
 	hasRoms     bool
 }
@@ -211,6 +220,12 @@ func readCollectionForm(r *http.Request) (collectionForm, error) {
 	}
 	if b != nil {
 		f.IsPublic = b
+	}
+	if b, err = queryBool(r, "is_favorite"); err != nil {
+		return f, err
+	}
+	if b != nil {
+		f.IsFavorite = b
 	}
 	return f, nil
 }
@@ -256,6 +271,39 @@ func (a *api) addCollection(w http.ResponseWriter, r *http.Request, c *caller) {
 		fail(w, http.StatusBadRequest, "Collection name is required")
 		return
 	}
+	// favoritos é um só por usuário: pedir de novo devolve o que já tem (ou
+	// adota a lista dele com o mesmo nome, criada antes de ter a marca)
+	favorite := f.IsFavorite != nil && *f.IsFavorite
+	if favorite {
+		id := a.favoriteList(ctx, c.user.ID)
+		if id == "" {
+			own, err := a.lists().Own(ctx, c.user.ID)
+			if err != nil {
+				internal(w, err)
+				return
+			}
+			for _, l := range own {
+				if strings.EqualFold(l.Name, strings.TrimSpace(name)) {
+					if _, err := a.d.Store.DB.ExecContext(ctx, `INSERT INTO romm_favorites (user_id, list_id) VALUES (?, ?)`, c.user.ID, l.ID); err != nil {
+						internal(w, err)
+						return
+					}
+					id = l.ID
+					break
+				}
+			}
+		}
+		if id != "" {
+			if len(f.RomIDs) > 0 {
+				if err := a.lists().Add(ctx, id, a.romItemIDs(ctx, f.RomIDs)); err != nil {
+					internal(w, err)
+					return
+				}
+			}
+			a.writeCollection(w, r, id)
+			return
+		}
+	}
 	if taken, err := a.nameTaken(ctx, c.user.ID, name, ""); err != nil || taken {
 		if err != nil {
 			internal(w, err)
@@ -272,6 +320,12 @@ func (a *api) addCollection(w http.ResponseWriter, r *http.Request, c *caller) {
 	if err := a.lists().Update(ctx, l.ID, lists.Changes{Comment: f.Description, Public: f.IsPublic}); err != nil {
 		internal(w, err)
 		return
+	}
+	if favorite {
+		if _, err := a.d.Store.DB.ExecContext(ctx, `INSERT INTO romm_favorites (user_id, list_id) VALUES (?, ?)`, c.user.ID, l.ID); err != nil {
+			internal(w, err)
+			return
+		}
 	}
 	if len(f.RomIDs) > 0 {
 		if err := a.lists().Add(ctx, l.ID, a.romItemIDs(ctx, f.RomIDs)); err != nil {

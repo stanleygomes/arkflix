@@ -69,6 +69,12 @@ CREATE TABLE romm_rom_users (
   updated_at      TEXT NOT NULL,
   UNIQUE (user_id, rom_rid)
 );
+`}, store.Migration{Name: "romm/002-favorites", SQL: `
+-- a coleção de favoritos de cada usuário (is_favorite do RomM): uma lista
+CREATE TABLE romm_favorites (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  list_id TEXT NOT NULL UNIQUE REFERENCES lists(id) ON DELETE CASCADE
+);
 `})
 }
 

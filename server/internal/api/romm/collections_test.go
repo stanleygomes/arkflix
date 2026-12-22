@@ -170,3 +170,66 @@ func TestCollections(t *testing.T) {
 		t.Fatalf("id ruim: %d", r.status)
 	}
 }
+
+// A coleção de favoritos (is_favorite, como o web do arkflix e o do RomM
+// criam): vem marcada e pedir de novo devolve a mesma, sem 409.
+func TestFavoriteCollection(t *testing.T) {
+	e := newEnv(t)
+	admin, nina := e.admin(), e.nina()
+	super := e.rid(e.ids.RomSuper)
+	type favT struct {
+		ID         int64   `json:"id"`
+		Name       string  `json:"name"`
+		IsFavorite bool    `json:"is_favorite"`
+		RomIDs     []int64 `json:"rom_ids"`
+	}
+	var fav, again favT
+	r := e.form(http.MethodPost, "/api/collections?is_public=false&is_favorite=true", admin, "name", "Favoritos")
+	r.json(t, &fav)
+	if r.status != http.StatusOK || !fav.IsFavorite || fav.ID == 0 {
+		t.Fatalf("criar favoritos: %d %s", r.status, r.body)
+	}
+	e.postJSON("/api/collections/"+strconv.FormatInt(fav.ID, 10)+"/roms", admin, map[string]any{"rom_ids": []int64{super}})
+	r = e.form(http.MethodPost, "/api/collections?is_public=false&is_favorite=true", admin, "name", "Favoritos")
+	r.json(t, &again)
+	if r.status != http.StatusOK || again.ID != fav.ID || !again.IsFavorite || ids(again.RomIDs...) != ids(super) {
+		t.Fatalf("de novo: %d %s", r.status, r.body)
+	}
+	// comum continua sem flag; outra conta tem a dela
+	var plain, other favT
+	e.form(http.MethodPost, "/api/collections", admin, "name", "Outra").json(t, &plain)
+	e.form(http.MethodPost, "/api/collections?is_favorite=true", nina, "name", "Favoritos").json(t, &other)
+	if plain.IsFavorite || !other.IsFavorite || other.ID == fav.ID {
+		t.Fatalf("plain %+v other %+v", plain, other)
+	}
+	// "Favoritos" criada sem a marca (antes da correção) vira a de favoritos
+	if _, err := e.k.Auth.CreateUser(context.Background(), "zeca", "senha-do-zeca", false); err != nil {
+		t.Fatal(err)
+	}
+	zeca := e.bearer("zeca", "senha-do-zeca")
+	var old, adopted favT
+	e.form(http.MethodPost, "/api/collections", zeca, "name", "Favoritos").json(t, &old)
+	e.form(http.MethodPost, "/api/collections?is_favorite=true", zeca, "name", "Favoritos").json(t, &adopted)
+	if old.IsFavorite || adopted.ID != old.ID || !adopted.IsFavorite {
+		t.Fatalf("adotar: %+v %+v", old, adopted)
+	}
+	var all []favT
+	e.get("/api/collections", admin).json(t, &all)
+	n := 0
+	for _, c := range all {
+		if c.IsFavorite {
+			n++
+			if c.ID != fav.ID {
+				t.Fatalf("favoritos errado: %+v", all)
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatalf("lista: %+v", all)
+	}
+	var one favT
+	e.get("/api/collections/"+strconv.FormatInt(fav.ID, 10), admin).json(t, &one)
+	if !one.IsFavorite {
+		t.Fatalf("uma: %+v", one)
+	}
+}
