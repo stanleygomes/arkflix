@@ -45,10 +45,13 @@ func Register(m ...Migration) {
 // Open abre (e cria/migra) o banco em dir/arkflix.db. dir == ":memory:"
 // abre um banco em memória (testes).
 func Open(dir string) (*Store, error) {
-	dsn := "file:" + filepath.Join(dir, "arkflix.db") + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
+	// _txlock=immediate: toda transação pega a trava de escrita no BEGIN. A
+	// padrão (deferred) lê e depois tenta escrever, e com outro escritor no
+	// meio dá SQLITE_BUSY na hora, sem esperar o busy_timeout.
+	dsn := "file:" + filepath.Join(dir, "arkflix.db") + "?_txlock=immediate&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
 	if dir == ":memory:" {
 		// um banco por chamada: testes não se enxergam
-		dsn = fmt.Sprintf("file:mem%d?mode=memory&cache=shared&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)", memSeq.Add(1))
+		dsn = fmt.Sprintf("file:mem%d?mode=memory&cache=shared&_txlock=immediate&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)", memSeq.Add(1))
 	}
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {

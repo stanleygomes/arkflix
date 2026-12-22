@@ -5,6 +5,7 @@ package collections
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"slices"
 	"strings"
@@ -131,7 +132,13 @@ func (s *Collections) Delete(ctx context.Context, id string) error {
 
 // Items devolve os ids na ordem (inclusive de item que sumiu do acervo).
 func (s *Collections) Items(ctx context.Context, id string) ([]string, error) {
-	rows, err := s.st.DB.QueryContext(ctx, `SELECT item_id FROM collections_items WHERE collection_id = ? ORDER BY pos`, store.NormalizeID(id))
+	return items(ctx, s.st.DB, id)
+}
+
+func items(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, id string) ([]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT item_id FROM collections_items WHERE collection_id = ? ORDER BY pos`, store.NormalizeID(id))
 	if err != nil {
 		return nil, err
 	}
@@ -150,15 +157,16 @@ func (s *Collections) Items(ctx context.Context, id string) ([]string, error) {
 // Add acrescenta no fim o que ainda não está (repetido é ignorado).
 func (s *Collections) Add(ctx context.Context, id string, itemIDs []string) error {
 	id = store.NormalizeID(id)
-	cur, err := s.Items(ctx, id)
-	if err != nil {
-		return err
-	}
+	// lê dentro da transação: dois Add juntos não repetem a posição
 	tx, err := s.st.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	cur, err := items(ctx, tx, id)
+	if err != nil {
+		return err
+	}
 	for _, it := range itemIDs {
 		it = store.NormalizeID(it)
 		if slices.Contains(cur, it) {
@@ -182,15 +190,15 @@ func (s *Collections) Remove(ctx context.Context, id string, itemIDs []string) e
 	for _, it := range itemIDs {
 		drop[store.NormalizeID(it)] = true
 	}
-	cur, err := s.Items(ctx, id)
-	if err != nil {
-		return err
-	}
 	tx, err := s.st.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	cur, err := items(ctx, tx, id)
+	if err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM collections_items WHERE collection_id = ?`, id); err != nil {
 		return err
 	}

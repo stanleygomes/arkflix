@@ -21,9 +21,18 @@ type UserData struct {
 
 // UserData lê o estado (zero se nunca mexeu).
 func (s *Store) UserData(ctx context.Context, userID, itemID string) (UserData, error) {
+	return userData(ctx, s.DB, userID, itemID)
+}
+
+type querier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func userData(ctx context.Context, q querier, userID, itemID string) (UserData, error) {
 	var d UserData
 	var last, fav sql.NullString
-	err := s.DB.QueryRowContext(ctx, `SELECT played, play_count, position, last_played, favorite, favorite_at, rating
+	err := q.QueryRowContext(ctx, `SELECT played, play_count, position, last_played, favorite, favorite_at, rating
 FROM userdata WHERE user_id = ? AND item_id = ?`, userID, NormalizeID(itemID)).
 		Scan(&d.Played, &d.PlayCount, &d.Position, &last, &d.Favorite, &fav, &d.Rating)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -53,7 +62,11 @@ func (s *Store) UserDataMany(ctx context.Context, userID string, ids []string) (
 
 // SetUserData grava o estado inteiro.
 func (s *Store) SetUserData(ctx context.Context, userID, itemID string, d UserData) error {
-	_, err := s.DB.ExecContext(ctx, `
+	return setUserData(ctx, s.DB, userID, itemID, d)
+}
+
+func setUserData(ctx context.Context, q querier, userID, itemID string, d UserData) error {
+	_, err := q.ExecContext(ctx, `
 INSERT INTO userdata (user_id, item_id, played, play_count, position, last_played, favorite, favorite_at, rating)
 VALUES (?,?,?,?,?,?,?,?,?)
 ON CONFLICT(user_id, item_id) DO UPDATE SET played=excluded.played, play_count=excluded.play_count,
@@ -63,14 +76,23 @@ ON CONFLICT(user_id, item_id) DO UPDATE SET played=excluded.played, play_count=e
 	return err
 }
 
-// UpdateUserData lê, aplica fn e grava.
+// UpdateUserData lê, aplica fn e grava, numa transação só: dois
+// relatórios de progresso ao mesmo tempo não perdem a execução um do outro.
 func (s *Store) UpdateUserData(ctx context.Context, userID, itemID string, fn func(*UserData)) (UserData, error) {
-	d, err := s.UserData(ctx, userID, itemID)
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return UserData{}, err
+	}
+	defer tx.Rollback()
+	d, err := userData(ctx, tx, userID, itemID)
 	if err != nil {
 		return d, err
 	}
 	fn(&d)
-	return d, s.SetUserData(ctx, userID, itemID, d)
+	if err := setUserData(ctx, tx, userID, itemID, d); err != nil {
+		return d, err
+	}
+	return d, tx.Commit()
 }
 
 // SetFavorite marca/desmarca favorito.
