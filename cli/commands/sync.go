@@ -90,7 +90,11 @@ func syncAll(a *app.App, only []string, dry bool) (string, error) {
 		target := a.Remote(a.RemotePath(t.remote) + "/")
 		var code int
 		if t.twoWay {
-			if err := os.MkdirAll(source, 0o755); err != nil {
+			// --dry-run não grava nada: só avisa que a pasta nasceria
+			missing := !app.IsDir(source)
+			if missing && dry {
+				a.Logf("📁 criaria %s", source)
+			} else if err := os.MkdirAll(source, 0o755); err != nil {
 				return "", err
 			}
 			var skip []string
@@ -98,7 +102,8 @@ func syncAll(a *app.App, only []string, dry bool) (string, error) {
 				skip = []string{"--exclude=" + media.ArchiveName}
 			}
 			code, err = a.Rsync(target, source+"/", dry, skip...)
-			if err == nil && code == 0 {
+			// pasta que ainda não existe não tem o que enviar
+			if err == nil && code == 0 && !(missing && dry) {
 				code, err = a.Rsync(source+"/", target, dry, skip...)
 			}
 			if err == nil && code == 0 && t.key == "music" {

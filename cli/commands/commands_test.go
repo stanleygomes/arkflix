@@ -290,3 +290,25 @@ func TestUsageHelpPointsToFullCommand(t *testing.T) {
 		t.Errorf("ajuda devia apontar o subcomando: %s", errb)
 	}
 }
+
+func TestSyncDryRunCreatesNothing(t *testing.T) {
+	hd := t.TempDir()
+	c := config.Default()
+	c.SSH, c.MediaRoot = "meuservidor", hd
+	a, f, _, errb := newApp(t, c)
+	if code := Execute(a, []string{"sync", "--only", "games,saves", "--dry-run"}); code != app.ExitOK {
+		t.Fatalf("exit %d: %s", code, errb)
+	}
+	entries, _ := os.ReadDir(hd)
+	if len(entries) != 0 {
+		t.Errorf("--dry-run criou pastas no HD: %v", entries)
+	}
+	if !strings.Contains(errb.String(), "criaria "+filepath.Join(hd, "arkflix-games")) {
+		t.Errorf("devia dizer o que criaria: %s", errb)
+	}
+	for _, call := range f.calls {
+		if call[0] == "rsync" && !strings.Contains(strings.Join(call, " "), "--dry-run") {
+			t.Errorf("rsync sem --dry-run: %v", call)
+		}
+	}
+}
