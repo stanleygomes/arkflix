@@ -160,3 +160,36 @@ func TestPlaylists(t *testing.T) {
 		t.Fatalf("apagada: %d", code)
 	}
 }
+
+// Numa lista mista (ROM no meio), o índice do Move é o da playlist que o
+// Jellyfin vê, não o da lista inteira.
+func TestPlaylistMoveMixedList(t *testing.T) {
+	e := setup(t)
+	ls := lists.New(e.k.Store)
+	ctx := context.Background()
+	l, err := ls.Create(ctx, e.userID, "Mista")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ls.Add(ctx, l.ID, []string{e.ids.RomSuper, e.ids.TrackBip, e.ids.RomOutro, e.ids.TrackBop, e.ids.TrackSolta})
+	var pls plListT
+	e.get("/Playlists/"+l.ID+"/Items", &pls)
+	eq(t, "antes", plNames(pls.Items), "Bip|Bop|Solta")
+	move := func(entry string, idx string) {
+		t.Helper()
+		if code := e.call("POST", "/Playlists/"+l.ID+"/Items/"+entry+"/Move/"+idx, nil, nil); code != 204 {
+			t.Fatalf("mover: %d", code)
+		}
+		e.get("/Playlists/"+l.ID+"/Items", &pls)
+	}
+	move(pls.Items[1].PlaylistItemId, "1") // já está no 1: nada muda
+	eq(t, "mesmo lugar", plNames(pls.Items), "Bip|Bop|Solta")
+	move(pls.Items[2].PlaylistItemId, "1")
+	eq(t, "pro meio", plNames(pls.Items), "Bip|Solta|Bop")
+	move(pls.Items[0].PlaylistItemId, "2")
+	eq(t, "pro fim", plNames(pls.Items), "Solta|Bop|Bip")
+	move(pls.Items[2].PlaylistItemId, "0")
+	eq(t, "pro começo", plNames(pls.Items), "Bip|Solta|Bop")
+	es, _ := ls.Entries(ctx, l.ID)
+	eq(t, "ROMs ficam", len(lists.ItemIDs(es, "rom")), 2)
+}

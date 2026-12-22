@@ -375,7 +375,31 @@ func (s *Server) movePlaylistItem(c *rc) {
 		}
 		idx = idx*10 + int(r-'0')
 	}
-	if err := c.lists().Move(c.ctx(), p.l.ID, c.p["itemId"], idx); err != nil {
+	// newIndex conta só o que o Jellyfin mostra: numa lista mista (ROM no
+	// meio) a posição na lista inteira é outra
+	entry := store.NormalizeID(c.p["itemId"])
+	err := c.lists().Edit(c.ctx(), p.l.ID, func(es []lists.Entry) ([]lists.Entry, error) {
+		i := slices.IndexFunc(es, func(e lists.Entry) bool { return e.ID == entry || e.ItemID == entry })
+		if i < 0 {
+			return nil, store.ErrNotFound
+		}
+		e := es[i]
+		es = slices.Delete(es, i, i+1)
+		at, seen := len(es), 0
+		for j, x := range es {
+			if x.Kind == "" || !slices.Contains(jfListKinds, x.Kind) {
+				continue
+			}
+			if seen == idx {
+				at = j
+				break
+			}
+			seen++
+			at = j + 1
+		}
+		return slices.Insert(es, at, e), nil
+	})
+	if err != nil {
 		c.err(err)
 		return
 	}
