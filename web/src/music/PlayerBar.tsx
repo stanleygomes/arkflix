@@ -392,6 +392,8 @@ function NowPlaying() {
 
   useEffect(() => {
     const prevOverflow = document.body.style.overflow
+    // ao fechar, o foco volta pra quem abriu (senão cai no <body> e o teclado se perde)
+    const opener = document.activeElement as HTMLElement | null
     document.body.style.overflow = 'hidden'
     closeRef.current?.focus()
     function onKey(e: KeyboardEvent) {
@@ -401,6 +403,7 @@ function NowPlaying() {
     return () => {
       document.body.style.overflow = prevOverflow
       window.removeEventListener('keydown', onKey)
+      if (opener?.isConnected) opener.focus()
     }
   }, [])
 
