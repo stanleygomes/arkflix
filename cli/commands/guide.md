@@ -74,7 +74,7 @@ arkflix youtube connect --json           # {url}: the human opens it and authori
 arkflix youtube sync                     # runs by itself every 3 hours
 arkflix youtube save <link> --playlist "name"        # changes the YouTube account
 arkflix youtube unsave <id> --playlist "name" --yes
-arkflix tokens new "name" ; arkflix tokens revoke <id>
+arkflix tokens new "name" ; arkflix tokens revoke <id> --yes
 ```
 
 Bulk media from a local drive goes over SSH, not the API: `arkflix sync --dry-run`

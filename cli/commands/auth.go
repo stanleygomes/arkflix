@@ -230,7 +230,7 @@ func cmdTokens(a *app.App) *cobra.Command {
 		GroupID: "api",
 		Example: `arkflix tokens                  # lista (a marca ● é o desta máquina)
 arkflix tokens new "agente da casa"   # imprime um token novo (anote)
-arkflix tokens revoke 3f2a9c01b7de`,
+arkflix tokens revoke 3f2a9c01b7de --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return withAPI(a, func(cl *api.Client) error {
@@ -283,11 +283,15 @@ arkflix tokens revoke 3f2a9c01b7de`,
 			})
 		},
 	})
-	cmd.AddCommand(&cobra.Command{
+	var yes bool
+	revoke := &cobra.Command{
 		Use:   "revoke <id>",
-		Short: "revoga um token (o id de `arkflix tokens`)",
+		Short: "revoga um token (o id de `arkflix tokens`; sem volta)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
+			if err := needYes(yes, "revogar o token não tem volta"); err != nil {
+				return err
+			}
 			return withAPI(a, func(cl *api.Client) error {
 				if err := cl.Do(context.Background(), http.MethodDelete, "/tokens/"+pathEscape(args[0]), nil, nil, nil); err != nil {
 					return err
@@ -295,6 +299,8 @@ arkflix tokens revoke 3f2a9c01b7de`,
 				return a.Emit(map[string]any{"revoked": args[0]}, func() string { return a.Out().Green("✔") + " token " + args[0] + " revogado" })
 			})
 		},
-	})
+	}
+	revoke.Flags().BoolVar(&yes, "yes", false, "confirma")
+	cmd.AddCommand(revoke)
 	return cmd
 }

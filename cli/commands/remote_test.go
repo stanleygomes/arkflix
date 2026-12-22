@@ -39,6 +39,7 @@ func fakeAPI(t *testing.T) (*httptest.Server, *[]string) {
 	mux.HandleFunc("GET /api/v1/users", auth(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`[{"id":"u1","name":"admin","admin":true},{"id":"u2","name":"ana","admin":false}]`))
 	}))
+	mux.HandleFunc("DELETE /api/v1/tokens/{id}", auth(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
 	mux.HandleFunc("DELETE /api/v1/users/{id}", auth(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
 	mux.HandleFunc("GET /api/v1/metrics", auth(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"uptimeSeconds":7200,"process":{"heapBytes":2048},"database":{"bytes":4096},
@@ -163,6 +164,23 @@ func TestDestructiveNeedsYes(t *testing.T) {
 	}
 	if last := (*seen)[len(*seen)-1]; last != "DELETE /api/v1/users/u2" {
 		t.Error("apagou pelo id errado:", last)
+	}
+}
+
+func TestTokensRevokeNeedsYes(t *testing.T) {
+	srv, seen := fakeAPI(t)
+	a, _, _, _ := logged(t, srv.URL, "ark_bom")
+	if code := Execute(a, []string{"tokens", "revoke", "t1", "--json"}); code != app.ExitUsage {
+		t.Fatal("sem --yes devia ser erro de uso, veio", code)
+	}
+	if len(*seen) != 0 {
+		t.Error("não devia chamar a API sem --yes:", *seen)
+	}
+	if code := Execute(a, []string{"tokens", "revoke", "t1", "--yes"}); code != 0 {
+		t.Fatal("exit", code)
+	}
+	if last := (*seen)[len(*seen)-1]; last != "DELETE /api/v1/tokens/t1" {
+		t.Error("revogou o errado:", last)
 	}
 }
 
