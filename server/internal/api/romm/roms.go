@@ -324,7 +324,8 @@ func parseRomQuery(r *http.Request, c *caller) (*romQuery, error) {
 		add(`i.parent_id IN (SELECT id FROM items WHERE kind = 'platform' AND rid IN (`+placeholders(len(pids))+`))`, anys(pids)...)
 	}
 	if term := strings.TrimSpace(r.URL.Query().Get("search_term")); term != "" {
-		add(`(instr(lower(i.name), lower(?)) > 0 OR instr(lower(i.rel_path), lower(?)) > 0)`, term, term)
+		// nome e fs_name, como o RomM (o rel_path tem a pasta do console)
+		add(`(instr(lower(i.name), lower(?)) > 0 OR instr(lower(COALESCE(json_extract(i.extra, '$.fs_name'), i.name)), lower(?)) > 0)`, term, term)
 	}
 	// coleção = lista (só as ROMs dela, se o usuário pode ver)
 	if v := r.URL.Query().Get("collection_id"); v != "" {

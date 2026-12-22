@@ -229,6 +229,15 @@ func TestRomsListing(t *testing.T) {
 	if got := names(e.page("/api/roms?search_term=OUTRO", tok)); !slices.Equal(got, []string{"Outro Jogo"}) {
 		t.Fatalf("busca: %v", got)
 	}
+	// a busca olha o nome e o fs_name, não a pasta do console (roms/snes/)
+	for _, term := range []string{"snes", "roms"} {
+		if got := names(e.page("/api/roms?search_term="+term, tok)); len(got) != 0 {
+			t.Fatalf("busca %q: %v", term, got)
+		}
+	}
+	if got := names(e.page("/api/roms?search_term=(Europe)", tok)); !slices.Equal(got, []string{"Outro Jogo"}) {
+		t.Fatalf("busca no fs_name: %v", got)
+	}
 	if got := names(e.page("/api/roms?order_by=name&order_dir=desc", tok)); !slices.Equal(got, []string{"Super Teste", "Outro Jogo", "Jogo Disco"}) {
 		t.Fatalf("desc: %v", got)
 	}
