@@ -640,11 +640,20 @@ func (s *Server) audioStream(c *rc) {
 	ext := c.p["container"]
 	codec := c.qs("AudioCodec")
 	if static || s.d.Config.FFmpeg == "" || ((ext == "" || normName(ext) == normName(it.Container)) &&
-		(codec == "" || listHas(codec, it.Container))) {
+		(codec == "" || audioCodecIn(codec, it))) {
 		s.d.Media.ServeFile(c.w, c.r, it.Path)
 		return
 	}
 	s.transcodeAudio(c, it, audioFormat(ext, strings.Split(codec, ",")[0]))
+}
+
+// audioCodecIn: o codec de áudio da faixa está na lista do cliente. O
+// contêiner (m4a, ogg) não é o codec (aac, vorbis); sem stream, vale ele.
+func audioCodecIn(list string, it *store.Item) bool {
+	if a := firstStream(it, "audio"); a != nil && a.Codec != "" {
+		return listHas(list, a.Codec)
+	}
+	return listHas(list, it.Container)
 }
 
 // GET/HEAD /Audio/{id}/universal: direto se o contêiner serve, senão
@@ -657,7 +666,7 @@ func (s *Server) audioUniversal(c *rc) {
 	ok := len(c.ql("Container", ",")) == 0
 	for _, entry := range c.ql("Container", ",") {
 		cont, codec, _ := strings.Cut(entry, "|")
-		if normName(cont) == normName(it.Container) && (codec == "" || listHas(codec, it.Container)) {
+		if normName(cont) == normName(it.Container) && (codec == "" || audioCodecIn(codec, it)) {
 			ok = true
 		}
 	}

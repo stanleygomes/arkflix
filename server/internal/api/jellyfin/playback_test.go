@@ -305,3 +305,30 @@ func TestSocketKeepAlive(t *testing.T) {
 		t.Fatal("aceitou sem token")
 	}
 }
+
+// m4a é contêiner; o codec é aac. O cliente que aceita "m4a|aac" (Finamp)
+// ou AudioCodec=aac toca o arquivo como está, sem transcodificar.
+func TestAudioCodecNotContainer(t *testing.T) {
+	e := setup(t)
+	if e.k.Config.FFmpeg == "" {
+		t.Skip("sem ffmpeg")
+	}
+	ctx := context.Background()
+	it, err := e.k.Store.Item(ctx, e.ids.TrackBip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, _ := os.ReadFile(it.Path)
+	it.Container = "m4a" // o arquivo continua o mesmo: só importa se vem como está
+	it.Streams[0].Codec = "aac"
+	if err := e.k.Store.UpsertItem(ctx, it); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"/universal?Container=mp3,m4a|aac&TranscodingContainer=mp3", "/stream.m4a?AudioCodec=aac"} {
+		resp, raw := e.req("GET", "/Audio/"+it.ID+q, nil)
+		eq(t, q, resp.StatusCode, 200)
+		if !bytes.Equal(raw, full) {
+			t.Fatalf("%s transcodificou (%d bytes, %s)", q, len(raw), resp.Header.Get("Content-Type"))
+		}
+	}
+}
