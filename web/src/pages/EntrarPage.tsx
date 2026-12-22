@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { LoginScreen } from '../components/LoginScreen'
 import { Shell } from '../components/Shell'
-import { KINDS, type ServerKind } from '../lib/accounts'
+import { KINDS, reloadUrl, type ServerKind } from '../lib/accounts'
 import { useProfiles } from '../lib/profileStore'
 
 const BY_SERVICE: Record<string, ServerKind> = { music: 'navidrome', games: 'romm', cinema: 'jellyfin' }
@@ -12,8 +12,6 @@ export function EntrarPage() {
   const [params] = useSearchParams()
   const tipo = params.get('tipo') ?? ''
   const kind = tipo in KINDS ? (tipo as ServerKind) : BY_SERVICE[tipo]
-  const raw = params.get('next')
-  const next = raw && raw.startsWith('/') && !raw.startsWith('//') ? raw : ''
 
   return (
     <Shell wide bare>
@@ -22,7 +20,7 @@ export function EntrarPage() {
         kind={kind}
         note={state.profiles.length ? 'A conta vira um perfil neste navegador.' : undefined}
         // recomeça do zero: nada do perfil anterior (cache, player) fica pra trás
-        onDone={() => window.location.assign(import.meta.env.BASE_URL + next.replace(/^\//, ''))}
+        onDone={() => window.location.assign(reloadUrl(import.meta.env.BASE_URL, params.get('next')))}
         footer={
           <p className="mt-4 mb-0 text-center">
             <Link to="/" className="inline-flex min-h-[44px] items-center text-sm font-medium text-soft hover:text-text">

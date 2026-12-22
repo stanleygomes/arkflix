@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { KINDS, landingPath, readLastApp, safeNext, saveLastApp, signIn, type Logins } from './accounts'
+import { KINDS, landingPath, readLastApp, reloadUrl, safeNext, saveLastApp, signIn, type Logins } from './accounts'
 
 const ok = () => vi.fn().mockResolvedValue({})
 const fail = (msg: string) => vi.fn().mockRejectedValue(new Error(msg))
@@ -63,5 +63,20 @@ describe('accounts', () => {
     expect(safeNext('https://evil.com')).toBeNull()
     expect(safeNext('/outra')).toBeNull()
     expect(safeNext(null)).toBeNull()
+  })
+})
+
+describe('recarregar depois de entrar com outra conta', () => {
+  it('vai pro app pedido', () => {
+    expect(reloadUrl('/app/', '/music/albuns')).toBe('/app/music/albuns')
+    expect(reloadUrl('/', '/cinema/titulo/1')).toBe('/cinema/titulo/1')
+    expect(reloadUrl('/app/', null)).toBe('/app/')
+  })
+
+  it('não sai do site com barra invertida nem endereço de fora', () => {
+    for (const evil of ['/\\evil.com', '/\\/evil.com', '//evil.com', 'https://evil.com', '/%5Cevil.com']) {
+      expect(reloadUrl('/', evil)).toBe('/')
+      expect(reloadUrl('/app/', evil)).toBe('/app/')
+    }
   })
 })

@@ -148,6 +148,15 @@ export function safeNext(raw: string | null): string | null {
   return /^\/(music|games|cinema|videos)(\/|$|\?)/.test(raw) ? raw : null
 }
 
+/**
+ * Endereço pra recarregar depois de entrar com outra conta: o `next` só vale se
+ * for caminho de um app (safeNext). "/\site.com" viraria "//site.com" no navegador.
+ */
+export function reloadUrl(base: string, rawNext: string | null): string {
+  const next = safeNext(rawNext)
+  return base + (next ? next.replace(/^\//, '') : '')
+}
+
 /** Servido pelo próprio arkflix-server (/app/): o servidor é a própria origem. */
 export function defaultServer(): string {
   if (typeof location === 'undefined') return ''
