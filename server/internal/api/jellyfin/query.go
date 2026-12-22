@@ -289,6 +289,10 @@ var sortCols = map[string]string{
 	"airedepisodeorder":    "i.parent_idx, i.idx",
 	"seriessortname":       "i.sort_name",
 	"filename":             "i.rel_path",
+	// as notas do dto (details): IMDb quando tem, senão a do TMDB (sem
+	// ", " dentro: sortOrder corta as colunas por ele)
+	"communityrating": "COALESCE(NULLIF(json_extract(i.extra,'$.imdb_rating'),0),json_extract(i.extra,'$.rating'),0)",
+	"criticrating":    "COALESCE(json_extract(i.extra,'$.rt_score'),0)",
 }
 
 // sortOrder lê SortBy/SortOrder; def quando não pedirem nada.

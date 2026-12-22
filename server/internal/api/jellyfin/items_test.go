@@ -232,3 +232,27 @@ func TestMiscLists(t *testing.T) {
 		eq(t, p, e.call("GET", p, nil, nil), 200)
 	}
 }
+
+// A nota que o dto mostra (IMDb, senão TMDB) ordena: o web oferece "Nota".
+func TestSortByRating(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	for id, extra := range map[string]map[string]any{
+		e.ids.MovieBig:   {"rating": 6.5, "imdb_rating": 8.1, "rt_score": 40.0},
+		e.ids.MoviePixel: {"rating": 7.0, "rt_score": 90.0},
+	} {
+		it, err := e.k.Store.Item(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		it.Extra = extra
+		if err := e.k.Store.UpsertItem(ctx, it); err != nil {
+			t.Fatal(err)
+		}
+	}
+	base := "/Items?Recursive=true&IncludeItemTypes=Movie&"
+	l := e.list(base + "SortBy=CommunityRating,SortName&SortOrder=Descending")
+	eq(t, "nota", joined(names(l.Items)), "O Grande Teste|Curta Pixel|Filme Sem Ano")
+	l = e.list(base + "SortBy=CriticRating&SortOrder=Descending")
+	eq(t, "crítica", joined(names(l.Items)), "Curta Pixel|O Grande Teste|Filme Sem Ano")
+}
