@@ -15,6 +15,9 @@ import (
 var audioExts = set("mp3", "flac", "ogg", "oga", "opus", "m4a", "m4b", "aac", "wav", "wma",
 	"aiff", "aif", "ape", "wv", "mka", "dsf", "alac")
 
+// albumArtistTag marca no Extra da faixa que o artista do álbum veio da tag.
+const albumArtistTag = "album_artist_tag"
+
 // variousArtists é o artista do álbum de coletânea sem tag de artista do álbum.
 const variousArtists = "Vários Artistas"
 
@@ -24,6 +27,7 @@ type track struct {
 	title       string
 	artist      string
 	albumArtist string // da tag; "" = usa o artista
+	taggedAA    bool   // albumArtist veio da tag (não do cálculo de coletânea)
 	album       string
 	num, disc   int
 	year        int
@@ -89,8 +93,15 @@ func trackFromItem(f mediaFile, it *store.Item) *track {
 	t := &track{f: f, title: it.Name, artist: it.Artist, album: it.Album, num: it.Index, disc: it.ParentIndex,
 		year: it.Year, genres: it.Genres, picture: it.Image != "", duration: it.Duration, bitrate: it.Bitrate,
 		streams: it.Streams}
-	if it.AlbumArtist != variousArtists {
-		t.albumArtist = it.AlbumArtist // coletânea é recalculada
+	// só a tag volta: o artista do álbum calculado (o próprio artista, ou a
+	// coletânea) é refeito, senão faixa nova de outro artista na mesma pasta
+	// não vira coletânea como num scan do zero
+	switch tagged, ok := it.Extra[albumArtistTag].(bool); {
+	case tagged:
+		t.albumArtist, t.taggedAA = it.AlbumArtist, true
+	case !ok && it.AlbumArtist != variousArtists:
+		// gravada antes da marca: não dá pra saber, fica como estava
+		t.albumArtist, t.taggedAA = it.AlbumArtist, true
 	}
 	return t
 }
@@ -109,6 +120,7 @@ func (s *scanner) readTags(t *track) {
 	raw := m.Raw()
 	t.title, t.artist, t.album = strings.TrimSpace(m.Title()), strings.TrimSpace(m.Artist()), strings.TrimSpace(m.Album())
 	t.albumArtist = firstNonEmpty(m.AlbumArtist(), rawStr(raw, "album_artist", "albumartist", "album artist", "TPE2", "aART"))
+	t.taggedAA = t.albumArtist != ""
 	t.num, _ = m.Track()
 	t.disc, _ = m.Disc()
 	if t.disc == 0 {
@@ -168,7 +180,7 @@ func fixCompilations(ts []*track) {
 			artists[k] = map[string]bool{}
 		}
 		artists[k][strings.ToLower(t.artist)] = true
-		tagged[k] = tagged[k] || t.albumArtist != ""
+		tagged[k] = tagged[k] || t.taggedAA
 	}
 	for _, t := range ts {
 		k := key{filepath.Dir(t.f.path), strings.ToLower(t.album)}

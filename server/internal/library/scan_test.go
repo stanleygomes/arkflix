@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stanleygomes/arkflix/server/internal/config"
 	"github.com/stanleygomes/arkflix/server/internal/library"
 	"github.com/stanleygomes/arkflix/server/internal/store"
 	"github.com/stanleygomes/arkflix/server/internal/testkit"
@@ -183,5 +184,56 @@ func TestScanNoFFprobe(t *testing.T) {
 	}
 	if mv := have[ids.MovieBig]; len(mv.Streams) != 1 || mv.Streams[0].External == "" {
 		t.Fatalf("%+v", mv.Streams)
+	}
+}
+
+// TestRescanCompilation: faixa de outro artista que chega depois numa pasta
+// sem tag de artista do álbum vira coletânea, igual a um scan do zero.
+func TestRescanCompilation(t *testing.T) {
+	dir := t.TempDir()
+	cfg := &config.Config{Data: t.TempDir(), Music: dir}
+	write := func(rel string) {
+		p := filepath.Join(dir, rel)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte("sem tag"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	albums := func(st *store.Store) map[string]string {
+		items, err := st.Items(context.Background(), `SELECT `+store.ItemColumns+` FROM items i WHERE i.kind = 'album'`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, it := range items {
+			out[it.Name+"|"+it.AlbumArtist] = it.ID
+		}
+		return out
+	}
+	open := func() *store.Store {
+		st, err := store.Open(":memory:")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { st.Close() })
+		return st
+	}
+	ctx := context.Background()
+	write("Disco/Ana - Um.mp3")
+	inc := open()
+	lib := library.New(cfg, inc)
+	if err := lib.Scan(ctx); err != nil {
+		t.Fatal(err)
+	}
+	write("Disco/Bia - Dois.mp3")
+	if err := lib.Scan(ctx); err != nil {
+		t.Fatal(err)
+	}
+	fresh := open()
+	if err := library.New(cfg, fresh).Scan(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := albums(inc), albums(fresh); !reflect.DeepEqual(got, want) {
+		t.Fatalf("rescan: %v\ndo zero: %v", got, want)
 	}
 }

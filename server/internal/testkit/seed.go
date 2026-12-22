@@ -98,10 +98,12 @@ func (k *Kit) Seed(t testing.TB) SeedIDs {
 	solo := put(&store.Item{Kind: store.KindAlbum, Library: "music", Path: "album:artista x/avulsas", Name: "Avulsas",
 		Artist: "Artista X", AlbumArtist: "Artista X", ParentID: artistX.ID, ArtistID: artistX.ID, Duration: 2, RelPath: "Avulsas"})
 	ids.Album, ids.AlbumSolo = album.ID, solo.ID
+	// album_artist_tag: o artista do álbum veio da tag (Bip e Bop têm; a solta, não)
 	track := func(al *store.Item, artistID, file, rel, name, artistName string, n, disc int, container string, bitrate int, image string, genres []string, year int) string {
 		return put(&store.Item{Kind: store.KindTrack, Library: "music", Path: file, RelPath: rel, Name: name, Index: n, ParentIndex: disc,
 			ParentID: al.ID, AlbumID: al.ID, ArtistID: artistID, Artist: artistName, AlbumArtist: al.AlbumArtist, Album: al.Name,
 			Year: year, Genres: genres, Container: container, Duration: 2, Bitrate: bitrate, Image: image,
+			Extra:   map[string]any{"album_artist_tag": al.ID == album.ID},
 			Streams: []store.Stream{{Index: 0, Type: "audio", Codec: container, Channels: 1, Layout: "mono", Rate: 44100, Default: true}}}).ID
 	}
 	ids.TrackBip = track(album, artist.ID, bip, "Banda Teste/Disco Teste/01 - Bip.mp3", "Bip", "Banda Teste", 1, 1, "mp3", 64000, "embedded:"+bip, []string{"Rock"}, 2020)

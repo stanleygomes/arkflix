@@ -119,6 +119,7 @@ func (s *scanner) saveTrack(al *store.Item, t *track, artists map[string]*store.
 	if t.picture {
 		it.Image = "embedded:" + t.f.path
 	}
+	it.Extra = map[string]any{albumArtistTag: t.taggedAA}
 	return s.put(it)
 }
 
