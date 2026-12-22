@@ -381,14 +381,17 @@ func (s *Service) pullSaves(ctx context.Context, e entry, sys catalog.System, di
 				continue // de outro jogo, ou do player web do RomM (nome com data)
 			}
 			target, local := localTarget(dir, sys.Core, a.FileName)
-			if local >= a.Updated.Unix()-1 {
-				continue
-			}
+			// o conflito vem antes do "o daqui é mais novo": com os dois
+			// mudados, o do servidor só sobrevive ao lado (o envio ao fechar
+			// o jogo troca o do servidor pelo daqui)
 			if conflict(local, a.Updated.Unix(), last) {
 				if err := c.Fetch(ctx, kind, a, target+".servidor"); err != nil {
 					return n, conflicts, err
 				}
 				conflicts = append(conflicts, a.FileName)
+				continue
+			}
+			if local >= a.Updated.Unix()-1 {
 				continue
 			}
 			if err := c.Fetch(ctx, kind, a, target); err != nil {

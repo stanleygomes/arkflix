@@ -119,3 +119,38 @@ func TestRemoteRomM(t *testing.T) {
 		}
 	}
 }
+
+// Jogou aqui sem internet (o save daqui não subiu) e no outro PC também: os
+// dois mudaram desde a última sincronização. Mesmo com o daqui mais novo, o
+// do servidor tem de ir pro lado (.servidor), senão o envio ao fechar o jogo
+// apaga o progresso do outro PC sem deixar cópia.
+func TestSaveConflictLocalNewer(t *testing.T) {
+	h := setup(t)
+	fake := fixture.NewFakeRomM()
+	connect(t, h, fake)
+	smw := h.game(t, "Super Mario World")
+	if err := h.svc.Play(smw.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	h.rec.waitGame(t, "exited")
+	if ev := h.rec.waitTask(t, "sync:"+smw.ID); ev.State != "done" {
+		t.Fatalf("primeira sincronização: %+v", ev)
+	}
+
+	now := time.Now()
+	fake.Put("saves", 3, "Super Mario World (U) [!].srm", []byte("do outro pc"), now.Add(time.Minute))
+	srm := filepath.Join(h.env.Settings.Saves.RetroArchSaves, "Super Mario World (U) [!].srm")
+	if err := os.WriteFile(srm, []byte("daqui, offline"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	os.Chtimes(srm, now.Add(2*time.Minute), now.Add(2*time.Minute))
+
+	h.rec.reset()
+	if err := h.svc.Play(smw.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	h.rec.waitGame(t, "exited")
+	if data, err := os.ReadFile(srm + ".servidor"); err != nil || string(data) != "do outro pc" {
+		t.Fatalf("o save do outro PC devia ficar ao lado: %q %v", data, err)
+	}
+}
