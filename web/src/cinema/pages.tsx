@@ -17,6 +17,7 @@ import {
   runtime,
   type Item,
 } from './api'
+import { clampIndex } from './details'
 import { firstName } from '../lib/profiles'
 import { CinemaLayout, useCinemaSession } from './CinemaLayout'
 import { BatchBar } from './manage'
@@ -25,21 +26,23 @@ import { Empty, ErrorBox, Grid, GridSkeleton, ItemSelection, PosterCard, Row, Ti
 // ---------- destaque (carrossel) ----------
 
 function Hero({ items }: { items: Item[] }) {
-  const [i, setI] = useState(0)
+  const [current, setI] = useState(0)
+  // a lista pode encolher num refetch: o índice guardado não pode passar do fim
+  const i = clampIndex(current, items.length)
   const [paused, setPaused] = useState(false)
   // foco do teclado dentro do destaque também pausa: a troca remonta o texto e o link
   // focado ("Assistir", "Detalhes") sumia, jogando o foco pro <body>
   const [focused, setFocused] = useState(false)
   useEffect(() => {
     if (paused || focused || items.length < 2) return
-    const t = setInterval(() => setI((x) => (x + 1) % items.length), 8000)
+    const t = setInterval(() => setI((x) => (clampIndex(x, items.length) + 1) % items.length), 8000)
     return () => clearInterval(t)
   }, [items.length, paused, focused])
   // arrastar com o dedo troca o destaque (só toque; o rolar vertical continua livre)
   const swipe = useRef<{ x: number; y: number } | null>(null)
   const item = items[i]
   if (!item) return null
-  const go = (step: number) => setI((x) => (x + step + items.length) % items.length)
+  const go = (step: number) => setI((x) => (clampIndex(x, items.length) + step + items.length) % items.length)
   const onTouchStart = (e: TouchEvent) => {
     const t = e.touches[0]
     swipe.current = { x: t.clientX, y: t.clientY }

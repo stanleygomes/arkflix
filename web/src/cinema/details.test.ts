@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canPlayBackground, criticBadges, episodeTitle, languages, peopleOf, ratingLabel, sectionOf, trailerEmbed, trailerKey } from './details'
+import { canPlayBackground, clampIndex, criticBadges, episodeTitle, languages, peopleOf, ratingLabel, sectionOf, trailerEmbed, trailerKey } from './details'
 
 describe('trailer', () => {
   it('lê a chave do YouTube', () => {
@@ -89,5 +89,15 @@ describe('criticBadges', () => {
     expect(criticBadges({ CriticRating: 59 })[0].fresh).toBe(false)
     expect(criticBadges({ CriticRating: 60 })[0].fresh).toBe(true)
     expect(criticBadges({ Metascore: 70 }).map((b) => b.key)).toEqual(['mc'])
+  })
+})
+
+describe('destaque', () => {
+  it('não passa do fim quando a lista encolhe', () => {
+    expect(clampIndex(4, 6)).toBe(4)
+    expect(clampIndex(4, 3)).toBe(2)
+    expect(clampIndex(5, 1)).toBe(0)
+    expect(clampIndex(2, 0)).toBe(0)
+    expect(clampIndex(-1, 3)).toBe(0)
   })
 })

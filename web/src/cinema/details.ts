@@ -102,3 +102,8 @@ export function criticBadges(item: Pick<Item, 'ImdbRating' | 'CriticRating' | 'M
   }
   return out
 }
+
+/** Destaque atual dentro da lista: se ela encolheu, fica no último em vez de sumir. */
+export function clampIndex(index: number, count: number): number {
+  return count > 0 ? Math.min(Math.max(index, 0), count - 1) : 0
+}
