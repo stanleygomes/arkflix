@@ -13,6 +13,7 @@ import { Avatar } from '../components/Avatar'
 import { askWho, recolor, renameCurrent, signOutProfile, switchTo, useProfiles, whoAnswered, whoAsked } from '../lib/profileStore'
 import { COLORS, appsOf, type Profile } from '../lib/profiles'
 import { useArk } from '../lib/useArk'
+import { useRadioGroup } from '../lib/useRadioGroup'
 import {
   PLATFORM_LABEL,
   REPO,
@@ -235,6 +236,7 @@ const LINK_BTN = 'inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 r
 function ProfileEditor({ profile, onClose }: { profile: Profile; onClose: () => void }) {
   const [name, setName] = useState(profile.name)
   const [color, setColor] = useState(profile.color)
+  const colorRadio = useRadioGroup(COLORS.length, COLORS.indexOf(color), (i) => setColor(COLORS[i]))
   const [busy, setBusy] = useState(false)
   const valid = name.trim().length > 0
 
@@ -271,6 +273,7 @@ function ProfileEditor({ profile, onClose }: { profile: Profile; onClose: () => 
             role="radio"
             aria-checked={color === c}
             aria-label={`Cor ${i + 1}`}
+            {...colorRadio(i)}
             onClick={() => setColor(c)}
             className={`h-[44px] w-[44px] cursor-pointer rounded-full border-2 ${color === c ? 'border-ink' : 'border-transparent'}`}
             style={{ background: c }}

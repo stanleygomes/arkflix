@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ArkflixLogin } from './ArkflixLogin'
 import { KINDS, defaultServer, type ServerKind, type SignInResult } from '../lib/accounts'
 import { signInAndRegister } from '../lib/profileStore'
+import { useRadioGroup } from '../lib/useRadioGroup'
 
 const LAST_KEY = 'arkflix-last' // só tipo, servidor e usuário: nunca senha ou token
 const KIND_ORDER: ServerKind[] = ['arkflix', 'jellyfin', 'navidrome', 'romm']
@@ -30,6 +31,11 @@ export function LoginForm({ heading = 'Entre na sua conta', note, kind: forced, 
   const [server, setServer] = useState(forced && forced !== initial.kind ? defaultServer() : initial.server)
   const [username, setUsername] = useState(initial.username)
   const [password, setPassword] = useState('')
+  const pick = (k: ServerKind) => {
+    setKind(k)
+    setError(null)
+  }
+  const radio = useRadioGroup(KIND_ORDER.length, KIND_ORDER.indexOf(kind), (i) => pick(KIND_ORDER[i]))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const ready = !!server.trim() && !!username.trim() && !!password
@@ -68,10 +74,8 @@ export function LoginForm({ heading = 'Entre na sua conta', note, kind: forced, 
             type="button"
             role="radio"
             aria-checked={kind === k}
-            onClick={() => {
-              setKind(k)
-              setError(null)
-            }}
+            {...radio(KIND_ORDER.indexOf(k))}
+            onClick={() => pick(k)}
             className={`min-h-[44px] rounded-[10px] border px-2 text-[14px] font-semibold cursor-pointer transition-colors ${
               kind === k ? 'border-ink bg-ink text-on-ink' : 'border-outline bg-card text-soft hover:border-control hover:text-text'
             }`}
