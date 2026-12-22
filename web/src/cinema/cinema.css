@@ -5,6 +5,8 @@
 @layer components {
   :root {
     --cx-gold: light-dark(#b07d1a, #e8b64c);
+    /* ouro pra texto pequeno: o #b07d1a no papel claro fica abaixo de 4.5:1 (AA) */
+    --cx-gold-text: light-dark(#8a5f10, #e8b64c);
     --cx-velvet: light-dark(#8f1d1d, #c0392b);
     --cx-night: #0d0c0b;
   }
@@ -25,7 +27,7 @@
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    color: var(--cx-gold);
+    color: var(--cx-gold-text);
     font: 700 11px/1 var(--font-sans);
     letter-spacing: 0.28em;
     text-transform: uppercase;
