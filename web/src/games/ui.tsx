@@ -1,6 +1,7 @@
 import { Check, Gamepad2, X } from 'lucide-react'
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useRadioGroup } from '../lib/useRadioGroup'
 import { assetUrl, releaseYear, STATUS_LABEL, type Collection, type Platform, type Rom } from './api'
 
 // ---------- cor por console (detalhe 8-bit, nunca texto longo) ----------
@@ -95,6 +96,8 @@ function PixelHeart({ fill }: { fill: 0 | 1 | 2 }) {
 export function Hearts({ value, onChange, label }: { value: number; onChange?: (v: number) => void; label: string }) {
   const [hover, setHover] = useState<number | null>(null)
   const shown = hover ?? value
+  // meio coração = 1: dez rádios, uma parada no Tab e setas
+  const radio = useRadioGroup(10, value - 1, (i) => onChange?.(i + 1))
   if (!onChange) {
     return (
       <span className="ag-hearts" role="img" aria-label={`${label}: ${value / 2} de 5`}>
@@ -116,6 +119,7 @@ export function Hearts({ value, onChange, label }: { value: number; onChange?: (
               role="radio"
               aria-checked={value === v}
               aria-label={`${v / 2} de 5`}
+              {...radio(v - 1)}
               className={v % 2 ? 'is-left' : 'is-right'}
               onMouseEnter={() => setHover(v)}
               onFocus={() => setHover(v)}
@@ -146,6 +150,8 @@ export function LifeBar({
 }) {
   const steps = 10
   const filled = Math.round((value / max) * steps)
+  const at = (i: number) => Math.round(((i + 1) / steps) * max)
+  const radio = useRadioGroup(steps, filled - 1, (i) => onChange?.(at(i)))
   return (
     <div className={`ag-life ag-life--${tone}`} role={onChange ? 'radiogroup' : 'img'} aria-label={`${label}: ${value} de ${max}`}>
       {Array.from({ length: steps }, (_, i) =>
@@ -155,9 +161,10 @@ export function LifeBar({
             type="button"
             role="radio"
             aria-checked={filled === i + 1}
-            aria-label={`${Math.round(((i + 1) / steps) * max)}`}
+            aria-label={`${at(i)}`}
+            {...radio(i)}
             className={i < filled ? 'is-on' : ''}
-            onClick={() => onChange(filled === i + 1 ? 0 : Math.round(((i + 1) / steps) * max))}
+            onClick={() => onChange(filled === i + 1 ? 0 : at(i))}
           />
         ) : (
           <i key={i} className={i < filled ? 'is-on' : ''} />

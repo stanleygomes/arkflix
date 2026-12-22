@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FolderPlus, Heart, LoaderCircle, Pencil, Play, Plus, Trash, X } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   addNote,
@@ -26,6 +26,7 @@ import {
   type RomUser,
 } from './api'
 import { useDesktop } from '../lib/desktop'
+import { useRadioGroup } from '../lib/useRadioGroup'
 import { DesktopPlay } from './DesktopPlay'
 import { GamesLayout } from './GamesLayout'
 import { confirmAction, openAddToCollection, refreshGames, setFavorite, useFavorites } from './manage'
@@ -205,20 +206,30 @@ function Progress({ rom }: { rom: Rom }) {
   const [u, setU] = useState<RomUser>(rom.rom_user)
   const [saving, setSaving] = useState(false)
   useEffect(() => setU(rom.rom_user), [rom.rom_user])
+  // com as setas os cliques saem em sequência: um de cada vez, na ordem
+  const sending = useRef<Promise<unknown>>(Promise.resolve())
+  const status = useRadioGroup(STATUSES.length, u.status ? STATUSES.indexOf(u.status) : -1, (i) =>
+    void save({ status: STATUSES[i], now_playing: STATUSES[i] === 'incomplete' }),
+  )
 
   async function save(patch: PropsPatch) {
     const before = u
     setU({ ...u, ...patch })
     setSaving(true)
+    const send = sending.current.catch(() => {}).then(() => setProps(rom.id, patch))
+    sending.current = send
+    // só a resposta do último clique mexe na tela (as do meio já estão velhas)
+    const last = () => sending.current === send
     try {
-      const next = await setProps(rom.id, patch)
+      const next = await send
+      if (!last()) return
       setU(next)
       refreshGames(qc)
     } catch (err) {
-      setU(before)
+      if (last()) setU(before)
       toast(err instanceof GamesError ? err.message : 'Não deu pra salvar.', true)
     } finally {
-      setSaving(false)
+      if (last()) setSaving(false)
     }
   }
 
@@ -237,6 +248,7 @@ function Progress({ rom }: { rom: Rom }) {
             type="button"
             role="radio"
             aria-checked={u.status === s}
+            {...status(STATUSES.indexOf(s))}
             className={`ag-option ag-option--${s}`}
             onClick={() => void save({ status: u.status === s ? null : s, now_playing: u.status === s ? false : s === 'incomplete' })}
           >

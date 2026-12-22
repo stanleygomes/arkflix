@@ -59,3 +59,44 @@ test('erro do servidor aparece no lugar da lista vazia', async ({ page, app }) =
   await page.getByRole('button', { name: 'Coleção', exact: true }).click()
   await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
 })
+
+test('nota, progresso e status do jogo: uma parada no Tab e setas', async ({ page, app }) => {
+  await signIn(page, app)
+  // o RomM falso não grava props: guarda aqui e devolve no jogo
+  let user: Record<string, unknown> = {}
+  await page.route(/\/api\/roms\/1(\?.*)?$/, async (r) => {
+    const res = await r.fetch()
+    const rom = await res.json()
+    rom.rom_user = { ...rom.rom_user, ...user }
+    await r.fulfill({ response: res, json: rom })
+  })
+  await page.route(/\/api\/roms\/1\/props/, async (r) => {
+    user = { ...user, ...r.request().postDataJSON() }
+    await r.fulfill({ json: { rating: 0, completion: 0, difficulty: 0, status: null, now_playing: false, backlogged: false, ...user } })
+  })
+  await page.goto(app.url + '/games/jogo/1')
+  const hearts = page.getByRole('radiogroup', { name: 'Sua nota' })
+  await expect(hearts).toBeVisible()
+  await expect(hearts.locator('[tabindex="0"]')).toHaveCount(1)
+  await hearts.getByRole('radio').first().focus()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowLeft')
+  await expect(hearts.getByRole('radio', { name: '4.5 de 5' })).toBeFocused()
+  await expect(hearts.getByRole('radio', { name: '4.5 de 5' })).toHaveAttribute('aria-checked', 'true')
+  await expect.poll(() => user.rating).toBe(9)
+
+  const level = page.getByRole('radiogroup', { name: /^Dificuldade/ })
+  await expect(level.locator('[tabindex="0"]')).toHaveCount(1)
+  await level.getByRole('radio').first().focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(level.getByRole('radio', { name: '2', exact: true })).toHaveAttribute('aria-checked', 'true')
+  await expect.poll(() => user.difficulty).toBe(2)
+
+  const status = page.getByRole('radiogroup', { name: 'Status' })
+  await expect(status.locator('[tabindex="0"]')).toHaveCount(1)
+  await status.getByRole('radio').first().focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(status.getByRole('radio').nth(1)).toBeFocused()
+  await expect(status.getByRole('radio').nth(1)).toHaveAttribute('aria-checked', 'true')
+  await axe(page, 'progresso do jogo')
+})
