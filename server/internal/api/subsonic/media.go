@@ -76,25 +76,16 @@ func (a *API) transcode(c *call, t *track, format string, kbps int) (*resp, erro
 	h := c.w.Header()
 	h.Set("Content-Type", media.ContentType(format))
 	h.Set("Accept-Ranges", "none")
+	// estimateContentLength fica sem efeito: o ffmpeg não gera o número de
+	// bytes da conta (VBR, contêiner), e tamanho errado trava o cliente ou
+	// corta o fim da faixa. Sem Content-Length a resposta vai em chunked.
 	out := &lazyWriter{w: c.w}
-	if c.p.bool("estimateContentLength", false) && format != "flac" {
-		rate := kbps
-		if rate == 0 {
-			rate = 192
-		}
-		n := int64((t.Duration - float64(offset)) * float64(rate) * 1000 / 8)
-		if n > 0 {
-			h.Set("Content-Length", strconv.FormatInt(n, 10))
-			out.limit = n
-		}
-	}
 	if c.r.Method == http.MethodHead {
 		c.w.WriteHeader(http.StatusOK)
 		return nil, nil
 	}
 	err := a.d.Media.TranscodeAudio(c.ctx, out, t.Path, media.AudioOpts{Format: format, Bitrate: kbps, Offset: float64(offset)})
 	if err != nil && out.n == 0 && c.ctx.Err() == nil {
-		h.Del("Content-Length")
 		h.Del("Content-Type")
 		return nil, err
 	}
@@ -102,21 +93,13 @@ func (a *API) transcode(c *call, t *track, format string, kbps int) (*resp, erro
 }
 
 // lazyWriter só manda o cabeçalho no primeiro byte (dá pra responder erro
-// se o ffmpeg nem começar) e corta no Content-Length estimado.
+// se o ffmpeg nem começar).
 type lazyWriter struct {
-	w     http.ResponseWriter
-	n     int64
-	limit int64
+	w http.ResponseWriter
+	n int64
 }
 
 func (l *lazyWriter) Write(p []byte) (int, error) {
-	full := len(p)
-	if l.limit > 0 {
-		if l.n >= l.limit {
-			return full, nil
-		}
-		p = p[:min(int64(len(p)), l.limit-l.n)]
-	}
 	k, err := l.w.Write(p)
 	l.n += int64(k)
 	if err != nil {
@@ -125,7 +108,7 @@ func (l *lazyWriter) Write(p []byte) (int, error) {
 	if f, ok := l.w.(http.Flusher); ok && l.n < 1<<16 {
 		f.Flush() // começa a tocar logo
 	}
-	return full, nil
+	return k, nil
 }
 
 func attachment(w http.ResponseWriter, name string) {

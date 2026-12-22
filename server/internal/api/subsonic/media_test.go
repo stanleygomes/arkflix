@@ -6,7 +6,9 @@ import (
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -100,10 +102,23 @@ func TestStreamTranscode(t *testing.T) {
 	if w.Code != 200 || w.Header().Get("Content-Type") != "audio/mpeg" || !isMP3 {
 		t.Fatalf("transcode: %d %q % x", w.Code, w.Header().Get("Content-Type"), b[:min(8, len(b))])
 	}
-	// tamanho estimado: corta no Content-Length
-	w = e.raw(http.MethodGet, "/rest/stream", login(q("id", e.ids.TrackBop, "format", "mp3", "maxBitRate", "64", "estimateContentLength", "true")))
-	if cl := w.Header().Get("Content-Length"); cl != "16000" || w.Body.Len() > 16000 {
-		t.Fatalf("estimativa: %q %d", cl, w.Body.Len())
+	// estimateContentLength: o ffmpeg gera mais ou menos bytes que a conta
+	// (ogg 64k: ~7 KB contra 16 KB declarados; mp3 64k: 16344 contra 16000).
+	// Tamanho errado trava o cliente ou corta o fim, então vai sem tamanho e
+	// a faixa sai inteira, por um servidor de verdade.
+	srv := httptest.NewServer(e.h)
+	defer srv.Close()
+	for _, f := range []string{"mp3", "ogg", "opus", "aac"} {
+		full := e.raw(http.MethodGet, "/rest/stream", login(q("id", e.ids.TrackBop, "format", f, "maxBitRate", "64"))).Body.Len()
+		res, err := http.Get(srv.URL + "/rest/stream?" + login(q("id", e.ids.TrackBop, "format", f, "maxBitRate", "64", "estimateContentLength", "true")).Encode())
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(res.Body)
+		res.Body.Close()
+		if err != nil || res.ContentLength != -1 || len(body) != full {
+			t.Fatalf("estimativa %s: %v, tamanho %d, veio %d de %d", f, err, res.ContentLength, len(body), full)
+		}
 	}
 	// HEAD só cabeçalho
 	w = e.raw(http.MethodHead, "/rest/stream", login(q("id", e.ids.TrackBop, "format", "mp3")))
