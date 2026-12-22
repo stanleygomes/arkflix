@@ -248,11 +248,12 @@ func (s *Service) DisconnectRemote() error {
 	if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	s.dlClear()
-	os.RemoveAll(dir)
+	// desliga antes de apagar o cache: atualização em andamento vê e para
 	s.remote.mu.Lock()
 	s.remote.conn, s.remote.roms, s.remote.updated = nil, nil, 0
 	s.remote.mu.Unlock()
+	s.dlClear()
+	os.RemoveAll(dir)
 	s.scan()
 	s.opt.Emitter.Emit("library", s.views())
 	return nil
@@ -271,7 +272,7 @@ func (s *Service) RefreshRemote() error {
 
 func (s *Service) startRemoteRefresh() bool {
 	return s.runTask("remote", "Jogos do servidor", func(progress func(float64)) (string, error) {
-		c, _ := s.remote.client()
+		c, conn := s.remote.client()
 		if c == nil {
 			return "", errors.New("nenhum servidor ligado")
 		}
@@ -282,14 +283,25 @@ func (s *Service) startRemoteRefresh() bool {
 			return "", err
 		}
 		now := time.Now().Unix()
-		_, dir := s.remote.paths()
-		if err := writePrivate(filepath.Join(dir, "catalog.json"), remoteCatalog{Updated: now, Roms: roms}); err != nil {
+		// a lista só vale pra ligação que a pediu: desligou ou trocou de
+		// perfil no meio, descarta (senão os jogos remotos voltam)
+		s.remote.mu.Lock()
+		if s.remote.conn != conn {
+			s.remote.mu.Unlock()
+			return "lista descartada: o servidor mudou", nil
+		}
+		err = writePrivate(filepath.Join(s.remote.dir, "catalog.json"), remoteCatalog{Updated: now, Roms: roms})
+		if err == nil {
+			s.remote.roms, s.remote.updated = roms, now
+		}
+		s.remote.mu.Unlock()
+		if err != nil {
 			return "", err
 		}
-		s.remote.mu.Lock()
-		s.remote.roms, s.remote.updated = roms, now
-		s.remote.mu.Unlock()
 		for i, r := range roms {
+			if cur, _ := s.remote.snapshot(); cur != conn {
+				return "lista descartada: o servidor mudou", nil
+			}
 			if dest := s.remote.cover(r.ID); r.Cover != "" {
 				if _, err := os.Stat(dest); err != nil {
 					if err := c.Cover(ctx, r.Cover, dest); err != nil {

@@ -1,11 +1,13 @@
 package core_test
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -152,5 +154,47 @@ func TestSaveConflictLocalNewer(t *testing.T) {
 	h.rec.waitGame(t, "exited")
 	if data, err := os.ReadFile(srm + ".servidor"); err != nil || string(data) != "do outro pc" {
 		t.Fatalf("o save do outro PC devia ficar ao lado: %q %v", data, err)
+	}
+}
+
+// Desligar o servidor com a lista dele ainda chegando: a atualização que
+// termina depois não pode trazer os jogos remotos de volta.
+func TestDisconnectDuringRefresh(t *testing.T) {
+	h := setup(t)
+	fake := fixture.NewFakeRomM()
+	var gate atomic.Bool
+	hold := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if gate.Load() && r.URL.Path == "/api/roms" {
+			<-hold
+		}
+		fake.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	if _, err := h.svc.ConnectRemote(srv.URL, "stanley", "senha123"); err != nil {
+		t.Fatal(err)
+	}
+	if ev := h.rec.waitTask(t, "remote"); ev.State != "done" {
+		t.Fatalf("catálogo: %+v", ev)
+	}
+	gate.Store(true)
+	h.rec.reset()
+	if err := h.svc.RefreshRemote(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond) // a lista já foi pedida
+	if err := h.svc.DisconnectRemote(); err != nil {
+		t.Fatal(err)
+	}
+	close(hold)
+	h.rec.waitTask(t, "remote")
+	if s := h.svc.RemoteStatus(); s.Connected || s.Games != 0 {
+		t.Fatalf("desligado: %+v", s)
+	}
+	boot, _ := h.svc.Bootstrap()
+	for _, g := range boot.Games {
+		if g.Remote {
+			t.Fatalf("jogo remoto voltou depois de desligar: %s", g.Name)
+		}
 	}
 }
