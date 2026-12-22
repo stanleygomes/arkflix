@@ -42,6 +42,9 @@ arkflix plays --library music --limit 30
 arkflix plays --json`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
+			if days < 0 || limit < 0 {
+				return app.UsageError{Msg: "--days e --limit são números a partir de 1"}
+			}
 			q := url.Values{}
 			if user != "" {
 				q.Set("user", user)

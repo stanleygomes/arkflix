@@ -249,6 +249,19 @@ func TestMediaUploadDryRunSendsNothing(t *testing.T) {
 	}
 }
 
+func TestPlaysRejectsNegativeFilters(t *testing.T) {
+	srv, seen := fakeAPI(t)
+	for _, flag := range []string{"--days", "--limit"} {
+		a, _, _, _ := logged(t, srv.URL, "ark_bom")
+		if code := Execute(a, []string{"plays", flag, "-7", "--json"}); code != app.ExitUsage {
+			t.Errorf("%s negativo: exit %d", flag, code)
+		}
+	}
+	if len(*seen) != 0 {
+		t.Error("filtro negativo não pode virar o log inteiro:", *seen)
+	}
+}
+
 func TestNoLogin(t *testing.T) {
 	a, _, _, errb := newApp(t, &config.Config{SSH: "host"})
 	t.Setenv("ARKFLIX_URL", "")
