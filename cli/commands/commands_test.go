@@ -87,6 +87,9 @@ func TestUsageErrors(t *testing.T) {
 	if code := Execute(a, []string{"config", "set", "remote_sudo", "talvez"}); code != app.ExitUsage {
 		t.Errorf("valor inválido: exit %d", code)
 	}
+	if code := Execute(a, []string{"media", "upload", "x.mkv"}); code != app.ExitUsage {
+		t.Errorf("flag obrigatória faltando: exit %d %s", code, errb)
+	}
 }
 
 func TestConfigSet(t *testing.T) {

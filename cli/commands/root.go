@@ -78,7 +78,7 @@ func Execute(a *app.App, args []string, extra ...func(*app.App) *cobra.Command) 
 // isCobraUsage: flag ou comando desconhecido, argumento faltando.
 func isCobraUsage(err error) bool {
 	msg := err.Error()
-	for _, s := range []string{"unknown command", "unknown flag", "unknown shorthand", "accepts ", "requires at least", "invalid argument", "flag needs an argument"} {
+	for _, s := range []string{"unknown command", "unknown flag", "unknown shorthand", "accepts ", "requires at least", "invalid argument", "flag needs an argument", "required flag"} {
 		if strings.Contains(msg, s) {
 			return true
 		}
