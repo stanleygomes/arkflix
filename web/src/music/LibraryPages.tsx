@@ -250,13 +250,16 @@ function VirtualSongs({ songs, onDelete }: { songs: Song[]; onDelete?: (song: So
   return (
     <ol ref={listRef} className="am-list list-none m-0 p-0 relative" style={{ height: v.getTotalSize() }}>
       {v.getVirtualItems().map((item) => (
-        <div
+        <SongRow
           key={item.key}
+          song={songs[item.index]}
+          index={item.index}
+          songs={songs}
+          variant="list"
+          onDelete={onDelete}
           className="absolute left-0 right-0"
           style={{ transform: `translateY(${item.start - v.options.scrollMargin}px)`, height: item.size }}
-        >
-          <SongRow song={songs[item.index]} index={item.index} songs={songs} variant="list" onDelete={onDelete} />
-        </div>
+        />
       ))}
     </ol>
   )

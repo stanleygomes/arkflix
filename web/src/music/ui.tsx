@@ -1,5 +1,5 @@
 import { Ellipsis, Heart, ListEnd, ListPlus, ListStart, MusicIcon, Pause, Play, Shuffle, SquareCheck, Trash2 } from 'lucide-react'
-import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { SketchArrow } from '../components/Sketch'
@@ -238,6 +238,8 @@ export const SongRow = memo(function SongRow({
   songs,
   variant,
   onDelete,
+  className = '',
+  style,
 }: {
   song: Song
   index: number
@@ -245,6 +247,9 @@ export const SongRow = memo(function SongRow({
   variant: Variant
   /** só na lista de Músicas, pra admin: apaga o arquivo do disco */
   onDelete?: (song: Song) => void
+  /** posição na lista virtual: vai no próprio <li> (filho direto do <ol>) */
+  className?: string
+  style?: CSSProperties
 }) {
   const isCurrent = usePlayer((s) => currentSong(s)?.id === song.id)
   const playing = usePlayer((s) => isCurrent && s.playing)
@@ -253,7 +258,8 @@ export const SongRow = memo(function SongRow({
   const play = () => (isCurrent ? toggle() : playList(songs, index))
   return (
     <li
-      className={`am-row group ${isCurrent ? 'is-current' : ''} ${checked ? 'is-checked' : ''} ${sel?.selecting ? 'is-selecting' : ''}`}
+      style={style}
+      className={`am-row group ${isCurrent ? 'is-current' : ''} ${checked ? 'is-checked' : ''} ${sel?.selecting ? 'is-selecting' : ''} ${className}`}
       onDoubleClick={sel?.selecting ? undefined : play}
       onClick={(e) => {
         if (!sel) return
