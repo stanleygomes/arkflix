@@ -53,3 +53,30 @@ describe('arkflix music api', () => {
     })
   })
 })
+
+describe('álbuns', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('pagina até trazer todos, não só os 500 primeiros', async () => {
+    const { adoptSession, getAllAlbums } = await import('./api')
+    adoptSession({ server: 'https://musica.exemplo.com', username: 'bia', name: 'Bia', token: 't', salt: 's' })
+    const total = 1100
+    const offsets: number[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const u = new URL(String(url))
+        const offset = Number(u.searchParams.get('offset'))
+        const size = Number(u.searchParams.get('size'))
+        offsets.push(offset)
+        const n = Math.max(0, Math.min(size, total - offset))
+        const album = Array.from({ length: n }, (_, i) => ({ id: `al${offset + i}`, name: `Álbum ${offset + i}` }))
+        return new Response(JSON.stringify({ 'subsonic-response': { status: 'ok', albumList2: { album } } }), { status: 200 })
+      }),
+    )
+    const all = await getAllAlbums('alphabeticalByName')
+    expect(all).toHaveLength(total)
+    expect(offsets).toEqual([0, 500, 1000])
+    adoptSession(null)
+  })
+})

@@ -8,7 +8,7 @@ import { useArk } from '../lib/useArk'
 import {
   albumTitle,
   deleteSongFile,
-  getAlbumList,
+  getAllAlbums,
   getAllSongs,
   getArtists,
   getPlaylists,
@@ -61,7 +61,7 @@ function FilterInput({ value, onChange, label }: { value: string; onChange: (v: 
 
 // ---------- álbuns ----------
 
-const ORDERS: Array<[AlbumListType, string]> = [
+const ORDERS: Array<[Exclude<AlbumListType, 'random'>, string]> = [
   ['alphabeticalByName', 'A–Z'],
   ['newest', 'Adicionados'],
   ['recent', 'Tocados'],
@@ -70,8 +70,8 @@ const ORDERS: Array<[AlbumListType, string]> = [
 
 export function AlbumsPage() {
   const [params, setParams] = useSearchParams()
-  const order = (ORDERS.find(([k]) => k === params.get('ordem'))?.[0] ?? 'alphabeticalByName') as AlbumListType
-  const q = useQuery({ queryKey: ['music', 'albums', 'all', order], queryFn: () => getAlbumList(order, 500) })
+  const order = ORDERS.find(([k]) => k === params.get('ordem'))?.[0] ?? 'alphabeticalByName'
+  const q = useQuery({ queryKey: ['music', 'albums', 'all', order], queryFn: () => getAllAlbums(order) })
   const albums = q.data ?? []
 
   return (

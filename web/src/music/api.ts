@@ -291,6 +291,17 @@ export async function getAlbumList(type: AlbumListType, size = 30, offset = 0): 
   return r.albumList2?.album ?? []
 }
 
+/** Todos os álbuns na ordem pedida: o Subsonic devolve no máximo 500 por página. */
+export async function getAllAlbums(type: Exclude<AlbumListType, 'random'>, pageSize = 500): Promise<Album[]> {
+  const all: Album[] = []
+  for (let page = 0; page < 200; page++) {
+    const chunk = await getAlbumList(type, pageSize, all.length)
+    all.push(...chunk)
+    if (chunk.length < pageSize) break
+  }
+  return all
+}
+
 export async function getAlbum(id: string): Promise<Album> {
   const r = await rest<{ album: Album }>('getAlbum', { id })
   return r.album
