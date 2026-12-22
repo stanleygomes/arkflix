@@ -33,6 +33,28 @@ func (r *recorder) Emit(name string, data any) {
 	r.data = append(r.data, data)
 }
 
+// waitIdle espera todo jogo aberto fechar (um "exited" pra cada "running").
+func (r *recorder) waitIdle() {
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		open := 0
+		r.mu.Lock()
+		for i, e := range r.events {
+			if ev, ok := r.data[i].(core.GameEvent); ok && e == "game" {
+				switch ev.State {
+				case "running":
+					open++
+				case "exited":
+					open--
+				}
+			}
+		}
+		r.mu.Unlock()
+		if open <= 0 {
+			return
+		}
+	}
+}
+
 func (r *recorder) waitGame(t *testing.T, state string) core.GameEvent {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
@@ -76,6 +98,9 @@ func setup(t *testing.T) harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// roda antes do runner.Wait: jogo ainda aberto no fim do teste chama os
+	// scripts de "game-end" (wg.Add) junto com o Wait, e o -race acusa
+	t.Cleanup(rec.waitIdle)
 	return harness{env: env, svc: svc, rec: rec, pads: pads}
 }
 
@@ -170,7 +195,9 @@ func TestPlayAndResume(t *testing.T) {
 	if err := h2.svc.Play(g.ID, slot1.Token); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(400 * time.Millisecond)
+	for deadline := time.Now().Add(5 * time.Second); !strings.Contains(h.env.Calls(), "--entryslot=1") && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+	}
 	if !strings.Contains(h.env.Calls(), "--entryslot=1") {
 		t.Fatalf("continuar do slot 1 devia passar --entryslot=1: %s", h.env.Calls())
 	}
