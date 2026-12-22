@@ -170,6 +170,12 @@ func TestSubtitle(t *testing.T) {
 	if w := sub(vtt, "srt"); w.Code != 200 || w.Body.String() != "1\n00:00:01,000 --> 00:00:02,500\nolá\n\n" {
 		t.Fatalf("vtt→srt: %q", w.Body.String())
 	}
+	// cp1252: aspas, travessão e reticências (0x80-0x9f) não são latin1
+	cp := filepath.Join(t.TempDir(), "b.srt")
+	os.WriteFile(cp, []byte("1\n00:00:01,000 --> 00:00:02,000\n\x93Ol\xe1\x94 \x96 at\xe9\x85\n"), 0o644)
+	if w := sub(cp, "vtt"); w.Code != 200 || !strings.Contains(w.Body.String(), "“Olá” – até…") {
+		t.Fatalf("cp1252: %q", w.Body.String())
+	}
 	if k.Config.FFmpeg != "" {
 		if w := sub(srt, "ass"); w.Code != 200 || !strings.Contains(w.Body.String(), "[Script Info]") {
 			t.Fatalf("ass: %d %q", w.Code, w.Body.String())

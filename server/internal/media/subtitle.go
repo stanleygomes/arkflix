@@ -92,8 +92,17 @@ func toUTF8(b []byte) string {
 	rs := make([]rune, len(b))
 	for i, c := range b {
 		rs[i] = rune(c)
+		if c >= 0x80 && c < 0xa0 && cp1252[c-0x80] != 0 {
+			rs[i] = cp1252[c-0x80] // latin1 não tem nada aqui: aspas, travessão...
+		}
 	}
 	return string(rs)
+}
+
+// cp1252 é o que o Windows-1252 põe em 0x80-0x9f (0 = indefinido, fica o byte).
+var cp1252 = [32]rune{
+	'€', 0, '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', 0, 'Ž', 0,
+	0, '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', 0, 'ž', 'Ÿ',
 }
 
 var (
