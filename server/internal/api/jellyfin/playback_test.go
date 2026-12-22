@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -331,4 +332,26 @@ func TestAudioCodecNotContainer(t *testing.T) {
 			t.Fatalf("%s transcodificou (%d bytes, %s)", q, len(raw), resp.Header.Get("Content-Type"))
 		}
 	}
+}
+
+// O stream.mp4 convertido (plano B do web) respeita o MaxWidth: um 4K não
+// sai em 4K pra quem pediu 1920.
+func TestProgressiveMaxWidth(t *testing.T) {
+	e := setup(t)
+	if e.k.Config.FFmpeg == "" || e.k.Config.FFprobe == "" {
+		t.Skip("sem ffmpeg")
+	}
+	// webm (vp8) → mp4 h264: tem que reencodar; o vídeo tem 96x64
+	resp, raw := e.req("GET", "/Videos/"+e.ids.MovieBig+"/stream.mp4?VideoCodec=h264&AudioCodec=aac&MaxWidth=48&VideoBitRate=500000", nil)
+	eq(t, "status", resp.StatusCode, 200)
+	f := t.TempDir() + "/out.mp4"
+	if err := os.WriteFile(f, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(e.k.Config.FFprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+		"-of", "csv=p=0", f).Output()
+	if err != nil {
+		t.Fatalf("ffprobe: %v (%d bytes)", err, len(raw))
+	}
+	eq(t, "tamanho", strings.TrimSpace(string(out)), "48,32")
 }

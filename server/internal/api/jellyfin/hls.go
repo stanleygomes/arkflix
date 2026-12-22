@@ -517,10 +517,26 @@ func (s *Server) progressive(c *rc, it *store.Item) {
 	case format == "webm":
 		a = append(a, "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1", "-b:v", "4M", "-c:a", "libopus")
 	default:
-		if video != nil && (vcodecs == "" || listHas(vcodecs, video.Codec)) && (format != "mp4" || video.Codec == "h264" || video.Codec == "hevc") {
+		// passou do MaxWidth/MaxHeight: reencoda menor (como o HLS)
+		mw, mh := c.qi("MaxWidth", 0), c.qi("MaxHeight", 0)
+		big := video != nil && ((mw > 0 && video.Width > mw) || (mh > 0 && video.Height > mh))
+		if video != nil && !big && (vcodecs == "" || listHas(vcodecs, video.Codec)) && (format != "mp4" || video.Codec == "h264" || video.Codec == "hevc") {
 			a = append(a, "-c:v", "copy")
 		} else {
-			a = append(a, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p")
+			vf := "scale=trunc(iw/2)*2:trunc(ih/2)*2"
+			if mw > 0 || mh > 0 {
+				if mw <= 0 {
+					mw = 99999
+				}
+				if mh <= 0 {
+					mh = 99999
+				}
+				vf = fmt.Sprintf("scale=w='min(iw,%d)':h='min(ih,%d)':force_original_aspect_ratio=decrease,%s", mw, mh, vf)
+			}
+			a = append(a, "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p")
+			if vb := c.qi("VideoBitRate", 0); vb > 0 {
+				a = append(a, "-maxrate", strconv.Itoa(vb), "-bufsize", strconv.Itoa(vb*2))
+			}
 		}
 		if audio != nil && acodecs != "" && listHas(acodecs, audio.Codec) {
 			a = append(a, "-c:a", "copy")
