@@ -211,6 +211,23 @@ func TestMetricsTextWithoutLibrary(t *testing.T) {
 	}
 }
 
+func TestScanWaitJSONFailsOnScanError(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/v1/scan", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(202) })
+	mux.HandleFunc("GET /api/v1/status", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"scan":{"running":false,"count":0,"error":"pasta fora do ar"}}`))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	a, _, out, errb := logged(t, srv.URL, "ark_bom")
+	if code := Execute(a, []string{"scan", "--wait", "--json"}); code != app.ExitError {
+		t.Fatalf("scan com erro devia sair 1, veio %d", code)
+	}
+	if out.Len() != 0 || !strings.Contains(errb.String(), "pasta fora do ar") {
+		t.Errorf("stdout %q stderr %q", out, errb)
+	}
+}
+
 func TestNoLogin(t *testing.T) {
 	a, _, _, errb := newApp(t, &config.Config{SSH: "host"})
 	t.Setenv("ARKFLIX_URL", "")

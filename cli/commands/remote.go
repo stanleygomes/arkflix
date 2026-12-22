@@ -330,13 +330,10 @@ func cmdScan(a *app.App) *cobra.Command {
 						if sp != nil {
 							sp.End(st.Scan.Error == "", fmt.Sprintf("scan terminou: %d itens", st.Scan.Count))
 						}
-						if a.JSON {
-							return a.Emit(raw, nil)
-						}
 						if st.Scan.Error != "" {
 							return fmt.Errorf("scan: %s", st.Scan.Error)
 						}
-						return nil
+						return a.Emit(raw, nil)
 					}
 					time.Sleep(time.Second)
 				}
