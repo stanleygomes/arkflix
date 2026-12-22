@@ -14,8 +14,14 @@ import (
 	"github.com/stanleygomes/arkflix/server/internal/store"
 )
 
+// audioExts: faixa ao lado não é acompanhante, é outro item (como os vídeos).
+var audioExts = map[string]bool{"mp3": true, "flac": true, "ogg": true, "oga": true, "opus": true, "m4a": true,
+	"m4b": true, "aac": true, "wav": true, "wma": true, "aiff": true, "aif": true, "ape": true, "wv": true,
+	"mka": true, "dsf": true, "alac": true}
+
 // withSidecars é o arquivo e o que mora ao lado com o mesmo nome
-// (legenda, .nfo, .lrc, capa "Nome.jpg").
+// (legenda, .nfo, .lrc, capa "Nome.jpg"). Outro vídeo ou faixa com o mesmo
+// começo ("Nome.Estendido.mkv") é outro item e fica.
 func withSidecars(path string) []string {
 	out := []string{path}
 	dir, base := filepath.Dir(path), filepath.Base(path)
@@ -26,7 +32,8 @@ func withSidecars(path string) []string {
 	}
 	for _, e := range es {
 		n := e.Name()
-		if n != base && !e.IsDir() && strings.HasPrefix(n, stem+".") {
+		x := strings.ToLower(strings.TrimPrefix(filepath.Ext(n), "."))
+		if n != base && !e.IsDir() && strings.HasPrefix(n, stem+".") && !videoExts[x] && !audioExts[x] {
 			out = append(out, filepath.Join(dir, n))
 		}
 	}
@@ -51,8 +58,11 @@ AND instr(path, ?) = 1`, it.ID, dir+string(filepath.Separator)).Scan(&others)
 			}
 		}
 		return withSidecars(it.Path), nil
-	case store.KindEpisode, store.KindTrack, store.KindFirmware:
+	case store.KindEpisode, store.KindTrack:
 		return withSidecars(it.Path), nil
+	case store.KindFirmware:
+		// cada arquivo da pasta de BIOS é um item: "bios.bin" não leva "bios.rom"
+		return []string{it.Path}, nil
 	case store.KindAlbum:
 		tracks, err := a.d.Store.Items(ctx, `SELECT `+store.ItemColumns+` FROM items i WHERE i.kind = 'track' AND i.album_id = ?`, it.ID)
 		if err != nil {

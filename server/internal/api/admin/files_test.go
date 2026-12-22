@@ -196,11 +196,17 @@ func TestHide(t *testing.T) {
 	there("escondidos/Movies/O Grande Teste (2021)/poster.png", true)
 	gone(e.ids.MovieBig)
 
-	// filme solto na raiz: só o arquivo
+	// filme solto na raiz: o arquivo e a legenda dele, não outro vídeo com
+	// o mesmo começo de nome (é outro filme)
+	for _, n := range []string{"Curta Pixel (2019).pt.srt", "Curta Pixel (2019).Estendido.mkv"} {
+		os.WriteFile(filepath.Join(e.k.Root, "Movies", n), []byte("x"), 0o644)
+	}
 	if code, _ := hide(e.ids.MoviePixel); code != 204 {
 		t.Fatalf("filme solto: %d", code)
 	}
 	there("escondidos/Movies/Curta Pixel (2019).mp4", true)
+	there("escondidos/Movies/Curta Pixel (2019).pt.srt", true)
+	there("Movies/Curta Pixel (2019).Estendido.mkv", true)
 	there("Movies/Filme Sem Ano.webm", true)
 
 	// ROM multidisco: a pasta; por "rom:<rid>"
@@ -235,6 +241,14 @@ func TestHide(t *testing.T) {
 	}
 	there("escondidos/musicas/Banda Teste/Disco Teste/02 - Bop.flac", true)
 	gone(e.ids.TrackBip)
+
+	// BIOS: só o arquivo; outro arquivo da pasta com o mesmo nome é outra BIOS
+	os.WriteFile(filepath.Join(e.k.Root, "jogos", "bios", "psx", "scph1001.rom"), []byte("x"), 0o644)
+	if code, raw := hide(e.ids.BiosPSX); code != 204 {
+		t.Fatalf("bios: %d %s", code, raw)
+	}
+	there("escondidos/jogos/bios/psx/scph1001.bin", true)
+	there("jogos/bios/psx/scph1001.rom", true)
 
 	// sem pasta de escondidos
 	e.k.Config.Hidden = ""
