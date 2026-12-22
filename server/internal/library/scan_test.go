@@ -285,3 +285,42 @@ func TestScanSymlink(t *testing.T) {
 		}
 	}
 }
+
+// TestSubsLongestName: a legenda é do vídeo de nome mais comprido que casar
+// ("Filme.Estendido.pt.srt" é do "Filme.Estendido.mkv", não do "Filme.mkv").
+func TestSubsLongestName(t *testing.T) {
+	root := t.TempDir()
+	for _, n := range []string{"Filme.mkv", "Filme.Estendido.mkv", "Filme.Estendido.pt.srt", "Filme.en.srt"} {
+		if err := os.WriteFile(filepath.Join(root, n), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := &config.Config{Data: t.TempDir(), Movies: root}
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if err := library.New(cfg, st).Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	subs := func(file string) []string {
+		it, err := st.Item(context.Background(), store.ID(store.KindMovie, filepath.Join(root, file)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, s := range it.Streams {
+			if s.External != "" {
+				out = append(out, filepath.Base(s.External))
+			}
+		}
+		return out
+	}
+	if got := subs("Filme.mkv"); !reflect.DeepEqual(got, []string{"Filme.en.srt"}) {
+		t.Errorf("Filme.mkv: %v", got)
+	}
+	if got := subs("Filme.Estendido.mkv"); !reflect.DeepEqual(got, []string{"Filme.Estendido.pt.srt"}) {
+		t.Errorf("Filme.Estendido.mkv: %v", got)
+	}
+}

@@ -95,9 +95,11 @@ func (s *scanner) addSubs(it *store.Item) {
 			next = st.Index + 1
 		}
 	}
+	files := s.files(dir)
+	own := strings.ToLower(base) + "."
 	var names []string
-	for low, real := range s.files(dir) {
-		if subExts[ext(low)] && strings.HasPrefix(low, strings.ToLower(base)+".") {
+	for low, real := range files {
+		if subExts[ext(low)] && strings.HasPrefix(low, own) && !longerVideo(files, low, own) {
 			names = append(names, real)
 		}
 	}
@@ -108,6 +110,20 @@ func (s *scanner) addSubs(it *store.Item) {
 		next++
 		it.Streams = append(it.Streams, st)
 	}
+}
+
+// longerVideo: outro vídeo da pasta, de nome mais comprido, também casa com
+// a legenda ("Filme.Estendido.pt.srt" é do "Filme.Estendido.mkv").
+func longerVideo(files map[string]string, sub, own string) bool {
+	for low := range files {
+		if !videoExts[ext(low)] {
+			continue
+		}
+		if p := stem(low) + "."; len(p) > len(own) && strings.HasPrefix(sub, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // subStream interpreta o resto do nome (".pt.forced.srt").
