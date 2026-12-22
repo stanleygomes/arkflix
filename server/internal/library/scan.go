@@ -27,6 +27,9 @@ type scanner struct {
 	old  map[string]*store.Item // por caminho, do scan anterior
 	seen map[string]bool
 	dirs map[string]map[string]string // pasta → nome minúsculo → nome real
+	// failed são as pastas (ou arquivos) que deram erro de leitura: o que o
+	// banco tem debaixo delas não sumiu, só não deu pra ver agora.
+	failed []string
 }
 
 // scanAll escaneia cada biblioteca configurada. Pasta que não existe (disco
@@ -76,15 +79,74 @@ func scanLib(ctx context.Context, cfg *config.Config, st *store.Store, lib, root
 		return len(s.seen), err
 	}
 	gone := s.gone()
-	slog.Info("scan: biblioteca", "lib", lib, "itens", len(s.seen), "removidos", len(gone))
+	if len(gone) > 0 && emptyDir(root) {
+		// disco montado vazio, ou o ponto de montagem sem o disco: não zera
+		slog.Warn("scan: pasta da biblioteca vazia, nada apagado", "lib", lib, "path", root, "itens no banco", len(s.old))
+		return len(s.seen), nil
+	}
+	slog.Info("scan: biblioteca", "lib", lib, "itens", len(s.seen), "removidos", len(gone), "pastas ilegíveis", len(s.failed))
 	return len(s.seen), st.DeleteItems(ctx, gone)
 }
 
-// gone são os itens do banco que não apareceram neste scan.
+// emptyDir: a pasta não tem nada além de lixo de sistema (lost+found...).
+func emptyDir(dir string) bool {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range ents {
+		if !skip(e.Name()) {
+			return false
+		}
+	}
+	return true
+}
+
+// fail anota um caminho que não deu pra ler.
+func (s *scanner) fail(path string, err error) {
+	s.warn(path, err)
+	s.failed = append(s.failed, path)
+}
+
+// unread: o caminho está numa pasta (ou é um arquivo) que deu erro.
+func (s *scanner) unread(path string) bool {
+	for _, f := range s.failed {
+		if path == f || strings.HasPrefix(path, f+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
+}
+
+// gone são os itens do banco que não apareceram neste scan. Fica o que
+// estava debaixo de pasta ilegível e aquilo de que esses itens dependem
+// (álbum, artista, série, temporada, console).
 func (s *scanner) gone() []string {
+	keep := map[string]bool{}
+	var queue []*store.Item
+	for p, it := range s.old {
+		if !s.seen[p] && s.unread(p) {
+			keep[it.ID] = true
+			queue = append(queue, it)
+		}
+	}
+	byID := map[string]*store.Item{}
+	for _, it := range s.old {
+		byID[it.ID] = it
+	}
+	for len(queue) > 0 {
+		it := queue[0]
+		queue = queue[1:]
+		for _, ref := range []string{it.ParentID, it.SeriesID, it.SeasonID, it.ArtistID, it.AlbumID} {
+			if dep := byID[ref]; dep != nil && !keep[ref] {
+				keep[ref] = true
+				queue = append(queue, dep)
+			}
+		}
+	}
 	var ids []string
 	for p, it := range s.old {
-		if !s.seen[p] {
+		if !s.seen[p] && !keep[it.ID] {
 			ids = append(ids, it.ID)
 		}
 	}
@@ -246,7 +308,7 @@ func (s *scanner) walkFiles(dir string, exts map[string]bool, skipDir func(strin
 			if p == dir {
 				return err
 			}
-			s.warn(p, err)
+			s.fail(p, err)
 			return nil
 		}
 		if cerr := s.ctx.Err(); cerr != nil {
@@ -270,6 +332,10 @@ func (s *scanner) walkFiles(dir string, exts map[string]bool, skipDir func(strin
 		fi, err := entryInfo(p, d)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			if !errors.Is(err, errLinkDir) {
+				s.fail(p, err)
 				return nil
 			}
 			s.warn(p, err)
