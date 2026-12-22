@@ -75,7 +75,9 @@ CREATE TABLE romm_favorites (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   list_id TEXT NOT NULL UNIQUE REFERENCES lists(id) ON DELETE CASCADE
 );
-`})
+`}, store.Migration{Name: "romm/003-stamps", SQL: store.NormalizeStampsSQL("romm_client_tokens", "created_at") +
+		store.NormalizeStampsSQL("romm_assets", "created_at", "updated_at") +
+		store.NormalizeStampsSQL("romm_rom_users", "created_at", "updated_at")})
 }
 
 func parseTime(s string) time.Time {
