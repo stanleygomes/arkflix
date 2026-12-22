@@ -280,3 +280,13 @@ func TestConfigShowEmptySSHSkipsTest(t *testing.T) {
 		t.Errorf("painel sem 'não configurado':\n%s", out)
 	}
 }
+
+func TestUsageHelpPointsToFullCommand(t *testing.T) {
+	a, _, _, errb := newApp(t, config.Default())
+	if code := Execute(a, []string{"users", "rm"}); code != app.ExitUsage {
+		t.Fatalf("exit %d %s", code, errb)
+	}
+	if !strings.Contains(errb.String(), "Ajuda: arkflix users rm --help") {
+		t.Errorf("ajuda devia apontar o subcomando: %s", errb)
+	}
+}

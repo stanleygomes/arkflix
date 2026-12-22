@@ -45,7 +45,7 @@ func Execute(a *app.App, args []string, extra ...func(*app.App) *cobra.Command) 
 	root.SetIn(a.Stdin)
 	root.SetOut(a.Stdout)
 	root.SetErr(a.Stderr)
-	err := root.Execute()
+	cmd, err := root.ExecuteC()
 	var usage app.UsageError
 	var partial app.PartialError
 	if err != nil && a.JSON {
@@ -67,7 +67,8 @@ func Execute(a *app.App, args []string, extra ...func(*app.App) *cobra.Command) 
 		a.Logf("⚠️ terminou com falha parcial")
 		return app.ExitPartial
 	case errors.As(err, &usage), isCobraUsage(err):
-		fmt.Fprintf(a.Stderr, "❌ %v\n   Ajuda: arkflix %s --help\n", err, firstWord(args))
+		// o caminho inteiro (arkflix users rm), não só a 1ª palavra
+		fmt.Fprintf(a.Stderr, "❌ %v\n   Ajuda: %s --help\n", err, helpPath(root, cmd))
 		return app.ExitUsage
 	default:
 		fmt.Fprintf(a.Stderr, "❌ %v\n", err)
@@ -86,11 +87,12 @@ func isCobraUsage(err error) bool {
 	return false
 }
 
-func firstWord(args []string) string {
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		return args[0]
+// helpPath: o comando que falhou; sem ele (erro antes de achar), a raiz.
+func helpPath(root, cmd *cobra.Command) string {
+	if cmd == nil {
+		cmd = root
 	}
-	return ""
+	return cmd.CommandPath()
 }
 
 // newRoot monta a árvore de comandos. Os RunE chamam funções que devolvem o
