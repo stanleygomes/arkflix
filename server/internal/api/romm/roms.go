@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/stanleygomes/arkflix/server/internal/lists"
 	"github.com/stanleygomes/arkflix/server/internal/store"
 )
 
@@ -252,11 +253,38 @@ func (a *api) rom(w http.ResponseWriter, r *http.Request, c *caller) {
 			}
 		}
 	}
+	if err == nil {
+		d.UserCollections, err = a.romCollections(ctx, c, it)
+	}
 	if err != nil {
 		internal(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, d)
+}
+
+// romCollections são as coleções do usuário que têm a ROM.
+func (a *api) romCollections(ctx context.Context, c *caller, it *store.Item) ([]any, error) {
+	own, err := a.lists().Own(ctx, c.user.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := []any{}
+	for _, l := range own {
+		es, err := a.lists().Entries(ctx, l.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(lists.ItemIDs(es, store.KindRom), it.ID) {
+			continue
+		}
+		s, err := a.collection(ctx, l, es)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, nil
 }
 
 // withOwner é o User*Schema: o asset com o nome de quem é dono.

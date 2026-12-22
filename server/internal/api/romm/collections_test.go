@@ -233,3 +233,25 @@ func TestFavoriteCollection(t *testing.T) {
 		t.Fatalf("uma: %+v", one)
 	}
 }
+
+// O detalhe da ROM lista as coleções do usuário em que ela está.
+func TestRomUserCollections(t *testing.T) {
+	e := newEnv(t)
+	admin, nina := e.admin(), e.nina()
+	super, outro := e.rid(e.ids.RomSuper), e.rid(e.ids.RomOutro)
+	var mine, other, theirs collT
+	e.form(http.MethodPost, "/api/collections", admin, "name", "Minha", "rom_ids", ids(super)).json(t, &mine)
+	e.form(http.MethodPost, "/api/collections", admin, "name", "Outra", "rom_ids", ids(outro)).json(t, &other)
+	e.form(http.MethodPost, "/api/collections", nina, "name", "Da Nina", "rom_ids", ids(super)).json(t, &theirs)
+	var rom struct {
+		UserCollections []collT `json:"user_collections"`
+	}
+	e.get("/api/roms/"+strconv.FormatInt(super, 10), admin).json(t, &rom)
+	if len(rom.UserCollections) != 1 || rom.UserCollections[0].ID != mine.ID || rom.UserCollections[0].Name != "Minha" {
+		t.Fatalf("user_collections: %+v", rom.UserCollections)
+	}
+	e.get("/api/roms/"+strconv.FormatInt(super, 10), nina).json(t, &rom)
+	if len(rom.UserCollections) != 1 || rom.UserCollections[0].ID != theirs.ID {
+		t.Fatalf("user_collections da nina: %+v", rom.UserCollections)
+	}
+}
