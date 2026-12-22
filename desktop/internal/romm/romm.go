@@ -300,12 +300,13 @@ func (c *Client) Rom(ctx context.Context, id int) (Rom, error) {
 	return r.rom(), err
 }
 
-// PartPath é onde fica o download pela metade do jogo (arquivo ou pasta).
+// PartPath é onde fica o download pela metade do jogo (arquivo ou pasta),
+// com o nome que o jogo ganha neste PC (LocalName).
 func PartPath(dir string, r Rom) (string, error) {
 	if r.FsName == "" || strings.ContainsAny(r.FsName, `/\`) || r.FsName == "." || r.FsName == ".." {
 		return "", fmt.Errorf("%w: %q", ErrBadName, r.FsName)
 	}
-	return filepath.Join(dir, r.FsName) + ".part", nil
+	return filepath.Join(dir, LocalName(r.FsName)) + ".part", nil
 }
 
 // metaPath: arquivo oculto ao lado do .part com o validador (ETag ou
@@ -365,7 +366,7 @@ func validator(h http.Header) string {
 	return h.Get("Last-Modified")
 }
 
-// Download baixa o jogo pra dir/<FsName> (arquivo ou pasta). Grava em .part e
+// Download baixa o jogo pra dir/<LocalName(FsName)> (arquivo ou pasta). Grava em .part e
 // só renomeia no fim: download pela metade nunca vira jogo na biblioteca.
 // Se o .part já existe (download pausado), continua de onde parou: cada
 // arquivo pede o resto com Range e If-Range (o validador fica num arquivo
@@ -415,7 +416,7 @@ func (c *Client) Download(ctx context.Context, r Rom, dir string, progress func(
 		clean := path.Clean(f.Path)
 		rel, inside := strings.CutPrefix(clean, prefix)
 		inside = inside && (rel == "" || strings.HasPrefix(rel, "/"))
-		target := filepath.Join(part, filepath.FromSlash(rel), f.Name)
+		target := filepath.Join(part, localPath(rel), LocalName(f.Name))
 		if !inside || f.Name == "" || f.Name == ".." || strings.ContainsAny(f.Name, `/\`) || !strings.HasPrefix(target, part+string(filepath.Separator)) {
 			RemovePart(dir, r)
 			return "", fmt.Errorf("%w no servidor: %s/%s", ErrBadName, f.Path, f.Name)
@@ -429,6 +430,17 @@ func (c *Client) Download(ctx context.Context, r Rom, dir string, progress func(
 		}
 	}
 	return dest, finish(part, dest)
+}
+
+// localPath: subpasta do servidor (a/b) com cada parte no nome daqui.
+func localPath(rel string) string {
+	parts := strings.Split(rel, "/")
+	for i, p := range parts {
+		if p != "" && p != "." && p != ".." {
+			parts[i] = LocalName(p)
+		}
+	}
+	return filepath.FromSlash(strings.Join(parts, "/"))
 }
 
 // finish troca o .part pelo jogo e apaga o validador.

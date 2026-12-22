@@ -105,13 +105,14 @@ func writePrivate(path string, v any) error {
 	return os.Rename(tmp, path)
 }
 
-// remoteIndex: jogo do servidor por id da biblioteca (console + nome no disco).
+// remoteIndex: jogo do servidor por id da biblioteca (console + nome no
+// disco, o daqui: no Windows o fs_name com ":" vira outro nome).
 func remoteIndex(roms []romm.Rom) map[string]romm.Rom {
 	out := map[string]romm.Rom{}
 	for _, r := range roms {
 		if slug := systemSlug(r.Platform); slug != "" {
 			r.Platform = slug
-			out[library.ID(slug, r.FsName)] = r
+			out[library.ID(slug, romm.LocalName(r.FsName))] = r
 		}
 	}
 	return out
@@ -162,7 +163,8 @@ func (s *Service) mergeRemote(entries []entry) []entry {
 		e.info = e.edit.Apply(e.auto)
 	}
 	for id, rom := range index {
-		g := library.Game{ID: id, System: rom.Platform, Title: library.CleanTitle(rom.FsName), FileName: rom.FsName, Folder: rom.Platform, Size: rom.Size}
+		name := romm.LocalName(rom.FsName)
+		g := library.Game{ID: id, System: rom.Platform, Title: library.CleanTitle(name), FileName: name, Folder: rom.Platform, Size: rom.Size}
 		auto := s.remote.info(rom)
 		edit := s.over.Get(id)
 		entries = append(entries, entry{game: g, auto: auto, info: edit.Apply(auto), edit: edit, romID: rom.ID, remote: true})
@@ -389,10 +391,10 @@ func (s *Service) pullSaves(ctx context.Context, e entry, sys catalog.System, di
 		}
 		for _, a := range list {
 			m := re.FindStringSubmatch(a.FileName)
-			if m == nil || m[1] != stem || strings.ContainsAny(a.FileName, `/\`) {
+			if m == nil || romm.LocalName(m[1]) != stem || strings.ContainsAny(a.FileName, `/\`) {
 				continue // de outro jogo, ou do player web do RomM (nome com data)
 			}
-			target, local := localTarget(dir, sys.Core, a.FileName)
+			target, local := localTarget(dir, sys.Core, romm.LocalName(a.FileName))
 			// o conflito vem antes do "o daqui é mais novo": com os dois
 			// mudados, o do servidor só sobrevive ao lado (o envio ao fechar
 			// o jogo troca o do servidor pelo daqui)

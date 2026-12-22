@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/stanleygomes/arkflix/desktop/internal/library"
+	"github.com/stanleygomes/arkflix/desktop/internal/romm"
 )
 
 // LocalGame acha neste PC o jogo que o app web mostra (um jogo do RomM ou do
@@ -13,7 +14,7 @@ func (s *Service) LocalGame(romID int, platform, fsName string) (GameView, error
 	if slug := systemSlug(platform); slug != "" {
 		platform = slug
 	}
-	id := library.ID(platform, fsName)
+	id := library.ID(platform, romm.LocalName(fsName))
 	u := s.cur()
 	st := u.store.State()
 	s.mu.Lock()
