@@ -263,7 +263,7 @@ export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
             ))}
           </Grid>
         </ItemSelection>
-      ) : (
+      ) : items.isError ? null : (
         <Empty title="Sessão esgotada">Nenhum título com esses filtros.</Empty>
       )}
     </CinemaLayout>
@@ -289,7 +289,7 @@ export function FavoritesPage() {
             ))}
           </Grid>
         </ItemSelection>
-      ) : (
+      ) : q.isError ? null : (
         <Empty title="Nenhum favorito">Toque no coração de um filme ou série.</Empty>
       )}
     </CinemaLayout>
@@ -311,7 +311,7 @@ export function CollectionsPage() {
             <PosterCard key={i.Id} item={i} />
           ))}
         </Grid>
-      ) : (
+      ) : q.isError ? null : (
         <Empty title="Nenhuma mostra">Marque filmes (caixinha no pôster) e use “Coleção” pra montar a primeira.</Empty>
       )}
     </CinemaLayout>
