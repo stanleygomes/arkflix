@@ -672,9 +672,13 @@ func (s *Service) Play(id, stateID string) error {
 			s.runTask("sync:"+id, "Enviando saves pro servidor", func(func(float64)) (string, error) {
 				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 				defer cancel()
-				n, err := s.pushSaves(ctx, e, sys, listing, started.Unix()-2)
+				since := u.pushSince(id, started.Unix()-2)
+				n, err := s.pushSaves(ctx, e, sys, listing, since)
 				if err == nil {
 					u.setSync(id, time.Now().Unix())
+					u.setPending(id, 0)
+				} else {
+					u.setPending(id, since) // sobe no próximo envio
 				}
 				return fmt.Sprintf("%d save(s) enviado(s)", n), err
 			})

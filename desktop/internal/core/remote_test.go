@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stanleygomes/arkflix/desktop/internal/core"
 	"github.com/stanleygomes/arkflix/desktop/internal/fixture"
 	"github.com/stanleygomes/arkflix/desktop/internal/profiles"
 )
@@ -196,5 +197,66 @@ func TestDisconnectDuringRefresh(t *testing.T) {
 		if g.Remote {
 			t.Fatalf("jogo remoto voltou depois de desligar: %s", g.Name)
 		}
+	}
+}
+
+// Jogou sem internet: o envio ao fechar falhou. Na próxima vez, com rede, os
+// states daquela sessão têm de subir junto (não só o que mudou na nova).
+func TestOfflineStatesGoUpLater(t *testing.T) {
+	h := setup(t)
+	fake := fixture.NewFakeRomM()
+	var down atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if down.Load() && r.Method == http.MethodPost {
+			http.Error(w, "fora do ar", http.StatusBadGateway)
+			return
+		}
+		fake.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	if _, err := h.svc.ConnectRemote(srv.URL, "stanley", "senha123"); err != nil {
+		t.Fatal(err)
+	}
+	if ev := h.rec.waitTask(t, "remote"); ev.State != "done" {
+		t.Fatalf("catálogo: %+v", ev)
+	}
+	smw := h.game(t, "Super Mario World")
+	now := time.Now()
+	core.SetClock(h.svc, func() time.Time { return now })
+	down.Store(true)
+	if err := h.svc.Play(smw.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	h.rec.waitGame(t, "exited")
+	if ev := h.rec.waitTask(t, "sync:"+smw.ID); ev.State != "error" {
+		t.Fatalf("envio sem rede falha: %+v", ev)
+	}
+
+	// uma hora depois, com rede: nada mudou nesta sessão, mas a outra ficou
+	down.Store(false)
+	core.SetClock(h.svc, func() time.Time { return now.Add(time.Hour) })
+	h.rec.reset()
+	if err := h.svc.Play(smw.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	h.rec.waitGame(t, "exited")
+	if ev := h.rec.waitTask(t, "sync:"+smw.ID); ev.State != "done" {
+		t.Fatalf("envio: %+v", ev)
+	}
+	if up := fake.Uploads(); !slices.Contains(up, "states:3:Super Mario World (U) [!].state.auto") {
+		t.Fatalf("state da sessão sem rede não subiu: %v", up)
+	}
+
+	// enviado, sai da pendência: a próxima sessão não manda de novo
+	before := len(fake.Uploads())
+	core.SetClock(h.svc, func() time.Time { return now.Add(2 * time.Hour) })
+	h.rec.reset()
+	if err := h.svc.Play(smw.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	h.rec.waitGame(t, "exited")
+	h.rec.waitTask(t, "sync:"+smw.ID)
+	if up := fake.Uploads(); len(up) != before {
+		t.Fatalf("reenviou o que já subiu: %v", up[before:])
 	}
 }
