@@ -131,7 +131,8 @@ func (n *Native) login(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// /api/user[/id]: só admin mexe nos outros; qualquer um vê a si mesmo.
+// /api/user[/id]: só admin, até pra ver a si mesmo. O web só chama na tela
+// de admin, e abrir o PUT pro próprio usuário deixaria ele virar admin.
 func (n *Native) users(w http.ResponseWriter, r *http.Request, me *auth.User, rest []string) {
 	ctx := r.Context()
 	if !me.Admin {
