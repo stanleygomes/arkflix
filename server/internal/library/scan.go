@@ -267,7 +267,7 @@ func (s *scanner) walkFiles(dir string, exts map[string]bool, skipDir func(strin
 		if !exts[ext(d.Name())] {
 			return nil
 		}
-		fi, err := d.Info()
+		fi, err := entryInfo(p, d)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				return nil
@@ -279,4 +279,19 @@ func (s *scanner) walkFiles(dir string, exts map[string]bool, skipDir func(strin
 		return nil
 	})
 	return out, err
+}
+
+var errLinkDir = errors.New("link simbólico pra pasta")
+
+// entryInfo é o FileInfo do arquivo de verdade: d.Info() de um link
+// simbólico traz o tamanho e a data do link, não do arquivo.
+func entryInfo(path string, d fs.DirEntry) (fs.FileInfo, error) {
+	if d.Type()&fs.ModeSymlink == 0 {
+		return d.Info()
+	}
+	fi, err := os.Stat(path)
+	if err == nil && fi.IsDir() {
+		return nil, errLinkDir
+	}
+	return fi, err
 }

@@ -1,6 +1,7 @@
 package library
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -93,7 +94,7 @@ func (s *scanner) rom(pl *store.Item, platDir string, e fs.DirEntry) error {
 // romFiles lista os arquivos da ROM (Rel relativo à pasta do console).
 func (s *scanner) romFiles(platDir, path string, e fs.DirEntry) ([]store.RomFile, int64, int64, error) {
 	if !e.IsDir() {
-		fi, err := e.Info()
+		fi, err := entryInfo(path, e)
 		if err != nil {
 			return nil, 0, 0, err
 		}
@@ -114,7 +115,10 @@ func (s *scanner) romFiles(platDir, path string, e fs.DirEntry) ([]store.RomFile
 		if d.IsDir() || (filepath.Dir(p) == path && imageExt(d.Name()) && isCoverName(d.Name())) {
 			return nil
 		}
-		fi, err := d.Info()
+		fi, err := entryInfo(p, d)
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errLinkDir) {
+			return nil // link quebrado ou pra pasta: fica de fora
+		}
 		if err != nil {
 			return err
 		}
@@ -147,11 +151,11 @@ func (s *scanner) firmware(pl *store.Item) error {
 		if e.IsDir() || skip(e.Name()) {
 			continue
 		}
-		fi, err := e.Info()
+		p := filepath.Join(dir, e.Name())
+		fi, err := entryInfo(p, e)
 		if err != nil {
 			continue
 		}
-		p := filepath.Join(dir, e.Name())
 		it := &store.Item{Kind: store.KindFirmware, Path: p, RelPath: s.rel(p), Name: e.Name(), ParentID: pl.ID,
 			Platform: pl.Platform, Size: fi.Size(), MTime: fi.ModTime().Unix()}
 		if err := s.put(it); err != nil {

@@ -237,3 +237,51 @@ func TestRescanCompilation(t *testing.T) {
 		t.Fatalf("rescan: %v\ndo zero: %v", got, want)
 	}
 }
+
+// TestScanSymlink: arquivo que é link simbólico entra com o tamanho e a data
+// do arquivo de verdade, não os do link.
+func TestScanSymlink(t *testing.T) {
+	root, real := t.TempDir(), t.TempDir()
+	data := make([]byte, 4096)
+	write := func(p string) {
+		if err := os.WriteFile(p, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := func(target, p string) {
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.Symlink(target, p); err != nil {
+			t.Skip("sem link simbólico:", err)
+		}
+	}
+	write(filepath.Join(real, "filme.mkv"))
+	write(filepath.Join(real, "jogo.sfc"))
+	write(filepath.Join(real, "bios.bin"))
+	link(filepath.Join(real, "filme.mkv"), filepath.Join(root, "Movies", "Filme (2020).mkv"))
+	link(filepath.Join(real, "jogo.sfc"), filepath.Join(root, "jogos", "roms", "snes", "Jogo (USA).sfc"))
+	link(filepath.Join(real, "bios.bin"), filepath.Join(root, "jogos", "bios", "snes", "bios.bin"))
+	cfg := &config.Config{Data: t.TempDir(), Movies: filepath.Join(root, "Movies"), Games: filepath.Join(root, "jogos")}
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if err := library.New(cfg, st).Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	items, err := st.Items(context.Background(), `SELECT `+store.ItemColumns+` FROM items i WHERE i.kind IN ('movie','rom','firmware')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 3 {
+		t.Fatalf("itens: %d", len(items))
+	}
+	for _, it := range items {
+		if it.Size != int64(len(data)) {
+			t.Errorf("%s %s: Size = %d, quer %d", it.Kind, it.Path, it.Size, len(data))
+		}
+		if f := it.Files(); it.Kind == store.KindRom && (len(f) != 1 || f[0].Size != int64(len(data))) {
+			t.Errorf("arquivos da rom: %+v", f)
+		}
+	}
+}
