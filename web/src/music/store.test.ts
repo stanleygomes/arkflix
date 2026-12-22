@@ -135,3 +135,35 @@ describe('player do Music', () => {
     expect(a.paused).toBe(false)
   })
 })
+
+describe('player do Music depois do F5', () => {
+  it('voltar no meio de uma faixa já contada não conta o play de novo', async () => {
+    const saved = { queue: [song('a')], index: 0, time: 150, volume: 1, muted: false, repeat: 'off' }
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => (k === 'arkflix-music-player' ? JSON.stringify(saved) : null),
+      setItem() {},
+      removeItem() {},
+    })
+    store.startPlayer()
+    const a = FakeAudio.last
+    a.currentTime = 160
+    a.emit('timeupdate')
+    await Promise.resolve()
+    expect(submissions()).toBe(0)
+  })
+
+  it('voltar antes da metade conta quando chegar lá', async () => {
+    const saved = { queue: [song('a')], index: 0, time: 30, volume: 1, muted: false, repeat: 'off' }
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => (k === 'arkflix-music-player' ? JSON.stringify(saved) : null),
+      setItem() {},
+      removeItem() {},
+    })
+    store.startPlayer()
+    const a = FakeAudio.last
+    a.currentTime = 120
+    a.emit('timeupdate')
+    await Promise.resolve()
+    expect(submissions()).toBe(1)
+  })
+})

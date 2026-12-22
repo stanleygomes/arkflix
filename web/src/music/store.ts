@@ -163,6 +163,9 @@ function restore() {
       repeat: saved.repeat || 'off',
     })
     load(saved.time || 0, false)
+    // salvo já depois do ponto do scrobble: esse play foi contado antes do F5
+    const d = saved.queue[index]?.duration || 0
+    if (d && (saved.time || 0) >= Math.min(240, d / 2)) scrobbled = true
   } catch {
     /* estado salvo quebrado: começa do zero */
   }
