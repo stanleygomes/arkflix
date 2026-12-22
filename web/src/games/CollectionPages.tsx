@@ -42,7 +42,7 @@ export function CollectionsPage() {
             <CollectionCard key={c.id} c={c} to={c.is_favorite ? '/games/favoritos' : `/games/colecao/${c.id}`} />
           ))}
         </div>
-      ) : (
+      ) : mine.isError ? null : (
         <Empty title="EMPTY INVENTORY">Abra um jogo e use “Coleção” pra criar a primeira.</Empty>
       )}
     </GamesLayout>
@@ -158,6 +158,7 @@ export function FavoritesPage() {
   const fav = useFavorites()
   return (
     <GamesLayout title="Favoritos">
+      {fav.isError && <ErrorBox error={fav.error} />}
       {fav.isLoading ? (
         <GridSkeleton count={5} />
       ) : fav.data ? (
@@ -165,6 +166,8 @@ export function FavoritesPage() {
           <h1 className="sr-only">Favoritos</h1>
           <CollectionGames collection={fav.data} />
         </>
+      ) : fav.isError ? (
+        <h1 className="sr-only">Favoritos</h1>
       ) : (
         <>
           <h1 className="sr-only">Favoritos</h1>

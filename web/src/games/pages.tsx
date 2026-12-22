@@ -253,7 +253,7 @@ export function GamesListPage() {
             ))}
           </GameGrid>
         </GameSelection>
-      ) : (
+      ) : lib.isError ? null : (
         <Empty title="GAME OVER">Nenhum jogo com esses filtros.</Empty>
       )}
     </GamesLayout>
@@ -350,6 +350,7 @@ export function PlatformPage() {
           </button>
         )}
       </section>
+      {lib.isError && <ErrorBox error={lib.error} />}
       {lib.isLoading ? (
         <GridSkeleton />
       ) : roms.length ? (
@@ -360,7 +361,7 @@ export function PlatformPage() {
             ))}
           </GameGrid>
         </GameSelection>
-      ) : (
+      ) : lib.isError ? null : (
         <Empty title="NO GAMES">Nenhum jogo visível neste console.</Empty>
       )}
     </GamesLayout>
