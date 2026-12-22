@@ -147,7 +147,7 @@ func where(c *app.Credentials) string {
 
 // readSecret: senha escondida no terminal; fora dele (ou com stdin), uma linha da entrada.
 func readSecret(a *app.App, title string, fromStdin bool) (string, error) {
-	if !fromStdin && !a.JSON && ui.IsTerminal(a.Stdin) {
+	if !fromStdin && a.Interactive() {
 		var v string
 		err := huh.NewForm(huh.NewGroup(huh.NewInput().Title(title).EchoMode(huh.EchoModePassword).Value(&v))).
 			WithTheme(a.Err().Theme()).WithInput(a.Stdin).WithOutput(a.Stderr).WithWidth(ui.FormWidth(a.Stderr)).Run()

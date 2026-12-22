@@ -82,6 +82,10 @@ func (a *App) Print(out string, err error) error {
 	return nil
 }
 
+// Interactive: dá pra perguntar (stdin é terminal e não é --json: com --json
+// nada pergunta, nem num terminal).
+func (a *App) Interactive() bool { return !a.JSON && ui.IsTerminal(a.Stdin) }
+
 // Config: a config carregada, sem exigir nada (o que não existe fica no padrão).
 func (a *App) Config() *config.Config {
 	if a.cfg == nil {
@@ -102,7 +106,7 @@ func (a *App) SetConfig(c *config.Config) { a.cfg = c }
 func (a *App) NeedServer() (*config.Config, error) {
 	c, err := config.Load(a.CfgPath)
 	if errors.Is(err, os.ErrNotExist) {
-		if !ui.IsTerminal(a.Stdin) {
+		if !a.Interactive() {
 			return nil, fmt.Errorf("sem configuração em %s: rode `arkflix config` num terminal", a.CfgPath)
 		}
 		a.Logf("%s", a.Err().Yellow("👋 Primeiro uso: antes de mexer no servidor, diga qual é ele."))

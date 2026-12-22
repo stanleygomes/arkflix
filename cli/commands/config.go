@@ -29,7 +29,7 @@ arkflix config set media_root /media/hd
 arkflix config path                    # onde fica o arquivo`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			if !ui.IsTerminal(a.Stdin) {
+			if !a.Interactive() {
 				return errors.New("o assistente precisa de um terminal (ou use: arkflix config set <chave> <valor>)")
 			}
 			current, err := config.Load(a.CfgPath)

@@ -395,7 +395,7 @@ func setPassword(a *app.App, user string, generate bool) (string, error) {
 		return "", err
 	}
 	password := ""
-	if !generate && ui.IsTerminal(a.Stdin) {
+	if !generate && a.Interactive() {
 		// senha escondida, com confirmação; vazia = gerar uma
 		var again string
 		err := huh.NewForm(huh.NewGroup(
