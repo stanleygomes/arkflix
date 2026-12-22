@@ -18,11 +18,17 @@ func spa(dir, prefix string) http.Handler {
 			http.Error(w, "método não permitido", http.StatusMethodNotAllowed)
 			return
 		}
-		if r.URL.Path == strings.TrimSuffix(prefix, "/") {
+		// a rota casa o prefixo sem diferenciar maiúsculas ("/APP/..."): tira
+		// do mesmo jeito, como strip faz pros serviços
+		p := r.URL.Path
+		if strings.EqualFold(p, strings.TrimSuffix(prefix, "/")) {
 			http.Redirect(w, r, prefix, http.StatusMovedPermanently)
 			return
 		}
-		rel := path.Clean("/" + strings.TrimPrefix(r.URL.Path, prefix))
+		if len(p) >= len(prefix) && strings.EqualFold(p[:len(prefix)], prefix) {
+			p = p[len(prefix):]
+		}
+		rel := path.Clean("/" + p)
 		file := filepath.Join(dir, filepath.FromSlash(rel))
 		if st, err := os.Stat(file); err == nil && st.Mode().IsRegular() {
 			if strings.HasPrefix(rel, "/assets/") {

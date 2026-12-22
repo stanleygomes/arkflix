@@ -206,3 +206,20 @@ func TestUmaContaEntraNasTresAPIs(t *testing.T) {
 		t.Fatalf("token errado passou: %s", bad.Body.String())
 	}
 }
+
+// A rota do web casa /APP/ sem diferenciar maiúsculas (como os serviços):
+// o arquivo também tem de sair, não 404.
+func TestServeWebPrefixoMaiusculo(t *testing.T) {
+	k := testkit.New(t)
+	k.Config.WebDir = webDir(t)
+	h := New(k.Deps)
+	if r := get(h, "GET", "/APP/assets/app.js", nil); r.Code != 200 || r.Body.String() != "console.log(1)" {
+		t.Fatalf("asset em /APP/: %d %q", r.Code, r.Body.String())
+	}
+	if r := get(h, "GET", "/App/", nil); r.Code != 200 || r.Body.String() != "<html>web</html>" {
+		t.Fatalf("index em /App/: %d %q", r.Code, r.Body.String())
+	}
+	if r := get(h, "GET", "/APP", nil); r.Code != 301 || r.Header().Get("Location") != "/app/" {
+		t.Fatalf("/APP: %d %v", r.Code, r.Header())
+	}
+}
