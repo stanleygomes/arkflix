@@ -1,0 +1,99 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Song } from './api'
+
+// <audio> de mentira: só o que o player usa
+class FakeAudio {
+  static last: FakeAudio
+  src = ''
+  currentTime = 0
+  duration = 200
+  paused = true
+  readyState = 4
+  volume = 1
+  muted = false
+  preload = ''
+  playbackRate = 1
+  buffered = { length: 0, end: () => 0 }
+  plays = 0
+  private handlers = new Map<string, Array<() => void>>()
+  constructor() {
+    FakeAudio.last = this
+  }
+  addEventListener(type: string, fn: () => void) {
+    this.handlers.set(type, [...(this.handlers.get(type) ?? []), fn])
+  }
+  emit(type: string) {
+    for (const fn of this.handlers.get(type) ?? []) fn()
+  }
+  play() {
+    this.plays++
+    this.paused = false
+    this.emit('play')
+    return Promise.resolve()
+  }
+  pause() {
+    this.paused = true
+    this.emit('pause')
+  }
+  load() {}
+  removeAttribute(name: string) {
+    if (name === 'src') this.src = ''
+  }
+}
+
+const song = (id: string): Song => ({ id, title: `Faixa ${id}`, duration: 200 })
+
+type Store = typeof import('./store')
+let store: Store
+let urls: string[]
+let handlers: Record<string, (d: { seekTime?: number; seekOffset?: number }) => void>
+
+beforeEach(async () => {
+  vi.resetModules()
+  urls = []
+  handlers = {}
+  vi.stubGlobal('Audio', FakeAudio)
+  vi.stubGlobal('window', { setTimeout, clearTimeout, addEventListener() {} })
+  vi.stubGlobal('document', { addEventListener() {}, visibilityState: 'visible' })
+  vi.stubGlobal('navigator', {
+    mediaSession: {
+      metadata: null,
+      setActionHandler: (a: string, fn: (d: object) => void) => (handlers[a] = fn),
+      setPositionState() {},
+    },
+  })
+  vi.stubGlobal('MediaMetadata', class {})
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      urls.push(String(url))
+      return new Response(JSON.stringify({ 'subsonic-response': { status: 'ok' } }), { status: 200 })
+    }),
+  )
+  const api = await import('./api')
+  api.adoptSession({ server: 'https://musica.exemplo.com', username: 'bia', name: 'Bia', token: 't', salt: 's' })
+  store = await import('./store')
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+const submissions = () => urls.filter((u) => u.includes('/rest/scrobble') && u.includes('submission=true')).length
+
+describe('player do Music', () => {
+  it('repetir esta conta um play a cada volta', async () => {
+    store.playList([song('a')])
+    store.cycleRepeat()
+    store.cycleRepeat()
+    expect(store.getPlayer().repeat).toBe('one')
+    const a = FakeAudio.last
+    a.currentTime = 150
+    a.emit('timeupdate')
+    await Promise.resolve()
+    expect(submissions()).toBe(1)
+    a.emit('ended')
+    a.currentTime = 150
+    a.emit('timeupdate')
+    await Promise.resolve()
+    expect(submissions()).toBe(2)
+  })
+})

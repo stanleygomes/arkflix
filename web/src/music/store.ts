@@ -246,8 +246,12 @@ function maybeScrobble(t: number) {
 
 function onEnded() {
   if (state.repeat === 'one') {
+    // cada volta é um play novo: conta de novo no histórico
+    const song = currentSong()
+    scrobbled = !!song?.radioUrl
     el().currentTime = 0
-    void el().play()
+    void el().play().catch(() => set({ playing: false }))
+    if (song && !song.radioUrl) void scrobble(song.id, false).catch(() => {})
     return
   }
   if (state.index < state.queue.length - 1) {
