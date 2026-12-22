@@ -549,10 +549,11 @@ function QueueRow({ song, at }: { song: Song; at: number }) {
         type="button"
         onClick={() => jumpTo(at)}
         className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left text-inherit"
-        aria-label={`Tocar ${song.title}`}
       >
         <Cover art={song.coverArt} size={96} className="h-11 w-11 shrink-0 rounded-[6px]" />
         <span className="min-w-0">
+          {/* o nome do botão é o texto visível (título e artista), com o verbo só pro leitor de tela */}
+          <span className="sr-only">Tocar </span>
           <span className="block truncate text-[15px] font-medium">{song.title}</span>
           <span className="block truncate text-[13px] text-soft">{song.artist}</span>
         </span>
