@@ -174,10 +174,13 @@ function Player({ item }: { item: Item }) {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if ((e.target as HTMLElement).closest('input, textarea')) return
+      const target = e.target as HTMLElement
+      if (target.closest('input, textarea, select')) return
       const v = video.current
       if (!v) return
       bump()
+      // espaço num botão ou link focado é do próprio botão (avançar, assistido…), não do play
+      if (e.key === ' ' && target.closest('button, a')) return
       if (e.key === ' ' || e.key === 'k') {
         e.preventDefault()
         toggle()
