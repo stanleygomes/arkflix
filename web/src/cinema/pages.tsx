@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   backdropUrl,
   getCounts,
+  getAllItems,
   getGenres,
   getItems,
   getLatest,
@@ -212,7 +213,7 @@ export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
   const items = useQuery({
     queryKey: ['cinema', 'items', type, sort[0], genre, seen],
     queryFn: () =>
-      getItems({
+      getAllItems({
         types: [type],
         sortBy: sort[0],
         sortOrder: sort[2],
@@ -272,7 +273,7 @@ export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
 // ---------- favoritos e coleções ----------
 
 export function FavoritesPage() {
-  const q = useQuery({ queryKey: ['cinema', 'items', 'favs'], queryFn: () => getItems({ types: ['Movie', 'Series'], isFavorite: true }) })
+  const q = useQuery({ queryKey: ['cinema', 'items', 'favs'], queryFn: () => getAllItems({ types: ['Movie', 'Series'], isFavorite: true }) })
   const list = q.data?.Items ?? []
   return (
     <CinemaLayout title="Favoritos">
@@ -296,7 +297,7 @@ export function FavoritesPage() {
 }
 
 export function CollectionsPage() {
-  const q = useQuery({ queryKey: ['cinema', 'boxsets'], queryFn: () => getItems({ types: ['BoxSet'] }) })
+  const q = useQuery({ queryKey: ['cinema', 'boxsets'], queryFn: () => getAllItems({ types: ['BoxSet'] }) })
   const list = q.data?.Items ?? []
   return (
     <CinemaLayout title="Coleções">

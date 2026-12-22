@@ -462,6 +462,20 @@ export function getItems(q: ItemQuery, signal?: AbortSignal) {
   })
 }
 
+/** Todos os itens do filtro, de 500 em 500 até o total (a tela não fica nos primeiros 500). */
+export async function getAllItems(q: Omit<ItemQuery, 'limit' | 'startIndex'>, pageSize = 500): Promise<Page<Item>> {
+  const items: Item[] = []
+  let total = 0
+  // teto de segurança: um servidor que ignora o startIndex não prende o laço
+  for (let page = 0; page < 200; page++) {
+    const r = await getItems({ ...q, limit: pageSize, startIndex: items.length })
+    items.push(...(r.Items ?? []))
+    total = r.TotalRecordCount ?? items.length
+    if ((r.Items?.length ?? 0) < pageSize || items.length >= total) break
+  }
+  return { Items: items, TotalRecordCount: Math.max(total, items.length) }
+}
+
 export async function getGenres(types: string[]): Promise<string[]> {
   const r = await jf<Page<Item>>('/Genres', { query: { userId: uid(), includeItemTypes: types, sortBy: 'SortName' } })
   return r.Items.map((g) => g.Name)

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { clock, episodeLabel, normalizeServer, playbackFallback, progressOf, runtime, TICKS, type Item } from './api'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { adoptSession, clock, getAllItems, episodeLabel, normalizeServer, playbackFallback, progressOf, runtime, TICKS, type Item } from './api'
 
 describe('arkflix cinema api', () => {
   it('normaliza o servidor digitado no login', () => {
@@ -36,5 +36,31 @@ describe('plano B do player', () => {
 
   it('erro sem MediaError no direto não troca a fonte', () => {
     expect(playbackFallback(true, false)).toBe('fail')
+  })
+})
+
+describe('biblioteca do Cinema', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('pagina até trazer todos os títulos, não só os 500 primeiros', async () => {
+    adoptSession({ server: 'https://filmes.exemplo.com', userId: 'u1', username: 'bia', isAdmin: false, token: 't' })
+    const total = 730
+    const starts: number[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const u = new URL(String(url))
+        const start = Number(u.searchParams.get('startIndex') ?? 0)
+        const limit = Number(u.searchParams.get('limit'))
+        starts.push(start)
+        const n = Math.max(0, Math.min(limit, total - start))
+        const Items = Array.from({ length: n }, (_, i) => ({ Id: `m${start + i}`, Name: `Filme ${start + i}`, Type: 'Movie' }))
+        return new Response(JSON.stringify({ Items, TotalRecordCount: total }), { status: 200 })
+      }),
+    )
+    const r = await getAllItems({ types: ['Movie'] })
+    expect(r.Items).toHaveLength(total)
+    expect(starts).toEqual([0, 500])
+    adoptSession(null)
   })
 })
