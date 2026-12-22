@@ -120,4 +120,18 @@ describe('player do Music', () => {
     expect(ids).toHaveLength(2)
     expect(ids).not.toContain(removed)
   })
+
+  it('pausar pela tecla de mídia com a música parada não volta a tocar', () => {
+    store.startPlayer()
+    store.playList([song('a')])
+    const a = FakeAudio.last
+    a.pause()
+    const plays = a.plays
+    handlers.pause({})
+    expect(a.paused).toBe(true)
+    expect(a.plays).toBe(plays)
+    handlers.play({})
+    handlers.play({})
+    expect(a.paused).toBe(false)
+  })
 })

@@ -522,8 +522,9 @@ function bindMediaSession() {
   if (!('mediaSession' in navigator)) return
   const ms = navigator.mediaSession
   const handlers: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
-    ['play', () => toggle()],
-    ['pause', () => toggle()],
+    // play e pause são ações distintas: alternar tocava de novo quem já estava parado
+    ['play', () => audio?.paused !== false && toggle()],
+    ['pause', () => pause()],
     ['previoustrack', () => prev()],
     ['nexttrack', () => next()],
     ['seekto', (d) => d.seekTime !== undefined && seek(d.seekTime)],
