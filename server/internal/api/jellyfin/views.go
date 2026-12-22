@@ -53,7 +53,10 @@ func topKind(lib string) string {
 func (c *rc) viewDto(v view) itemDto {
 	d := newItemDto(c.s.serverID)
 	d.Name, d.Id, d.Type, d.CollectionType = v.Name, v.ID, "CollectionFolder", v.Collection
-	d.SortName, d.IsFolder, d.ParentId, d.Path = strings.ToLower(v.Name), true, rootID, v.Path
+	d.SortName, d.IsFolder, d.ParentId = strings.ToLower(v.Name), true, rootID
+	if c.seesPaths() {
+		d.Path = v.Path
+	}
 	d.LocationType, d.DisplayPreferencesId, d.Etag = "FileSystem", v.ID, v.ID[:16]
 	if t := c.tag(c.viewImage(v)); t != "" {
 		d.ImageTags["Primary"] = t
@@ -91,14 +94,20 @@ func (s *Server) viewList(c *rc, withPlaylists bool) {
 	c.json(result(out, len(out), 0))
 }
 
-// GET /Library/VirtualFolders (só leitura)
+// GET /Library/VirtualFolders (só leitura). O Jellyfin dá 403 pra quem não é
+// admin; aqui a lista vem, sem os caminhos, porque há cliente que chama na
+// abertura.
 func (s *Server) virtualFolders(c *rc) {
 	out := []map[string]any{}
 	for _, v := range s.views() {
+		locs, infos := []string{}, []map[string]string{}
+		if c.seesPaths() {
+			locs, infos = []string{v.Path}, []map[string]string{{"Path": v.Path}}
+		}
 		out = append(out, map[string]any{
-			"Name": v.Name, "Locations": []string{v.Path}, "CollectionType": v.Collection, "ItemId": v.ID,
+			"Name": v.Name, "Locations": locs, "CollectionType": v.Collection, "ItemId": v.ID,
 			"PrimaryImageItemId": v.ID, "RefreshStatus": "Idle", "LibraryOptions": map[string]any{
-				"Enabled": true, "EnableRealtimeMonitor": false, "PathInfos": []map[string]string{{"Path": v.Path}},
+				"Enabled": true, "EnableRealtimeMonitor": false, "PathInfos": infos,
 				"TypeOptions": []any{}, "DisabledSubtitleFetchers": []string{}, "SubtitleFetcherOrder": []string{},
 				"MetadataSavers": []string{}, "LocalMetadataReaderOrder": []string{}, "DisabledLocalMetadataReaders": []string{},
 				"SubtitleDownloadLanguages": []string{}, "DisabledMediaSegmentProviders": []string{},

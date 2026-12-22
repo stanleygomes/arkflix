@@ -194,7 +194,10 @@ func (s *Server) imageInfos(c *rc) {
 				info["ImageIndex"] = 0
 			}
 			if f, err := os.Stat(srcFile(src)); err == nil && !strings.HasPrefix(src, "embedded:") && !strings.HasPrefix(src, "frame:") {
-				info["Path"], info["Size"] = src, f.Size()
+				info["Size"] = f.Size()
+				if c.seesPaths() {
+					info["Path"] = src
+				}
 			}
 			out = append(out, info)
 		}

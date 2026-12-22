@@ -37,6 +37,10 @@ type rc struct {
 	memo   map[string]*store.Item
 }
 
+// seesPaths diz se a resposta pode levar caminho do disco: só pro admin,
+// que é quem usa (painel de bibliotecas, detalhe do item no web).
+func (c *rc) seesPaths() bool { return c.user != nil && c.user.Admin }
+
 // uid é o usuário cujo estado (favorito, onde parou) vale na resposta.
 func (c *rc) uid() string {
 	if c.target != "" {

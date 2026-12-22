@@ -259,7 +259,7 @@ func (c *rc) dto(it *store.Item, ud store.UserData) itemDto {
 	d.DateCreated = jfTime(it.AddedAt)
 	d.SortName = it.SortName
 	d.PremiereDate = premiere(it)
-	if !strings.HasPrefix(it.Path, "artist:") && !strings.HasPrefix(it.Path, "album:") {
+	if c.seesPaths() && !strings.HasPrefix(it.Path, "artist:") && !strings.HasPrefix(it.Path, "album:") {
 		d.Path = it.Path
 	}
 	d.Overview, d.ProductionYear = it.Overview, it.Year
