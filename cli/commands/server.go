@@ -431,7 +431,7 @@ func setPassword(a *app.App, user string, generate bool) (string, error) {
 	if len(password) < 8 {
 		return "", app.UsageError{Msg: "senha curta: pelo menos 8 caracteres"}
 	}
-	cmd := a.Sudo() + "docker exec -i arkflix-server arkflix-server user passwd " + run.Quote(user)
+	cmd := a.Sudo() + "docker exec -i " + run.Quote(a.ServerContainer()) + " arkflix-server user passwd " + run.Quote(user)
 	if _, err := a.SSH(cmd, password+"\n"); err != nil {
 		return "", err
 	}
@@ -451,7 +451,7 @@ func cmdServerUsers(a *app.App) *cobra.Command {
 			if _, err := a.NeedServer(); err != nil {
 				return err
 			}
-			out, err := a.SSH(a.Sudo()+"docker exec arkflix-server arkflix-server user list", "")
+			out, err := a.SSH(a.Sudo()+"docker exec "+run.Quote(a.ServerContainer())+" arkflix-server user list", "")
 			return a.Print(strings.TrimSpace(out), err)
 		},
 	}

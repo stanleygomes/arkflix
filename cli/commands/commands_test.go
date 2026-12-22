@@ -182,3 +182,20 @@ func TestServerLogsFallbackUsesConfiguredContainer(t *testing.T) {
 		t.Errorf("fallback sem o contêiner da config: %s", joined)
 	}
 }
+
+func TestServerUsersAndPasswordUseConfiguredContainer(t *testing.T) {
+	c := config.Default()
+	c.SSH, c.ServerContainer = "meuservidor", "media-server"
+	a, f, _, _ := newApp(t, c)
+	if code := Execute(a, []string{"server", "users"}); code != app.ExitOK {
+		t.Fatalf("users: exit %d", code)
+	}
+	if code := Execute(a, []string{"server", "password", "--generate"}); code != app.ExitOK {
+		t.Fatalf("password: exit %d", code)
+	}
+	for _, call := range f.calls {
+		if joined := strings.Join(call, " "); !strings.Contains(joined, "'media-server' arkflix-server user") {
+			t.Errorf("devia usar o contêiner da config: %s", joined)
+		}
+	}
+}
