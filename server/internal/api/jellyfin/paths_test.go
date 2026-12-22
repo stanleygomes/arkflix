@@ -7,9 +7,10 @@ import (
 	"github.com/stanleygomes/arkflix/server/internal/testkit"
 )
 
-// Caminho do disco é só pro admin (o web só mostra na tela de admin e no
-// detalhe com sessão de admin). Quem não é admin ainda recebe a lista das
-// bibliotecas, sem os caminhos: cliente chama na abertura.
+// Os caminhos das bibliotecas em /Library/VirtualFolders são só pro admin;
+// quem não é admin recebe a lista sem eles, porque há cliente que chama na
+// abertura. O Path dos itens vale pra todos, como no Jellyfin: o Kodi no
+// modo nativo toca o arquivo pelo caminho.
 func TestPathsOnlyForAdmin(t *testing.T) {
 	e := setup(t)
 	nina, ninaID := e.login(testkit.User, testkit.UserPass, "aparelho-2")
@@ -46,10 +47,8 @@ func TestPathsOnlyForAdmin(t *testing.T) {
 	if !strings.HasPrefix(it.Path, movies) {
 		t.Fatalf("admin: Path %q", it.Path)
 	}
-	for _, p := range []string{"/Users/" + ninaID + "/Items/" + e.ids.MovieBig, "/Items?Recursive=true&IncludeItemTypes=Movie&Fields=Path",
-		"/Library/MediaFolders", "/Users/" + ninaID + "/Views", "/Items/" + e.ids.MovieBig + "/Images"} {
-		if raw := get(p, nil, as...); strings.Contains(raw, e.k.Root) {
-			t.Fatalf("nina %s: caminho vazou: %s", p, raw)
-		}
+	get("/Users/"+ninaID+"/Items/"+e.ids.MovieBig, &it, as...)
+	if !strings.HasPrefix(it.Path, movies) {
+		t.Fatalf("nina: Path do item sumiu: %q", it.Path)
 	}
 }

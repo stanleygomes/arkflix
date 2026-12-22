@@ -53,10 +53,7 @@ func topKind(lib string) string {
 func (c *rc) viewDto(v view) itemDto {
 	d := newItemDto(c.s.serverID)
 	d.Name, d.Id, d.Type, d.CollectionType = v.Name, v.ID, "CollectionFolder", v.Collection
-	d.SortName, d.IsFolder, d.ParentId = strings.ToLower(v.Name), true, rootID
-	if c.seesPaths() {
-		d.Path = v.Path
-	}
+	d.SortName, d.IsFolder, d.ParentId, d.Path = strings.ToLower(v.Name), true, rootID, v.Path
 	d.LocationType, d.DisplayPreferencesId, d.Etag = "FileSystem", v.ID, v.ID[:16]
 	if t := c.tag(c.viewImage(v)); t != "" {
 		d.ImageTags["Primary"] = t

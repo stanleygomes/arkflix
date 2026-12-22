@@ -37,8 +37,9 @@ type rc struct {
 	memo   map[string]*store.Item
 }
 
-// seesPaths diz se a resposta pode levar caminho do disco: só pro admin,
-// que é quem usa (painel de bibliotecas, detalhe do item no web).
+// seesPaths diz se /Library/VirtualFolders pode levar os caminhos: só pro
+// admin. O Path dos itens continua pra todos, como no Jellyfin, porque há
+// cliente que toca o arquivo direto pelo caminho (Kodi no modo nativo).
 func (c *rc) seesPaths() bool { return c.user != nil && c.user.Admin }
 
 // uid é o usuário cujo estado (favorito, onde parou) vale na resposta.
