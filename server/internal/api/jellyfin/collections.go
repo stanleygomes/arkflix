@@ -156,16 +156,25 @@ func (s *Server) boxItems(c *rc, b box) {
 		q.in("i.kind", kinds)
 	}
 	c.filters(&q)
+	// com SortBy, na ordem pedida; sem, na ordem da coleção
+	q.order = c.sortOrder()
 	rows, _, err := c.run(q)
 	if err != nil {
 		c.err(err)
+		return
+	}
+	out := []itemDto{}
+	if q.order != nil {
+		for _, r := range rows {
+			out = append(out, c.dto(r.it, r.ud))
+		}
+		c.json(page(out, c))
 		return
 	}
 	byID := map[string]row{}
 	for _, r := range rows {
 		byID[r.it.ID] = r
 	}
-	out := []itemDto{}
 	for _, id := range b.ids {
 		if r, ok := byID[id]; ok {
 			out = append(out, c.dto(r.it, r.ud))

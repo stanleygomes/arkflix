@@ -74,3 +74,17 @@ func TestCollections(t *testing.T) {
 		t.Fatalf("pôr em apagada: %d", code)
 	}
 }
+
+// Itens da coleção na ordem pedida (o web pede SortBy=PremiereDate); sem
+// SortBy, na ordem da coleção.
+func TestCollectionItemsSort(t *testing.T) {
+	e := setup(t)
+	var created struct{ Id string }
+	if code := e.call("POST", "/Collections?name=Saga&ids="+e.ids.MovieBig+","+e.ids.MoviePixel, nil, &created); code != 200 {
+		t.Fatalf("criar: %d", code)
+	}
+	base := "/Items?Recursive=true&IncludeItemTypes=Movie,Series&ParentId=" + created.Id
+	eq(t, "ordem da coleção", joined(names(e.list(base).Items)), "O Grande Teste|Curta Pixel")
+	eq(t, "lançamento", joined(names(e.list(base+"&SortBy=PremiereDate&SortOrder=Ascending").Items)), "Curta Pixel|O Grande Teste")
+	eq(t, "nome desc", joined(names(e.list(base+"&SortBy=SortName&SortOrder=Descending").Items)), "O Grande Teste|Curta Pixel")
+}
