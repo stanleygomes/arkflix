@@ -32,6 +32,12 @@ type remoteState struct {
 	conn    *remoteConn
 	roms    []romm.Rom
 	updated int64
+
+	// atualização da lista em andamento: de qual ligação, como parar e se
+	// tem de rodar de novo (trocou de perfil ou de servidor no meio)
+	refreshing *remoteConn
+	stop       context.CancelFunc
+	again      bool
 }
 
 type remoteConn struct {
@@ -272,52 +278,101 @@ func (s *Service) RefreshRemote() error {
 	return nil
 }
 
+// startRemoteRefresh pede a lista do servidor ligado agora. Se uma lista de
+// outra ligação (outro perfil ou servidor) ainda está chegando, ela para e a
+// desta roda logo depois; da mesma ligação, não pede de novo (false).
 func (s *Service) startRemoteRefresh() bool {
-	return s.runTask("remote", "Jogos do servidor", func(progress func(float64)) (string, error) {
-		c, conn := s.remote.client()
-		if c == nil {
-			return "", errors.New("nenhum servidor ligado")
+	r := s.remote
+	r.mu.Lock()
+	if r.stop != nil {
+		stale := r.refreshing != r.conn
+		if stale {
+			r.again = true
+			r.stop()
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		defer cancel()
-		roms, err := c.Roms(ctx)
-		if err != nil {
-			return "", err
-		}
-		now := time.Now().Unix()
-		// a lista só vale pra ligação que a pediu: desligou ou trocou de
-		// perfil no meio, descarta (senão os jogos remotos voltam)
-		s.remote.mu.Lock()
-		if s.remote.conn != conn {
-			s.remote.mu.Unlock()
-			return "lista descartada: o servidor mudou", nil
-		}
-		err = writePrivate(filepath.Join(s.remote.dir, "catalog.json"), remoteCatalog{Updated: now, Roms: roms})
-		if err == nil {
-			s.remote.roms, s.remote.updated = roms, now
-		}
-		s.remote.mu.Unlock()
-		if err != nil {
-			return "", err
-		}
-		for i, r := range roms {
-			if cur, _ := s.remote.snapshot(); cur != conn {
-				return "lista descartada: o servidor mudou", nil
+		r.mu.Unlock()
+		return stale
+	}
+	conn := r.conn
+	rctx, stop := context.WithCancel(context.Background())
+	r.refreshing, r.stop, r.again = conn, stop, false
+	r.mu.Unlock()
+	started := s.runTaskThen("remote", "Jogos do servidor", func(tctx context.Context, progress func(float64)) (string, error) {
+		defer context.AfterFunc(tctx, stop)()
+		return s.refreshRemote(rctx, conn, progress)
+	}, func() {
+		stop()
+		r.mu.Lock()
+		again := r.again
+		r.refreshing, r.stop, r.again = nil, nil, false
+		r.mu.Unlock()
+		if again {
+			if cur, _ := r.snapshot(); cur != nil {
+				s.startRemoteRefresh()
 			}
-			if dest := s.remote.cover(r.ID); r.Cover != "" {
-				if _, err := os.Stat(dest); err != nil {
-					if err := c.Cover(ctx, r.Cover, dest); err != nil {
-						log.Printf("capa do servidor (%s): %v", r.Name, err)
-					}
+		}
+	})
+	if !started {
+		stop()
+		r.mu.Lock()
+		r.refreshing, r.stop = nil, nil
+		r.mu.Unlock()
+	}
+	return started
+}
+
+// refreshRemote baixa a lista e as capas do servidor da ligação conn.
+func (s *Service) refreshRemote(parent context.Context, conn *remoteConn, progress func(float64)) (string, error) {
+	const discarded = "lista descartada: o servidor mudou"
+	c, cur := s.remote.client()
+	if c == nil {
+		return "", errors.New("nenhum servidor ligado")
+	}
+	if cur != conn {
+		return discarded, nil
+	}
+	ctx, cancel := context.WithTimeout(parent, 5*time.Minute)
+	defer cancel()
+	roms, err := c.Roms(ctx)
+	if err != nil {
+		if now, _ := s.remote.snapshot(); now != conn {
+			return discarded, nil
+		}
+		return "", err
+	}
+	now := time.Now().Unix()
+	// a lista só vale pra ligação que a pediu: desligou ou trocou de
+	// perfil no meio, descarta (senão os jogos remotos voltam)
+	s.remote.mu.Lock()
+	if s.remote.conn != conn {
+		s.remote.mu.Unlock()
+		return discarded, nil
+	}
+	err = writePrivate(filepath.Join(s.remote.dir, "catalog.json"), remoteCatalog{Updated: now, Roms: roms})
+	if err == nil {
+		s.remote.roms, s.remote.updated = roms, now
+	}
+	s.remote.mu.Unlock()
+	if err != nil {
+		return "", err
+	}
+	for i, r := range roms {
+		if cur, _ := s.remote.snapshot(); cur != conn {
+			return discarded, nil
+		}
+		if dest := s.remote.cover(r.ID); r.Cover != "" {
+			if _, err := os.Stat(dest); err != nil {
+				if err := c.Cover(ctx, r.Cover, dest); err != nil {
+					log.Printf("capa do servidor (%s): %v", r.Name, err)
 				}
 			}
-			progress(float64(i+1) / float64(len(roms)))
 		}
-		s.scan()
-		s.opt.Emitter.Emit("library", s.views())
-		s.syncBiosLater() // a BIOS que a pessoa subiu no RomM chega sozinha
-		return fmt.Sprintf("%d jogos no servidor", s.RemoteStatus().Games), nil
-	})
+		progress(float64(i+1) / float64(len(roms)))
+	}
+	s.scan()
+	s.opt.Emitter.Emit("library", s.views())
+	s.syncBiosLater() // a BIOS que a pessoa subiu no RomM chega sozinha
+	return fmt.Sprintf("%d jogos no servidor", s.RemoteStatus().Games), nil
 }
 
 func humanSize(n int64) string {

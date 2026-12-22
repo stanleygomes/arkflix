@@ -975,6 +975,12 @@ func (s *Service) runTask(id, label string, fn func(progress func(float64)) (str
 // runTaskCtx é o runTask cancelável: CancelTask(id) cancela o ctx e o fim
 // chega como "cancelled".
 func (s *Service) runTaskCtx(id, label string, fn func(ctx context.Context, progress func(float64)) (string, error)) bool {
+	return s.runTaskThen(id, label, fn, nil)
+}
+
+// runTaskThen é o runTaskCtx que chama then quando a tarefa já saiu da
+// lista (then pode começar outra com o mesmo id).
+func (s *Service) runTaskThen(id, label string, fn func(ctx context.Context, progress func(float64)) (string, error), then func()) bool {
 	s.mu.Lock()
 	if _, busy := s.tasks[id]; busy {
 		s.mu.Unlock()
@@ -1000,6 +1006,9 @@ func (s *Service) runTaskCtx(id, label string, fn func(ctx context.Context, prog
 			ev.State, ev.Message = "error", err.Error()
 		}
 		s.opt.Emitter.Emit("task", ev)
+		if then != nil {
+			then()
+		}
 	}()
 	return true
 }

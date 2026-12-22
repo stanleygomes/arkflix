@@ -260,3 +260,67 @@ func TestOfflineStatesGoUpLater(t *testing.T) {
 		t.Fatalf("reenviou o que já subiu: %v", up[before:])
 	}
 }
+
+// Trocou de perfil com a lista do RomM do outro perfil ainda chegando: a
+// atualização velha não pode segurar a vaga e pular a do perfil novo.
+func TestProfileSwitchDuringRefresh(t *testing.T) {
+	h := setup(t)
+	fakeA, fakeB := fixture.NewFakeRomM(), fixture.NewFakeRomM()
+	var gate atomic.Bool
+	hold := make(chan struct{})
+	srvA := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if gate.Load() && r.URL.Path == "/api/roms" {
+			select {
+			case <-hold:
+			case <-r.Context().Done():
+			}
+			return
+		}
+		fakeA.ServeHTTP(w, r)
+	}))
+	defer srvA.Close()
+	defer close(hold) // antes do Close, que espera o pedido preso
+	var listsB atomic.Int32
+	srvB := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/roms" {
+			listsB.Add(1)
+		}
+		fakeB.ServeHTTP(w, r)
+	}))
+	defer srvB.Close()
+
+	if _, err := h.svc.ConnectRemote(srvA.URL, "stanley", "senha123"); err != nil {
+		t.Fatal(err)
+	}
+	h.rec.waitTask(t, "remote")
+	bia, _ := h.svc.CreateProfile("Bia", "cat", profiles.Colors[0])
+	h.rec.reset()
+	h.svc.SelectProfile(bia.ID, "")
+	h.rec.waitTask(t, "remote")
+	h.rec.reset()
+	if _, err := h.svc.ConnectRemote(srvB.URL, "stanley", "senha123"); err != nil {
+		t.Fatal(err)
+	}
+	h.rec.waitTask(t, "remote")
+
+	gate.Store(true)
+	h.rec.reset()
+	h.svc.SelectProfile(profiles.Main, "") // lista do A fica presa
+	time.Sleep(100 * time.Millisecond)
+	before := listsB.Load()
+	h.svc.SelectProfile(bia.ID, "")
+	deadline := time.Now().Add(5 * time.Second)
+	for listsB.Load() == before && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if listsB.Load() == before {
+		t.Fatal("a lista do RomM da Bia não foi pedida depois da troca")
+	}
+	for time.Now().Before(deadline) {
+		if s := h.svc.RemoteStatus(); s.Games == 3 && strings.HasPrefix(s.Base, srvB.URL) {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("catálogo da Bia: %+v", h.svc.RemoteStatus())
+}
