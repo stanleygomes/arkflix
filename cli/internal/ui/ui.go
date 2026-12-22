@@ -13,6 +13,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
+	"github.com/charmbracelet/x/term"
 )
 
 // Style liga ou desliga a cor (fora de terminal, tudo sai sem código ANSI).
@@ -48,11 +49,9 @@ func New(w io.Writer) Style {
 // IsTerminal: o arquivo é um terminal (stdin, stdout ou stderr de verdade).
 func IsTerminal(f any) bool {
 	file, ok := f.(*os.File)
-	if !ok {
-		return false
-	}
-	info, err := file.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
+	// ModeCharDevice não basta: /dev/null (stdin de cron, systemd, ssh -n)
+	// também é dispositivo de caractere, e o huh quebra nele.
+	return ok && term.IsTerminal(file.Fd())
 }
 
 // Palette: as cores do app (web/src/styles/theme.css), claro e escuro.

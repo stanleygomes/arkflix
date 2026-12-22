@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -18,5 +19,16 @@ func TestWidthAndBox(t *testing.T) {
 	}
 	if (Style{}).Banner() != "" || (Style{}).Bold("x") != "x" {
 		t.Error("sem cor, sem ANSI")
+	}
+}
+
+func TestDevNullIsNotATerminal(t *testing.T) {
+	null, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Skip(err)
+	}
+	defer null.Close()
+	if IsTerminal(null) {
+		t.Error("/dev/null (stdin de cron) não é terminal")
 	}
 }
