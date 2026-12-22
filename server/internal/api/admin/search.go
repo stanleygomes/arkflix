@@ -35,8 +35,10 @@ func (a *api) search(w http.ResponseWriter, r *http.Request, _ *auth.User) {
 		where = append(where, "i.kind IN ('movie','series','artist','album','rom')")
 	}
 	if s := strings.TrimSpace(q.Get("q")); s != "" {
-		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.ToLower(s)) + "%"
-		where = append(where, `(LOWER(i.name) LIKE ? ESCAPE '\' OR LOWER(i.artist) LIKE ? ESCAPE '\' OR LOWER(i.album) LIKE ? ESCAPE '\')`)
+		// fold: sem acento e minúsculo também fora do ASCII (o LOWER do SQLite só
+		// mexe em A-Z, então "serie" não achava "Série")
+		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(store.Fold(s)) + "%"
+		where = append(where, `(fold(i.name) LIKE ? ESCAPE '\' OR fold(i.artist) LIKE ? ESCAPE '\' OR fold(i.album) LIKE ? ESCAPE '\')`)
 		args = append(args, like, like, like)
 	}
 	if p := q.Get("parent"); p != "" {

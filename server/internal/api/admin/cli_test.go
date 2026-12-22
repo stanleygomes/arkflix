@@ -1,6 +1,7 @@
 package admin_test
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
@@ -115,6 +116,13 @@ func TestAPISearchAndDetail(t *testing.T) {
 		t.Error("% devia ser literal")
 	}
 	e.must(400, "GET", "/api/v1/items?kind=nada", e.nina, nil, nil)
+	// sem acento e sem diferenciar maiúscula fora do ASCII
+	for _, q := range []string{"serie", "SÉRIE"} {
+		e.must(200, "GET", "/api/v1/items?kind=series&q="+url.QueryEscape(q), e.nina, nil, &res)
+		if res.Total != 1 || res.Items[0].ID != e.ids.Series {
+			t.Errorf("busca %q: %+v", q, res)
+		}
+	}
 
 	var det map[string]any
 	e.must(200, "GET", "/api/v1/items/"+e.ids.Series, e.nina, nil, &det)
