@@ -10,7 +10,7 @@ import {
   GamesError,
   getCollection,
   getCollections,
-  getRoms,
+  getAllRoms,
   getSession,
   getStats,
   getTasks,
@@ -119,7 +119,7 @@ function CollectionHeader({ c, editable }: { c: Collection; editable: boolean })
 function CollectionGames({ collection }: { collection: Collection }) {
   const q = useQuery({
     queryKey: ['games', 'roms', `c${collection.id}`, collection.rom_ids.length],
-    queryFn: () => getRoms({ collectionId: collection.id }),
+    queryFn: () => getAllRoms({ collectionId: collection.id }),
   })
   const roms = q.data?.items ?? []
   if (q.isLoading) return <GridSkeleton />
