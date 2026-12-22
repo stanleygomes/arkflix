@@ -2,6 +2,7 @@ package fixture
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"image/color"
@@ -268,6 +269,8 @@ func (f *FakeRomM) serveRom(w http.ResponseWriter, r *http.Request, parts []stri
 		slow := f.Slow
 		f.mu.Unlock()
 		if ok {
+			// como o nginx do RomM: ETag do conteúdo (If-Range confere com ela)
+			w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(data)))
 			var out http.ResponseWriter = w
 			if slow > 0 {
 				out = slowWriter{w, r, slow}
@@ -349,4 +352,38 @@ func (f *FakeRomM) PutFirmware(platform, name string, data []byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.firmware = append(f.firmware, fakeFirmware{platform, name, data})
+}
+
+// CutOnce derruba a conexão do primeiro download cujo caminho contém path
+// depois de n bytes do corpo (queda de rede no meio do download).
+func CutOnce(h http.Handler, path string, n int) http.Handler {
+	var once sync.Once
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cut := false
+		if strings.Contains(r.URL.Path, path) {
+			once.Do(func() { cut = true })
+		}
+		if !cut {
+			h.ServeHTTP(w, r)
+			return
+		}
+		h.ServeHTTP(&cutWriter{ResponseWriter: w, left: n}, r)
+	})
+}
+
+type cutWriter struct {
+	http.ResponseWriter
+	left int
+}
+
+func (w *cutWriter) Write(p []byte) (int, error) {
+	if len(p) <= w.left {
+		w.left -= len(p)
+		return w.ResponseWriter.Write(p)
+	}
+	w.ResponseWriter.Write(p[:w.left])
+	if fl, ok := w.ResponseWriter.(http.Flusher); ok {
+		fl.Flush()
+	}
+	panic(http.ErrAbortHandler)
 }

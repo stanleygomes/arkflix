@@ -17,6 +17,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -30,6 +31,10 @@ var (
 	// ErrNotFound: o endereço não tem um RomM (404).
 	ErrNotFound = errors.New("Não achei um servidor de jogos nesse endereço")
 	ErrHost     = errors.New("endereço do servidor inválido")
+	// ErrBadName: nome ou caminho de arquivo que não dá pra gravar aqui.
+	ErrBadName = errors.New("nome de arquivo inválido")
+	// ErrExists: o jogo já está na pasta de destino.
+	ErrExists = errors.New("o jogo já existe")
 )
 
 // Account é o que fica guardado depois do login (nunca a senha).
@@ -151,6 +156,9 @@ func (c *Client) doHeader(ctx context.Context, method, p string, body io.Reader,
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		resp.Body.Close()
 		return nil, ErrAuth
+	}
+	if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable && hdr.Get("Range") != "" {
+		return resp, nil // quem pediu o Range decide (resume)
 	}
 	if resp.StatusCode >= 300 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
@@ -295,16 +303,74 @@ func (c *Client) Rom(ctx context.Context, id int) (Rom, error) {
 // PartPath é onde fica o download pela metade do jogo (arquivo ou pasta).
 func PartPath(dir string, r Rom) (string, error) {
 	if r.FsName == "" || strings.ContainsAny(r.FsName, `/\`) || r.FsName == "." || r.FsName == ".." {
-		return "", fmt.Errorf("nome de jogo inválido: %q", r.FsName)
+		return "", fmt.Errorf("%w: %q", ErrBadName, r.FsName)
 	}
 	return filepath.Join(dir, r.FsName) + ".part", nil
 }
 
+// metaPath: arquivo oculto ao lado do .part com o validador (ETag ou
+// Last-Modified) de cada arquivo baixado pela metade.
+func metaPath(part string) string {
+	return filepath.Join(filepath.Dir(part), "."+filepath.Base(part)+".json")
+}
+
+// RemovePart apaga o download pela metade do jogo (o .part e o validador).
+func RemovePart(dir string, r Rom) error {
+	part, err := PartPath(dir, r)
+	if err != nil {
+		return err
+	}
+	os.Remove(metaPath(part))
+	return os.RemoveAll(part)
+}
+
+// partMeta guarda o validador de cada arquivo do .part ("" = arquivo único;
+// senão o caminho dentro da pasta). Sem validador não dá pra saber se o que
+// já baixou é do mesmo arquivo do servidor: recomeça do zero.
+type partMeta struct {
+	file string
+	v    map[string]string
+}
+
+func loadMeta(part string) *partMeta {
+	m := &partMeta{file: metaPath(part), v: map[string]string{}}
+	if b, err := os.ReadFile(m.file); err == nil {
+		json.Unmarshal(b, &m.v)
+	}
+	return m
+}
+
+func (m *partMeta) set(key, val string) error {
+	if m.v[key] == val {
+		return nil
+	}
+	if val == "" {
+		delete(m.v, key)
+	} else {
+		m.v[key] = val
+	}
+	b, err := json.Marshal(m.v)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(m.file, b, 0o644)
+}
+
+// validator: o que identifica esta versão do arquivo no servidor (pro
+// If-Range). ETag fraca não vale pra Range; aí fica o Last-Modified.
+func validator(h http.Header) string {
+	if et := h.Get("ETag"); et != "" && !strings.HasPrefix(et, "W/") {
+		return et
+	}
+	return h.Get("Last-Modified")
+}
+
 // Download baixa o jogo pra dir/<FsName> (arquivo ou pasta). Grava em .part e
 // só renomeia no fim: download pela metade nunca vira jogo na biblioteca.
-// Se o .part já existe (download pausado), continua de onde parou: arquivo
-// único pede o resto com Range; jogo com vários arquivos pula os completos.
-// Em erro o .part fica (dá pra continuar); quem desiste apaga (PartPath).
+// Se o .part já existe (download pausado), continua de onde parou: cada
+// arquivo pede o resto com Range e If-Range (o validador fica num arquivo
+// oculto ao lado do .part); jogo com vários arquivos pula os completos.
+// Em erro o .part fica (dá pra continuar); quem desiste apaga (RemovePart).
 func (c *Client) Download(ctx context.Context, r Rom, dir string, progress func(done, total int64)) (string, error) {
 	part, err := PartPath(dir, r)
 	if err != nil {
@@ -312,7 +378,7 @@ func (c *Client) Download(ctx context.Context, r Rom, dir string, progress func(
 	}
 	dest := strings.TrimSuffix(part, ".part")
 	if _, err := os.Stat(dest); err == nil {
-		return "", fmt.Errorf("já existe %s", dest)
+		return "", fmt.Errorf("%w: %s", ErrExists, dest)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
@@ -326,16 +392,18 @@ func (c *Client) Download(ctx context.Context, r Rom, dir string, progress func(
 	}
 	if !r.Multi {
 		if st, err := os.Stat(part); err == nil && st.IsDir() {
-			os.RemoveAll(part) // sobra de outro formato: recomeça
+			RemovePart(dir, r) // sobra de outro formato: recomeça
 		}
-		if err := c.resume(ctx, fmt.Sprintf("/api/roms/%d/content/%s", r.ID, url.PathEscape(r.FsName)), part, r.Size, count); err != nil {
+		meta := loadMeta(part)
+		if err := c.resume(ctx, fmt.Sprintf("/api/roms/%d/content/%s", r.ID, url.PathEscape(r.FsName)), part, r.Size, meta, "", count); err != nil {
 			return "", err
 		}
-		return dest, os.Rename(part, dest)
+		return dest, finish(part, dest)
 	}
 	if st, err := os.Stat(part); err == nil && !st.IsDir() {
-		os.Remove(part)
+		RemovePart(dir, r)
 	}
+	meta := loadMeta(part)
 	// file_path é relativo à biblioteca: roms/<console>/<jogo> no padrão,
 	// mas o RomM também monta <console>/roms/<jogo>; vale o fs_path do jogo
 	dirOf := r.FsDir
@@ -349,17 +417,27 @@ func (c *Client) Download(ctx context.Context, r Rom, dir string, progress func(
 		inside = inside && (rel == "" || strings.HasPrefix(rel, "/"))
 		target := filepath.Join(part, filepath.FromSlash(rel), f.Name)
 		if !inside || f.Name == "" || f.Name == ".." || strings.ContainsAny(f.Name, `/\`) || !strings.HasPrefix(target, part+string(filepath.Separator)) {
-			os.RemoveAll(part)
-			return "", fmt.Errorf("caminho de arquivo inválido no servidor: %s/%s", f.Path, f.Name)
+			RemovePart(dir, r)
+			return "", fmt.Errorf("%w no servidor: %s/%s", ErrBadName, f.Path, f.Name)
 		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return "", err
 		}
-		if err := c.resume(ctx, fmt.Sprintf("/api/roms/%d/files/content/%s", f.ID, url.PathEscape(f.Name)), target, f.Size, count); err != nil {
+		key := path.Join(rel, f.Name)
+		if err := c.resume(ctx, fmt.Sprintf("/api/roms/%d/files/content/%s", f.ID, url.PathEscape(f.Name)), target, f.Size, meta, key, count); err != nil {
 			return "", err
 		}
 	}
-	return dest, os.Rename(part, dest)
+	return dest, finish(part, dest)
+}
+
+// finish troca o .part pelo jogo e apaga o validador.
+func finish(part, dest string) error {
+	if err := os.Rename(part, dest); err != nil {
+		return err
+	}
+	os.Remove(metaPath(part))
+	return nil
 }
 
 type counter struct {
@@ -436,33 +514,43 @@ func (c *Client) fetch(ctx context.Context, p, dest string, add func(int64)) err
 
 // resume baixa p pra dest continuando o que já está lá (want = tamanho
 // final, 0 = desconhecido). O RomM serve o arquivo pelo nginx
-// (X-Accel-Redirect), que aceita Range; se o servidor ignorar o Range e
-// responder 200 com o arquivo inteiro, recomeça do zero.
-func (c *Client) resume(ctx context.Context, p, dest string, want int64, add func(int64)) error {
+// (X-Accel-Redirect), que aceita Range. O Range vai sempre com If-Range e o
+// validador guardado em meta[key]: se o arquivo mudou no servidor (mesmo com
+// o mesmo tamanho), ele responde 200 com o arquivo inteiro e recomeça do
+// zero, em vez de colar o fim do arquivo novo no começo do velho.
+func (c *Client) resume(ctx context.Context, p, dest string, want int64, meta *partMeta, key string, add func(int64)) error {
 	var have int64
 	if st, err := os.Stat(dest); err == nil && st.Mode().IsRegular() {
 		have = st.Size()
 	}
-	if want > 0 && have == want {
-		add(have) // já completo (jogo com vários arquivos pausado no seguinte)
-		return nil
+	val := meta.v[key]
+	if val == "" || (want > 0 && have > want) {
+		have = 0 // sem como conferir o que já tem: recomeça
 	}
-	if want > 0 && have > want {
-		have = 0
-	}
-	var hdr http.Header
-	if have > 0 {
-		hdr = http.Header{"Range": {fmt.Sprintf("bytes=%d-", have)}}
-	}
-	resp, err := c.doHeader(ctx, http.MethodGet, p, nil, hdr)
+	resp, err := c.rangeGet(ctx, p, have, val)
 	if err != nil {
 		return err
+	}
+	if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable {
+		resp.Body.Close()
+		if want > 0 && have == want {
+			add(have) // já completo e igual ao do servidor
+			return nil
+		}
+		if resp, err = c.rangeGet(ctx, p, 0, ""); err != nil {
+			return err
+		}
 	}
 	defer resp.Body.Close()
 	flag := os.O_CREATE | os.O_WRONLY | os.O_TRUNC
 	if have > 0 && resp.StatusCode == http.StatusPartialContent {
+		if start, ok := rangeStart(resp.Header.Get("Content-Range")); !ok || start != have {
+			return fmt.Errorf("o servidor mandou outro pedaço do arquivo (%s)", resp.Header.Get("Content-Range"))
+		}
 		flag = os.O_CREATE | os.O_WRONLY | os.O_APPEND
 		add(have)
+	} else if err := meta.set(key, validator(resp.Header)); err != nil {
+		return err
 	}
 	f, err := os.OpenFile(dest, flag, 0o644)
 	if err != nil {
@@ -473,6 +561,30 @@ func (c *Client) resume(ctx context.Context, p, dest string, want int64, add fun
 		err = cerr
 	}
 	return err
+}
+
+// rangeGet pede p a partir de from (0 = inteiro), só se ainda for a versão
+// val. 416 volta como resposta: com If-Range válido, é o arquivo já completo.
+func (c *Client) rangeGet(ctx context.Context, p string, from int64, val string) (*http.Response, error) {
+	var hdr http.Header
+	if from > 0 {
+		hdr = http.Header{"Range": {fmt.Sprintf("bytes=%d-", from)}, "If-Range": {val}}
+	}
+	return c.doHeader(ctx, http.MethodGet, p, nil, hdr)
+}
+
+// rangeStart lê o início de "bytes <início>-<fim>/<total>".
+func rangeStart(cr string) (int64, bool) {
+	spec, ok := strings.CutPrefix(cr, "bytes ")
+	if !ok {
+		return 0, false
+	}
+	first, _, ok := strings.Cut(spec, "-")
+	if !ok {
+		return 0, false
+	}
+	n, err := strconv.ParseInt(first, 10, 64)
+	return n, err == nil
 }
 
 // Assets lista os saves ou states do usuário pra um jogo.

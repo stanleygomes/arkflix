@@ -187,15 +187,11 @@ func (s *Service) dlDir(it *dlItem) (string, error) {
 	return filepath.Join(dest, it.System), nil
 }
 
-// dlDiscard apaga o download pela metade (só o .part do jogo, dentro da
-// pasta de importação).
+// dlDiscard apaga o download pela metade (só o .part do jogo e o validador
+// dele, dentro da pasta de importação).
 func (s *Service) dlDiscard(it *dlItem) {
-	dir, err := s.dlDir(it)
-	if err != nil {
-		return
-	}
-	if part, err := romm.PartPath(dir, romm.Rom{FsName: it.FsName}); err == nil {
-		os.RemoveAll(part)
+	if dir, err := s.dlDir(it); err == nil {
+		romm.RemovePart(dir, romm.Rom{FsName: it.FsName})
 	}
 }
 

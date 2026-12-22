@@ -136,22 +136,31 @@ func TestDownloadResumeMultiAndLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// pausado no meio do .bin: o .cue completo é pulado e o .bin continua com Range
+	// a rede cai no meio do .bin: o .cue completo é pulado (o servidor
+	// confirma que é o mesmo) e o .bin continua com Range
+	cut := httptest.NewServer(fixture.CutOnce(fake, ".bin", 4))
+	defer cut.Close()
+	cc := &romm.Client{Base: cut.URL, Token: "token-do-app"}
 	dir := filepath.Join(t.TempDir(), "psx")
-	part := filepath.Join(dir, "Spyro the Dragon (USA).part")
-	os.MkdirAll(part, 0o755)
-	os.WriteFile(filepath.Join(part, "Spyro the Dragon (USA).cue"), []byte("FILE \"Spyro the Dragon (USA).bin\" BINARY\n"), 0o644)
-	os.WriteFile(filepath.Join(part, "Spyro the Dragon (USA).bin"), []byte("PSX-"), 0o644)
+	if _, err := cc.Download(ctx, spyro, dir, nil); err == nil {
+		t.Fatal("queda de rede devia dar erro")
+	}
+	if data, _ := os.ReadFile(filepath.Join(dir, "Spyro the Dragon (USA).part", "Spyro the Dragon (USA).bin")); string(data) != "PSX-" {
+		t.Fatalf("o .part guarda o que chegou: %q", data)
+	}
 	var last int64
-	path, err := c.Download(ctx, spyro, dir, func(done, total int64) { last = done })
+	path, err := cc.Download(ctx, spyro, dir, func(done, total int64) { last = done })
 	if err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(filepath.Join(path, "Spyro the Dragon (USA).bin")); string(data) != "PSX-DISCO" {
 		t.Fatalf("retomada: %q", data)
 	}
-	if r := fake.Ranges(); len(r) != 1 || r[0] != "bytes=4-" {
-		t.Fatalf("só o .bin pede o resto: %v", r)
+	if r := fake.Ranges(); len(r) != 2 || r[1] != "bytes=4-" {
+		t.Fatalf("o .cue só confere e o .bin pede o resto: %v", r)
+	}
+	if hidden, _ := filepath.Glob(filepath.Join(dir, ".*")); len(hidden) != 0 {
+		t.Fatalf("o validador some no fim: %v", hidden)
 	}
 	if last != spyro.Size {
 		t.Fatalf("progresso conta o que já tinha: %d de %d", last, spyro.Size)
@@ -213,5 +222,33 @@ func TestDownloadMultiOtherStructure(t *testing.T) {
 	rom.Files = []romm.File{{ID: 21, Name: "x.cue", Path: "psx/roms/Outro"}}
 	if _, err := c.Download(context.Background(), rom, filepath.Join(t.TempDir(), "psx"), nil); err == nil {
 		t.Fatal("arquivo fora da pasta do jogo devia ser recusado")
+	}
+}
+
+// O jogo foi trocado no servidor por outro do mesmo tamanho entre a queda e a
+// retomada: o If-Range faz o servidor mandar o arquivo novo inteiro, em vez de
+// colar o fim do novo no começo do velho.
+func TestDownloadResumeServerChanged(t *testing.T) {
+	fake := fixture.NewFakeRomM()
+	fake.SetRom(1, []byte(strings.Repeat("A", 4096)))
+	srv := httptest.NewServer(fixture.CutOnce(fake, "/content/", 1000))
+	defer srv.Close()
+	ctx := context.Background()
+	c := &romm.Client{Base: srv.URL, Token: "token-do-app"}
+	dkc, err := c.Rom(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "snes")
+	if _, err := c.Download(ctx, dkc, dir, nil); err == nil {
+		t.Fatal("queda de rede devia dar erro")
+	}
+	fake.SetRom(1, []byte(strings.Repeat("B", 4096)))
+	path, err := c.Download(ctx, dkc, dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); string(data) != strings.Repeat("B", 4096) {
+		t.Fatalf("arquivo misturado: %d A, %d B", strings.Count(string(data), "A"), strings.Count(string(data), "B"))
 	}
 }
