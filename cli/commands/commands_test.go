@@ -199,3 +199,19 @@ func TestServerUsersAndPasswordUseConfiguredContainer(t *testing.T) {
 		}
 	}
 }
+
+func TestCorruptConfigIsReported(t *testing.T) {
+	a, f, _, errb := newApp(t, nil)
+	if err := os.WriteFile(a.CfgPath, []byte("{quebrado"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"config", "show"}, {"library"}} {
+		errb.Reset()
+		if code := Execute(a, args); code != app.ExitError || !strings.Contains(errb.String(), "inválido") {
+			t.Errorf("%v: exit %d: %s", args, code, errb)
+		}
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("não devia rodar nada com a config quebrada: %v", f.calls)
+	}
+}

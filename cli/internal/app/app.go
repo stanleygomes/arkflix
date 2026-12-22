@@ -53,8 +53,9 @@ type App struct {
 	Desktop bool
 	// JSON: saída em JSON pra máquina (--json ou ARKFLIX_JSON=1): resultado no
 	// stdout, erro como {"error": ...} no stderr, nada de cor nem pergunta.
-	JSON bool
-	cfg  *config.Config // carregada sob demanda
+	JSON   bool
+	cfg    *config.Config // carregada sob demanda
+	cfgErr error          // cli.json existe mas não deu pra ler
 }
 
 // New: o App de verdade (terminal, processos do sistema, config do usuário).
@@ -93,6 +94,9 @@ func (a *App) Config() *config.Config {
 			a.cfg = c
 		} else {
 			a.cfg = config.Default()
+			if !errors.Is(err, os.ErrNotExist) {
+				a.cfgErr = err
+			}
 		}
 	}
 	return a.cfg
@@ -126,6 +130,9 @@ func (a *App) NeedServer() (*config.Config, error) {
 // NeedMediaRoot: a raiz do HD configurada e existindo.
 func (a *App) NeedMediaRoot() (string, error) {
 	root := a.Config().MediaRoot
+	if a.cfgErr != nil {
+		return "", a.cfgErr
+	}
 	if root == "" {
 		return "", errors.New("HD não configurado: arkflix config set media_root /caminho/do/hd")
 	}

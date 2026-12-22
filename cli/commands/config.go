@@ -47,8 +47,10 @@ arkflix config path                    # onde fica o arquivo`,
 		Short: "mostra a configuração e testa o servidor e o HD",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			if _, err := os.Stat(a.CfgPath); err != nil {
+			if _, err := config.Load(a.CfgPath); errors.Is(err, os.ErrNotExist) {
 				return fmt.Errorf("ainda não configurado: rode `arkflix config`")
+			} else if err != nil {
+				return err // cli.json quebrado: não finge que é o padrão
 			}
 			return a.Print(configShow(a), nil)
 		},
