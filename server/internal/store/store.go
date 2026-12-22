@@ -203,4 +203,8 @@ CREATE TABLE plays (
 );
 CREATE INDEX plays_user_at ON plays(user_id, at);
 CREATE INDEX plays_at ON plays(at);
-`}}
+`}, {Name: "core/003-stamps", SQL: NormalizeStampsSQL("users", "created_at", "last_login") +
+	NormalizeStampsSQL("tokens", "created_at", "last_used", "expires_at") +
+	NormalizeStampsSQL("items", "added_at", "updated_at") +
+	NormalizeStampsSQL("userdata", "last_played", "favorite_at") +
+	NormalizeStampsSQL("plays", "at")}}

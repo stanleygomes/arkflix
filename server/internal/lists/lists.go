@@ -40,7 +40,9 @@ CREATE TABLE lists_items (
   added_at TEXT NOT NULL
 );
 CREATE INDEX lists_items_list ON lists_items(list_id, pos);
-CREATE INDEX lists_items_item ON lists_items(item_id);`})
+CREATE INDEX lists_items_item ON lists_items(item_id);`},
+		store.Migration{Name: "lists/002-stamps", SQL: store.NormalizeStampsSQL("lists", "created_at", "updated_at") +
+			store.NormalizeStampsSQL("lists_items", "added_at")})
 }
 
 // List é uma lista (sem os itens).
@@ -260,7 +262,7 @@ func (s *Lists) Edit(ctx context.Context, listID string, fn func([]Entry) ([]Ent
 		if e.ID == "" {
 			e.ID = auth.RandomHex(16)
 		} else if !e.AddedAt.IsZero() {
-			added = e.AddedAt.Format(time.RFC3339Nano)
+			added = store.Stamp(e.AddedAt)
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO lists_items (entry, list_id, pos, item_id, added_at) VALUES (?,?,?,?,?)`,
 			e.ID, listID, pos, store.NormalizeID(e.ItemID), added); err != nil {

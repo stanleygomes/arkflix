@@ -46,13 +46,13 @@ func (s *Store) LogPlay(ctx context.Context, p Play) error {
 		}
 	}
 	res, err := s.DB.ExecContext(ctx, `INSERT INTO plays (at, user_id, item_id, kind, library, name, event, position, client)
-VALUES (?,?,?,?,?,?,?,?,?)`, p.At.UTC().Format(time.RFC3339Nano), p.UserID, p.ItemID, p.Kind, p.Library, p.Name, p.Event, p.Position, p.Client)
+VALUES (?,?,?,?,?,?,?,?,?)`, Stamp(p.At), p.UserID, p.ItemID, p.Kind, p.Library, p.Name, p.Event, p.Position, p.Client)
 	if err != nil {
 		return err
 	}
 	// limpa de vez em quando, não a cada play
 	if id, _ := res.LastInsertId(); id%500 == 0 {
-		_, err = s.DB.ExecContext(ctx, `DELETE FROM plays WHERE at < ?`, time.Now().Add(-PlaysKeep).UTC().Format(time.RFC3339Nano))
+		_, err = s.DB.ExecContext(ctx, `DELETE FROM plays WHERE at < ?`, Stamp(time.Now().Add(-PlaysKeep)))
 	}
 	return err
 }
@@ -80,7 +80,7 @@ FROM plays p LEFT JOIN users u ON u.id = p.user_id WHERE 1=1`
 	}
 	if !f.Since.IsZero() {
 		q += ` AND p.at >= ?`
-		args = append(args, f.Since.UTC().Format(time.RFC3339Nano))
+		args = append(args, Stamp(f.Since))
 	}
 	if f.Limit <= 0 {
 		f.Limit = 100

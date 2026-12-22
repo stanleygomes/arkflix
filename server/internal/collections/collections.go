@@ -31,7 +31,8 @@ CREATE TABLE collections_items (
   pos           INTEGER NOT NULL,
   PRIMARY KEY (collection_id, item_id)
 );
-CREATE INDEX collections_items_pos ON collections_items(collection_id, pos);`})
+CREATE INDEX collections_items_pos ON collections_items(collection_id, pos);`},
+		store.Migration{Name: "collections/002-stamps", SQL: store.NormalizeStampsSQL("collections", "created_at", "updated_at")})
 }
 
 // Collection é uma coleção (sem os itens).

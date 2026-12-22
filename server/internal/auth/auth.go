@@ -357,10 +357,10 @@ func (a *Auth) NewToken(ctx context.Context, t Token, prefix string, ttl time.Du
 	var exp any
 	if ttl > 0 {
 		t.Expires = t.Created.Add(ttl)
-		exp = t.Expires.Format(time.RFC3339Nano)
+		exp = store.Stamp(t.Expires)
 	}
 	_, err := a.st.DB.ExecContext(ctx, `INSERT INTO tokens (token, user_id, kind, name, client, device, device_id, version, created_at, expires_at)
-VALUES (?,?,?,?,?,?,?,?,?,?)`, t.Token, t.UserID, t.Kind, t.Name, t.Client, t.Device, t.DeviceID, t.Version, t.Created.Format(time.RFC3339Nano), exp)
+VALUES (?,?,?,?,?,?,?,?,?,?)`, t.Token, t.UserID, t.Kind, t.Name, t.Client, t.Device, t.DeviceID, t.Version, store.Stamp(t.Created), exp)
 	return t, err
 }
 

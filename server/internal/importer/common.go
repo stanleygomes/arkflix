@@ -311,7 +311,7 @@ func fmtTime(t time.Time) string {
 	if t.IsZero() {
 		t = time.Now()
 	}
-	return t.UTC().Format(time.RFC3339Nano)
+	return store.Stamp(t)
 }
 
 // openSQLite abre o banco da fonte só pra leitura (mode=ro + query_only):

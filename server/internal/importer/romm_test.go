@@ -114,7 +114,7 @@ func TestRomM(t *testing.T) {
 		Scan(&fp, &size, &created, &updated); err != nil {
 		t.Fatal(err)
 	}
-	if fp != filepath.ToSlash(rel) || size != int64(len("save do leo")) || created != "2025-02-01T10:00:00Z" || updated != "2025-02-03T10:00:00Z" {
+	if fp != filepath.ToSlash(rel) || size != int64(len("save do leo")) || created != "2025-02-01T10:00:00.000000000Z" || updated != "2025-02-03T10:00:00.000000000Z" {
 		t.Fatalf("%s %d %s %s", fp, size, created, updated)
 	}
 	// screenshot sem emulador

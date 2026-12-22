@@ -172,7 +172,7 @@ func parseTime(s string) time.Time {
 }
 
 // Now é o formato de data gravado no banco.
-func Now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
+func Now() string { return Stamp(time.Now()) }
 
 // Item busca pelo id (aceita GUID com hífen).
 func (s *Store) Item(ctx context.Context, id string) (*Item, error) {
@@ -240,7 +240,7 @@ ON CONFLICT(path) DO UPDATE SET id=excluded.id, kind=excluded.kind, library=excl
 
 func addedAt(it *Item) string {
 	if !it.AddedAt.IsZero() {
-		return it.AddedAt.UTC().Format(time.RFC3339Nano)
+		return Stamp(it.AddedAt)
 	}
 	return Now()
 }

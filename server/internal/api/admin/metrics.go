@@ -46,7 +46,7 @@ func (a *api) metrics(w http.ResponseWriter, r *http.Request, _ *auth.User) {
 		store.KindMovie, store.KindEpisode, store.KindTrack, store.KindRom).Scan(&size)
 
 	var users, tokens, active int
-	since := time.Now().Add(-15 * time.Minute).UTC().Format(time.RFC3339Nano)
+	since := store.Stamp(time.Now().Add(-15 * time.Minute))
 	a.d.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&users)
 	a.d.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM tokens WHERE kind = ?`, auth.KindAPI).Scan(&tokens)
 	a.d.Store.DB.QueryRowContext(ctx, `SELECT COUNT(DISTINCT user_id) FROM tokens WHERE last_used >= ?`, since).Scan(&active)
