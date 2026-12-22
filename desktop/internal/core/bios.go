@@ -128,7 +128,7 @@ func (s *Service) syncBios(ctx context.Context) (int, error) {
 	for _, r := range want {
 		dir := s.biosDir(r.Where)
 		for _, f := range list {
-			if f.Platform != r.System || !biosWanted(r, f) {
+			if systemSlug(f.Platform) != r.System || !biosWanted(r, f) {
 				continue
 			}
 			dest := filepath.Join(dir, f.FileName)

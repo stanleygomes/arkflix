@@ -10,6 +10,9 @@ import (
 // arkflix-server): pelo id no servidor, se o catálogo dele já está aqui, ou
 // pelo console e nome no disco. Remote = está só no servidor (baixar antes).
 func (s *Service) LocalGame(romID int, platform, fsName string) (GameView, error) {
+	if slug := systemSlug(platform); slug != "" {
+		platform = slug
+	}
 	id := library.ID(platform, fsName)
 	u := s.cur()
 	st := u.store.State()

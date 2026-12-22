@@ -109,11 +109,22 @@ func writePrivate(path string, v any) error {
 func remoteIndex(roms []romm.Rom) map[string]romm.Rom {
 	out := map[string]romm.Rom{}
 	for _, r := range roms {
-		if _, ok := catalog.Find(r.Platform); ok {
-			out[library.ID(r.Platform, r.FsName)] = r
+		if slug := systemSlug(r.Platform); slug != "" {
+			r.Platform = slug
+			out[library.ID(slug, r.FsName)] = r
 		}
 	}
 	return out
+}
+
+// systemSlug: o console do catálogo pela pasta do RomM, que pode ser um
+// apelido (megadrive, gb, ps1...). Vazio = console que o app não tem. A
+// biblioteca local usa sempre o slug do catálogo no id do jogo.
+func systemSlug(platform string) string {
+	if sys, ok := catalog.Find(platform); ok {
+		return sys.Slug
+	}
+	return ""
 }
 
 // remoteInfo: metadados do RomM pro jogo (a capa, se já baixada).
@@ -184,7 +195,7 @@ func (s *Service) RemoteStatus() RemoteInfo {
 		out.Owner = p.Name
 	}
 	for _, r := range roms {
-		if _, ok := catalog.Find(r.Platform); ok {
+		if systemSlug(r.Platform) != "" {
 			out.Games++
 		}
 	}
