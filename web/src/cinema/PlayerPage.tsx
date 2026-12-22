@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Check, Download, LoaderCircle, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import './cinema.css'
 import {
   backdropUrl,
@@ -162,6 +162,13 @@ function Player({ item }: { item: Item }) {
     else void box.current?.requestFullscreen().catch(() => {})
   }, [])
 
+  // aberto direto (link, aba nova): não há página anterior no app, volta pro título
+  const firstPage = useLocation().key === 'default'
+  const goBack = useCallback(() => {
+    if (firstPage) navigate(`/cinema/titulo/${item.SeriesId ?? item.Id}`, { replace: true })
+    else navigate(-1)
+  }, [firstPage, navigate, item.SeriesId, item.Id])
+
   const goNext = useCallback(() => {
     if (next) navigate(`/cinema/assistir/${next.Id}?inicio=0`, { replace: true })
   }, [next, navigate])
@@ -190,12 +197,12 @@ function Player({ item }: { item: Item }) {
       else if (e.key === 'ArrowDown') setVolume((x) => Math.max(0, x - 0.1))
       else if (e.key === 'f') toggleFull()
       else if (e.key === 'm') setMuted((m) => !m)
-      else if (e.key === 'Escape' && !document.fullscreenElement) navigate(-1)
+      else if (e.key === 'Escape' && !document.fullscreenElement) goBack()
       else if (e.key === 'n' && next) goNext()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [bump, toggle, seek, toggleFull, navigate, next, goNext, offset])
+  }, [bump, toggle, seek, toggleFull, goBack, next, goNext, offset])
 
   // contagem pro próximo episódio
   useEffect(() => {
@@ -295,7 +302,7 @@ function Player({ item }: { item: Item }) {
       )}
 
       <div className="cx-player__top">
-        <button type="button" className="cx-player__btn" aria-label="Voltar" onClick={() => navigate(-1)}>
+        <button type="button" className="cx-player__btn" aria-label="Voltar" onClick={goBack}>
           <ArrowLeft className="h-6 w-6" aria-hidden="true" />
         </button>
         <div className="min-w-0">
