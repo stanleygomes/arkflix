@@ -114,7 +114,12 @@ func strip(prefix string, next http.Handler) http.Handler {
 		r2 := new(http.Request)
 		*r2 = *r
 		u := *r.URL
-		u.Path = strings.TrimPrefix(r.URL.Path, prefix)
+		// a rota casou o prefixo sem diferenciar maiúsculas ("/Cinema/..."):
+		// tira do mesmo jeito, senão o serviço recebe o caminho com o prefixo
+		u.Path = r.URL.Path
+		if len(u.Path) >= len(prefix) && strings.EqualFold(u.Path[:len(prefix)], prefix) {
+			u.Path = u.Path[len(prefix):]
+		}
 		if u.Path == "" {
 			u.Path = "/"
 		}

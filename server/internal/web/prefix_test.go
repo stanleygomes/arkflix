@@ -36,6 +36,9 @@ func TestPrefixos(t *testing.T) {
 		"/games/api/heartbeat":         "",
 		"/api/v1/info":                 "arkflix-server",
 		"/music/rest/PING.view?f=json": `"status"`,
+		// o prefixo casa sem diferenciar maiúsculas: tem que sair do caminho igual
+		"/Cinema/System/Info/Public": "ServerName",
+		"/MUSIC/rest/ping?f=json":    `"status"`,
 	}
 	for path, want := range ok {
 		r := do(h, "GET", path, "", "", nil)
