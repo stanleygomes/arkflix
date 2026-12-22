@@ -57,6 +57,10 @@ func IsStatus(err error, status int) bool {
 	return errors.As(err, &e) && e.Status == status
 }
 
+// IsUsage: o servidor recusou o pedido (400), quase sempre um filtro ou
+// valor errado de quem chamou: a CLI sai com 2 (uso), não 1.
+func IsUsage(err error) bool { return IsStatus(err, http.StatusBadRequest) }
+
 // Raw faz a chamada e devolve o corpo cru (JSON). body vira JSON.
 func (c *Client) Raw(ctx context.Context, method, path string, query url.Values, body any) ([]byte, error) {
 	var rd io.Reader

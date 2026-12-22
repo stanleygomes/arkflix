@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/stanleygomes/arkflix/cli/internal/api"
 	"github.com/stanleygomes/arkflix/cli/internal/app"
 )
 
@@ -53,7 +54,7 @@ func Execute(a *app.App, args []string, extra ...func(*app.App) *cobra.Command) 
 		switch {
 		case errors.As(err, &partial):
 			code = app.ExitPartial
-		case errors.As(err, &usage), isCobraUsage(err):
+		case errors.As(err, &usage), isCobraUsage(err), api.IsUsage(err):
 			code = app.ExitUsage
 		}
 		fmt.Fprintln(a.Stderr, app.ErrorJSON(err.Error(), code))
@@ -66,7 +67,7 @@ func Execute(a *app.App, args []string, extra ...func(*app.App) *cobra.Command) 
 		fmt.Fprintln(a.Stdout, partial.Msg)
 		a.Logf("⚠️ terminou com falha parcial")
 		return app.ExitPartial
-	case errors.As(err, &usage), isCobraUsage(err):
+	case errors.As(err, &usage), isCobraUsage(err), api.IsUsage(err):
 		// o caminho inteiro (arkflix users rm), não só a 1ª palavra
 		fmt.Fprintf(a.Stderr, "❌ %v\n   Ajuda: %s --help\n", err, helpPath(root, cmd))
 		return app.ExitUsage

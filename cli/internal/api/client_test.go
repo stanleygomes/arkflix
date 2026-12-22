@@ -68,3 +68,9 @@ func TestErrorsAndUpload(t *testing.T) {
 		t.Error("campo vazio não devia ir")
 	}
 }
+
+func TestIsUsage(t *testing.T) {
+	if !IsUsage(&Error{Status: 400, Msg: "x"}) || IsUsage(&Error{Status: 404}) || IsUsage(&Error{Status: 500}) || IsUsage(io.EOF) {
+		t.Error("só o 400 é erro de uso")
+	}
+}

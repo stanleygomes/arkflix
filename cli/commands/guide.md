@@ -5,7 +5,8 @@ Everything here works without a terminal. Put `--json` after the command
 
 - Success: the result as JSON on stdout (the server's own JSON for API commands).
 - Failure: `{"error": "...", "exit": N}` on stderr, nothing on stdout.
-- Exit codes: `0` ok, `1` error, `2` usage (missing flag, `--yes` needed), `3` partial.
+- Exit codes: `0` ok, `1` error, `2` usage (missing flag, `--yes` needed,
+  a value the server rejects with HTTP 400), `3` partial.
 - Nothing asks questions with `--json`; secrets come from stdin (`--password-stdin`).
 
 ## Connect (once per machine)

@@ -321,3 +321,36 @@ func TestPlaysListsAndFilters(t *testing.T) {
 		}
 	}
 }
+
+func TestAPIBadRequestIsUsage(t *testing.T) {
+	for status, want := range map[int]int{400: app.ExitUsage, 404: app.ExitError, 500: app.ExitError} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(status)
+			w.Write([]byte(`{"error":"library inválida: x"}`))
+		}))
+		a, _, out, errb := logged(t, srv.URL, "ark_bom")
+		if code := Execute(a, []string{"plays", "--library", "x", "--json"}); code != want {
+			t.Errorf("HTTP %d: exit %d, queria %d", status, code, want)
+		}
+		var e struct {
+			Error string
+			Exit  int
+		}
+		if err := json.Unmarshal([]byte(errb.String()), &e); err != nil || e.Exit != want || !strings.Contains(e.Error, "library inválida") {
+			t.Errorf("HTTP %d: stderr %q", status, errb)
+		}
+		if out.Len() != 0 {
+			t.Errorf("HTTP %d: stdout devia ficar vazio", status)
+		}
+		srv.Close()
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(400)
+		w.Write([]byte(`{"error":"library inválida: x"}`))
+	}))
+	t.Cleanup(srv.Close)
+	a, _, _, errb := logged(t, srv.URL, "ark_bom")
+	if code := Execute(a, []string{"plays", "--library", "x"}); code != app.ExitUsage || !strings.Contains(errb.String(), "arkflix plays --help") {
+		t.Errorf("texto: exit %d %s", code, errb)
+	}
+}
