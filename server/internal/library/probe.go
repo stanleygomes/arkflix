@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/stanleygomes/arkflix/server/internal/store"
 )
@@ -51,13 +52,25 @@ type ffOutput struct {
 	} `json:"format"`
 }
 
+// probeTimeout: um arquivo que trava o ffprobe (disco ruim, arquivo
+// estranho) não pode segurar o scan; passou disso, é falha de probe dele.
+var probeTimeout = 60 * time.Second
+
 // probe roda o ffprobe. bin vazio = erro (quem chama degrada).
 func probe(ctx context.Context, bin, path string) (*probed, error) {
 	if bin == "" {
 		return nil, fmt.Errorf("sem ffprobe")
 	}
-	out, err := exec.CommandContext(ctx, bin, "-v", "quiet", "-print_format", "json",
-		"-show_format", "-show_streams", path).Output()
+	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, "-v", "quiet", "-print_format", "json",
+		"-show_format", "-show_streams", path)
+	// morto o processo, um filho que herdou a saída não segura o Output
+	cmd.WaitDelay = 2 * time.Second
+	out, err := cmd.Output()
+	if ctx.Err() == context.DeadlineExceeded {
+		return nil, fmt.Errorf("ffprobe %s: passou de %v", path, probeTimeout)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("ffprobe %s: %w", path, err)
 	}
