@@ -286,7 +286,8 @@ export function adoptSession(next: GamesSession | null) {
 
 let refreshing: Promise<GamesSession | null> | null = null
 
-/** Token de acesso vencido: troca pelo de renovação (um pedido só, mesmo com várias chamadas). */
+/** Token de acesso vencido: troca pelo de renovação (um pedido só, mesmo com várias chamadas).
+ * Falha de rede ou do servidor lança o erro e mantém a sessão. */
 async function freshSession(force = false): Promise<GamesSession | null> {
   const s = getSession()
   if (!s) return null
@@ -297,7 +298,9 @@ async function freshSession(force = false): Promise<GamesSession | null> {
       setSession(next)
       return next
     })
-    .catch(() => {
+    .catch((err: unknown) => {
+      // só a recusa do servidor desloga; rede caída ou 5xx não apaga a sessão
+      if (!(err instanceof GamesError) || ![400, 401, 403].includes(err.status)) throw err
       setSession(null) // renovação venceu (7 dias): volta pro login
       return null
     })
