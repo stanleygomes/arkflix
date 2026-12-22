@@ -323,8 +323,14 @@ func cmdServerLogs(a *app.App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			_, err = a.Exec.Run(app.ShellArgs(cfg.SSH, logsCmd(a, lines, follow))...)
-			return err
+			code, err := a.Exec.Run(app.ShellArgs(cfg.SSH, logsCmd(a, lines, follow))...)
+			if err != nil {
+				return err
+			}
+			if code != 0 {
+				return fmt.Errorf("não li o log do servidor (exit %d): arkflix server status", code)
+			}
+			return nil
 		},
 	}
 	cmd.Flags().IntVarP(&lines, "lines", "n", 100, "quantas linhas")

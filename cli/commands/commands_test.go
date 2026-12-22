@@ -16,11 +16,12 @@ import (
 type fake struct {
 	calls [][]string
 	reply func(args []string) string
+	code  int // exit code do Run
 }
 
 func (f *fake) Run(args ...string) (int, error) {
 	f.calls = append(f.calls, args)
-	return 0, nil
+	return f.code, nil
 }
 
 func (f *fake) Output(_ io.Reader, args ...string) (string, error) {
@@ -157,5 +158,15 @@ func TestServerLogsFallsBackToContainer(t *testing.T) {
 		if !strings.Contains(joined, want) {
 			t.Errorf("logs sem %q: %s", want, joined)
 		}
+	}
+}
+
+func TestServerLogsFailureExitCode(t *testing.T) {
+	c := config.Default()
+	c.SSH = "meuservidor"
+	a, f, _, errb := newApp(t, c)
+	f.code = 1
+	if code := Execute(a, []string{"server", "logs"}); code != app.ExitError {
+		t.Fatalf("log que falhou devia sair 1, veio %d: %s", code, errb)
 	}
 }
