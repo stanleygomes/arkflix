@@ -362,10 +362,15 @@ func summary(ok []string, cores int, failed []string) (string, error) {
 		return msg, nil
 	}
 	if msg != "" {
-		msg += "; "
+		return "", PartialError{Msg: msg + "; falhou: " + strings.Join(failed, "; ")}
 	}
-	return "", errors.New(msg + "falhou: " + strings.Join(failed, "; "))
+	return "", errors.New("falhou: " + strings.Join(failed, "; "))
 }
+
+// PartialError: parte instalou e parte falhou (a CLI sai com 3).
+type PartialError struct{ Msg string }
+
+func (e PartialError) Error() string { return e.Msg }
 
 func plural(n int) string {
 	if n > 1 {
