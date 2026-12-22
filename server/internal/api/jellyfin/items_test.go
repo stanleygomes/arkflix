@@ -168,6 +168,8 @@ func TestResumeNextUpLatest(t *testing.T) {
 	eq(t, "resume áudio", l.TotalRecordCount, 0)
 
 	eq(t, "nextup vazio", e.list("/Shows/NextUp?UserId="+e.userID).TotalRecordCount, 0)
+	eq(t, "nextup da série sem nada visto", joined(names(e.list("/Shows/NextUp?SeriesId="+e.ids.Series).Items)), "O Começo")
+	eq(t, "sem o 1º", e.list("/Shows/NextUp?SeriesId="+e.ids.Series+"&DisableFirstEpisode=true").TotalRecordCount, 0)
 	e.call("POST", "/UserPlayedItems/"+e.ids.Ep1, nil, nil)
 	l = e.list("/Shows/NextUp?UserId=" + e.userID + "&Limit=5")
 	eq(t, "nextup", joined(names(l.Items)), "O Segundo")

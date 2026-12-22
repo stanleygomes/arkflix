@@ -231,6 +231,11 @@ GROUP BY e.series_id ORDER BY m DESC`, c.uid())
 		}
 	}
 	rows.Close()
+	// série pedida sem nada visto: o 1º episódio (a não ser com
+	// disableFirstEpisode), como o Jellyfin faz no botão "tocar" da série
+	if off, _ := c.qb("DisableFirstEpisode"); only != "" && len(series) == 0 && !off {
+		series = []string{only}
+	}
 	var next []row
 	for _, sid := range series {
 		q := query{order: []string{"i.parent_idx", "i.idx"}}
