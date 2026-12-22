@@ -228,6 +228,27 @@ func TestScanWaitJSONFailsOnScanError(t *testing.T) {
 	}
 }
 
+func TestMediaUploadDryRunSendsNothing(t *testing.T) {
+	srv, seen := fakeAPI(t)
+	a, _, out, errb := logged(t, srv.URL, "ark_bom")
+	file := filepath.Join(t.TempDir(), "Filme.mkv")
+	os.WriteFile(file, []byte("x"), 0o644)
+	if code := Execute(a, []string{"media", "upload", file, "--kind", "movie", "--title", "Filme", "--dry-run", "--json"}); code != 0 {
+		t.Fatalf("exit %d: %s", code, errb)
+	}
+	if len(*seen) != 0 {
+		t.Error("dry-run não chama a API:", *seen)
+	}
+	var res struct {
+		DryRun bool              `json:"dryRun"`
+		Fields map[string]string `json:"fields"`
+		Files  []string          `json:"files"`
+	}
+	if err := json.Unmarshal([]byte(out.String()), &res); err != nil || !res.DryRun || res.Fields["title"] != "Filme" || len(res.Files) != 1 {
+		t.Errorf("saída: %q %v", out, err)
+	}
+}
+
 func TestNoLogin(t *testing.T) {
 	a, _, _, errb := newApp(t, &config.Config{SSH: "host"})
 	t.Setenv("ARKFLIX_URL", "")

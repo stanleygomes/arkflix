@@ -58,6 +58,7 @@ Kinds: movie, series, season, episode, artist, album, track, platform, rom, firm
 
 ```bash
 arkflix scan --wait --json
+arkflix media upload <file>... --kind movie --title "Name" --year 1999 --dry-run --json
 arkflix media upload <file>... --kind movie --title "Name" --year 1999 --json
 arkflix media upload <file> --kind episode --series "Show" --season 1 --episode 2
 arkflix media upload <file> --kind rom --platform snes

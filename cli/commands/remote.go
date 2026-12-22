@@ -517,6 +517,7 @@ func clip(s string, n int) string {
 func cmdMediaUpload(a *app.App) *cobra.Command {
 	f := map[string]*string{}
 	var kind string
+	var dry bool
 	cmd := &cobra.Command{
 		Use:   "upload <arquivo>...",
 		Short: "envia arquivos pela API (sem SSH), pra pasta certa do acervo (admin)",
@@ -527,7 +528,8 @@ func cmdMediaUpload(a *app.App) *cobra.Command {
 		Example: `arkflix media upload filme.mkv --kind movie --title "Nome" --year 1999
 arkflix media upload ep1.mkv ep2.mkv --kind episode --series "Série" --season 1
 arkflix media upload jogo.sfc --kind rom --platform snes
-arkflix media upload filme.pt-BR.srt --kind subtitle --item 5f1c... --lang pt-BR`,
+arkflix media upload filme.pt-BR.srt --kind subtitle --item 5f1c... --lang pt-BR
+arkflix media upload filme.mkv --kind movie --title "Nome" --dry-run   # só mostra`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(c *cobra.Command, files []string) error {
 			fields := map[string]string{"kind": kind}
@@ -538,6 +540,17 @@ arkflix media upload filme.pt-BR.srt --kind subtitle --item 5f1c... --lang pt-BR
 				if !app.Exists(p) || app.IsDir(p) {
 					return app.UsageError{Msg: "arquivo não encontrado: " + p}
 				}
+			}
+			if dry {
+				sent := map[string]string{}
+				for k, v := range fields {
+					if v != "" {
+						sent[k] = v
+					}
+				}
+				return a.Emit(map[string]any{"dryRun": true, "fields": sent, "files": files}, func() string {
+					return fmt.Sprintf("🧪 enviaria %d arquivo(s) como %s: %s (dry-run)", len(files), kind, strings.Join(files, ", "))
+				})
 			}
 			return withAPI(a, func(cl *api.Client) error {
 				if !a.JSON {
@@ -566,6 +579,7 @@ arkflix media upload filme.pt-BR.srt --kind subtitle --item 5f1c... --lang pt-BR
 	}
 	fl := cmd.Flags()
 	fl.StringVar(&kind, "kind", "", "movie, episode, music, rom, bios ou subtitle (obrigatório)")
+	fl.BoolVar(&dry, "dry-run", false, "só mostra o que enviaria")
 	for _, k := range []struct{ name, help string }{
 		{"title", "título (filme ou episódio)"}, {"year", "ano do filme"}, {"series", "série"},
 		{"season", "temporada"}, {"episode", "número do episódio"}, {"folder", "pasta da música (Artista/Álbum)"},
