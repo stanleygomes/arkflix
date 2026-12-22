@@ -154,7 +154,7 @@ func TestServerLogsFallsBackToContainer(t *testing.T) {
 		t.Fatalf("exit %d", code)
 	}
 	joined := strings.Join(f.calls[len(f.calls)-1], " ")
-	for _, want := range []string{"/.env", "compose", "logs --tail 20", "docker logs --tail 20 arkflix-server"} {
+	for _, want := range []string{"/.env", "compose", "logs --tail 20", "docker logs --tail 20 'arkflix-server'"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("logs sem %q: %s", want, joined)
 		}
@@ -168,5 +168,17 @@ func TestServerLogsFailureExitCode(t *testing.T) {
 	f.code = 1
 	if code := Execute(a, []string{"server", "logs"}); code != app.ExitError {
 		t.Fatalf("log que falhou devia sair 1, veio %d: %s", code, errb)
+	}
+}
+
+func TestServerLogsFallbackUsesConfiguredContainer(t *testing.T) {
+	c := config.Default()
+	c.SSH, c.ServerContainer = "meuservidor", "media-server"
+	a, f, _, _ := newApp(t, c)
+	if code := Execute(a, []string{"server", "logs"}); code != app.ExitOK {
+		t.Fatalf("exit %d", code)
+	}
+	if joined := strings.Join(f.calls[len(f.calls)-1], " "); !strings.Contains(joined, "docker logs --tail 100 'media-server'") {
+		t.Errorf("fallback sem o contêiner da config: %s", joined)
 	}
 }

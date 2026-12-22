@@ -176,16 +176,22 @@ func (a *App) tunnel(remote int) (int, func(), error) {
 	}
 }
 
+// ServerContainer: o contêiner do arkflix-server da config (server_container),
+// ou o nome do infra/compose.yml quando não está configurado ou é "none".
+func (a *App) ServerContainer() string {
+	if c := a.Config().ServerContainer; c != "" && c != "none" {
+		return c
+	}
+	return "arkflix-server"
+}
+
 // ServerToken: token de API criado dentro do servidor (docker exec), sem senha:
 // quem entra no servidor por SSH já pode tudo.
 func (a *App) ServerToken(user, name string) (string, error) {
 	if _, err := a.NeedServer(); err != nil {
 		return "", err
 	}
-	container := a.Config().ServerContainer
-	if container == "" || container == "none" {
-		container = "arkflix-server"
-	}
+	container := a.ServerContainer()
 	out, err := a.SSH(a.Sudo()+"docker exec "+run.Quote(container)+" arkflix-server token "+
 		run.Quote(user)+" "+run.Quote(name), "")
 	if err != nil {

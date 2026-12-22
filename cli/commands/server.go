@@ -339,8 +339,8 @@ func cmdServerLogs(a *app.App) *cobra.Command {
 }
 
 // logsCmd: o log do compose do `server up`; num servidor montado de outro jeito
-// (sem o .env na pasta), o do contêiner arkflix-server, que tem o mesmo nome
-// no infra/compose.yml.
+// (sem o .env na pasta), o do contêiner da config (server_container; padrão
+// arkflix-server, o mesmo nome do infra/compose.yml).
 func logsCmd(a *app.App, lines int, follow bool) string {
 	opts := " --tail " + strconv.Itoa(lines)
 	if follow {
@@ -348,8 +348,8 @@ func logsCmd(a *app.App, lines int, follow bool) string {
 	}
 	return "if " + a.Sudo() + "test -f " + run.Quote(dir(a)+"/.env") + "; then " +
 		compose(a) + " logs" + opts + "; else " +
-		"echo 'sem o server up nesta pasta: log do contêiner arkflix-server' >&2; " +
-		a.Sudo() + "docker logs" + opts + " arkflix-server 2>&1; fi"
+		"echo " + run.Quote("sem o server up nesta pasta: log do contêiner "+a.ServerContainer()) + " >&2; " +
+		a.Sudo() + "docker logs" + opts + " " + run.Quote(a.ServerContainer()) + " 2>&1; fi"
 }
 
 func cmdServerStop(a *app.App) *cobra.Command {
