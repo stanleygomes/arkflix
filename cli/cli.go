@@ -34,6 +34,9 @@ type App = app.App
 // UsageError: argumento errado (exit 2).
 type UsageError = app.UsageError
 
+// PartialError: rodou, mas parte falhou (exit 3).
+type PartialError = app.PartialError
+
 // Command: um comando a mais que o app desktop acrescenta (ex.: emulators).
 type Command = func(*App) *cobra.Command
 
