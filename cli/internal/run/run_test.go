@@ -14,3 +14,17 @@ func TestHelpers(t *testing.T) {
 		t.Errorf("SSHArgs = %v", args)
 	}
 }
+
+func TestIsRemoteWindowsDrive(t *testing.T) {
+	for _, p := range []string{`C:\Users\x`, `c:/media`, `D:\`} {
+		if IsRemote(p) {
+			t.Errorf("IsRemote(%q) = true, é caminho do Windows", p)
+		}
+	}
+	if !IsRemote("cd:/x") {
+		t.Error("host de 2 letras continua remoto")
+	}
+	if !IsRemote("h:pasta") {
+		t.Error("host de 1 letra sem barra continua remoto")
+	}
+}

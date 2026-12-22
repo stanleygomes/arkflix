@@ -73,8 +73,12 @@ func SSHArgs(host, command string) []string {
 // SSHCommand: o ssh como o rsync quer no -e.
 func SSHCommand() string { return "ssh " + strings.Join(sshOpts, " ") }
 
-// IsRemote: "host:/pasta" (e não um caminho local com ":" no nome).
+// IsRemote: "host:/pasta" (e não um caminho local com ":" no nome nem
+// um caminho do Windows, C:\ ou C:/).
 func IsRemote(p string) bool {
+	if isDrive(p) {
+		return false
+	}
 	i := strings.Index(p, ":")
 	return i > 0 && !strings.ContainsAny(p[:i], "/\\")
 }
@@ -93,4 +97,13 @@ func FirstLine(out string, err error) string {
 		return ""
 	}
 	return err.Error()
+}
+
+// isDrive: letra de unidade seguida de barra (C:\pasta, c:/pasta).
+func isDrive(p string) bool {
+	if len(p) < 3 || p[1] != ':' || (p[2] != '\\' && p[2] != '/') {
+		return false
+	}
+	c := p[0] | 0x20
+	return c >= 'a' && c <= 'z'
 }
