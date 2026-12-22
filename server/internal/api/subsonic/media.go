@@ -239,7 +239,11 @@ func (a *API) coverSrc(c *call, id string) string {
 			}
 		}
 	case "playlist":
-		ids, _ := a.plItemIDs(c.ctx, cleanID(id))
+		l, err := a.plLoad(c, id) // privada dos outros: sem capa, como no getPlaylist
+		if err != nil {
+			return ""
+		}
+		ids, _ := a.plItemIDs(c.ctx, l.ID)
 		ts, _ := a.tracksByIDs(c.ctx, c.user.ID, ids)
 		for _, t := range ts {
 			if cv := t.cover(); cv != "" {

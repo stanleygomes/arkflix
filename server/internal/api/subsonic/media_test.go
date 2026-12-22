@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/stanleygomes/arkflix/server/internal/store"
+	"github.com/stanleygomes/arkflix/server/internal/testkit"
 )
 
 func TestStreamRaw(t *testing.T) {
@@ -169,3 +170,19 @@ func TestLyrics(t *testing.T) {
 }
 
 func itemWith(path string, bitrate int) *store.Item { return &store.Item{Path: path, Bitrate: bitrate} }
+
+// Capa de playlist privada não vale pros outros (mesma regra do getPlaylist).
+func TestCoverArtPrivatePlaylist(t *testing.T) {
+	e := setup(t)
+	id := e.ok("createPlaylist", q("name", "Secreta", "songId", e.ids.TrackBip)).Playlist.ID
+	if w := e.raw(http.MethodGet, "/rest/getCoverArt", login(q("id", id))); w.Code == http.StatusNotFound {
+		t.Skip("media.Image ainda não implementado")
+	}
+	nina := []string{"u", testkit.User, "p", testkit.UserPass}
+	e.failed("getCoverArt", q(append(nina, "id", id)...), 70)
+	e.ok("updatePlaylist", q("playlistId", id, "public", "true"))
+	w := e.raw(http.MethodGet, "/rest/getCoverArt", login(q(append(nina, "id", id)...)))
+	if !strings.HasPrefix(w.Header().Get("Content-Type"), "image/") {
+		t.Fatalf("pública: %d %s", w.Code, w.Body.String())
+	}
+}
