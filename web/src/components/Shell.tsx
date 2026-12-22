@@ -1,5 +1,5 @@
 import { Moon, Search, Sun } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CommandPalette } from './CommandPalette'
 import { ProfileLink } from './ProfileLink'
@@ -58,13 +58,31 @@ export function Shell({
   const [theme, setTheme] = useState<'light' | 'dark'>(currentTheme)
   const [searching, setSearching] = useState(false)
   const hasProfile = !!useProfiles().profile
+  // quem tinha o foco ao abrir a pesquisa: recebe de volta ao fechar (senão cai no <body>)
+  const opener = useRef<HTMLElement | null>(null)
+  const searchingRef = useRef(false)
+
+  // só refs e o setter: seguro de chamar do listener registrado uma vez
+  function openSearch() {
+    opener.current = document.activeElement as HTMLElement | null
+    searchingRef.current = true
+    setSearching(true)
+  }
+  function closeSearch() {
+    searchingRef.current = false
+    setSearching(false)
+    const el = opener.current
+    opener.current = null
+    if (el && el !== document.body) requestAnimationFrame(() => el.isConnected && el.focus())
+  }
 
   // Ctrl+K / ⌘K abre a pesquisa global em qualquer tela
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        setSearching((v) => !v)
+        if (searchingRef.current) closeSearch()
+        else openSearch()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -124,8 +142,10 @@ export function Shell({
               <button
               type="button"
               onClick={() => {
+                const from = document.activeElement as HTMLElement | null
                 primeKeyboard()
-                setSearching(true)
+                openSearch()
+                opener.current = from
               }}
               aria-label="Pesquisar (Ctrl+K)"
               title="Pesquisar (Ctrl+K)"
@@ -165,7 +185,7 @@ export function Shell({
 
       {app && <PullToRefresh />}
 
-      <CommandPalette open={searching} onClose={() => setSearching(false)} />
+      <CommandPalette open={searching} onClose={closeSearch} />
 
       <footer className="mt-16 border-t border-outline py-6 text-text">
         <div className="mx-auto flex w-[min(var(--col),calc(100%-32px))] items-center justify-between gap-4 text-sm text-soft">
