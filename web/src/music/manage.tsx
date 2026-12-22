@@ -40,6 +40,7 @@ import {
   type Song,
 } from './api'
 import { addToQueue, isStarred, playList, playNext, rate, ratingOf, setStarred, usePlayer } from './store'
+import { useRadioGroup } from '../lib/useRadioGroup'
 import { useNd } from '../lib/useArk'
 import { toast, useToast } from './toast'
 import { Cover, ErrorBox } from './ui'
@@ -337,6 +338,8 @@ export function Rating({
   const [hover, setHover] = useState(0)
   const shown = hover || value
   const icon = size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'
+  // padrão de rádio do ARIA: uma parada no Tab, setas trocam a nota
+  const radio = useRadioGroup(5, value - 1, (i) => void rate(id, i + 1))
   return (
     <div
       role="radiogroup"
@@ -352,6 +355,7 @@ export function Rating({
           aria-checked={value === n}
           aria-label={`${n} ${n === 1 ? 'estrela' : 'estrelas'}`}
           title={value === n ? 'Clique de novo pra tirar a nota' : `${n} de 5`}
+          {...radio(n - 1)}
           onMouseEnter={() => setHover(n)}
           onClick={(e) => {
             e.preventDefault()

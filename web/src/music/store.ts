@@ -482,11 +482,17 @@ export function ratingOf(id: string, fallback: number | undefined, s: PlayerStat
   return s.ratings[id] ?? fallback ?? 0
 }
 
+// uma nota por vez por item: com as setas as notas saem em sequência e a
+// última precisa chegar por último no servidor
+const sending = new Map<string, Promise<unknown>>()
+
 export async function rate(id: string, rating: number) {
   const before = state.ratings
   set({ ratings: { ...before, [id]: rating } })
+  const send = (sending.get(id) ?? Promise.resolve()).catch(() => {}).then(() => apiSetRating(id, rating))
+  sending.set(id, send)
   try {
-    await apiSetRating(id, rating)
+    await send
   } catch {
     set({ ratings: before })
     toast('Não deu pra salvar a nota.', 'error')

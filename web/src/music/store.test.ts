@@ -167,3 +167,33 @@ describe('player do Music depois do F5', () => {
     expect(submissions()).toBe(1)
   })
 })
+
+describe('nota', () => {
+  it('manda as notas de um item em ordem, uma por vez', async () => {
+    const sent: string[] = []
+    const pending: Array<() => void> = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (url: string) =>
+          new Promise<Response>((resolve) => {
+            sent.push(new URL(url).searchParams.get('rating') ?? '')
+            pending.push(() => resolve(new Response(JSON.stringify({ 'subsonic-response': { status: 'ok' } }), { status: 200 })))
+          }),
+      ),
+    )
+    const flush = () => new Promise((r) => setTimeout(r, 0))
+    const first = store.rate('x', 4)
+    const second = store.rate('x', 5)
+    expect(store.getPlayer().ratings.x).toBe(5)
+    await flush()
+    expect(sent).toEqual(['4'])
+    pending.shift()!()
+    await first
+    await flush()
+    expect(sent).toEqual(['4', '5'])
+    pending.shift()!()
+    await second
+    expect(store.getPlayer().ratings.x).toBe(5)
+  })
+})
