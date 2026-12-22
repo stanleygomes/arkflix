@@ -201,3 +201,21 @@ func TestCoverArtPrivatePlaylist(t *testing.T) {
 		t.Fatalf("pública: %d %s", w.Code, w.Body.String())
 	}
 }
+
+// Teto acima do que o encoder aceita (libopus 256k por canal, libvorbis
+// ~240k em mono) fazia o ffmpeg sair sem escrever nada: cliente que pede
+// 320 recebia erro em vez da faixa.
+func TestStreamTranscodeHighBitrate(t *testing.T) {
+	e := setup(t)
+	if e.k.Config.FFmpeg == "" {
+		t.Skip("sem ffmpeg")
+	}
+	for _, f := range []string{"opus", "ogg"} {
+		for _, id := range []string{e.ids.TrackBip, e.ids.TrackBop, e.ids.TrackSolta} {
+			w := e.raw(http.MethodGet, "/rest/stream", login(q("id", id, "format", f, "maxBitRate", "320")))
+			if w.Code != 200 || w.Header().Get("Content-Type") != "audio/ogg" || !bytes.HasPrefix(w.Body.Bytes(), []byte("OggS")) {
+				t.Fatalf("%s %s 320: %d %q %.80s", f, id, w.Code, w.Header().Get("Content-Type"), w.Body.String())
+			}
+		}
+	}
+}

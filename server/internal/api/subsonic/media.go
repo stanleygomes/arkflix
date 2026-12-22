@@ -20,6 +20,11 @@ import (
 // formatos que o media.TranscodeAudio sabe gerar
 var transcodable = map[string]bool{"mp3": true, "opus": true, "ogg": true, "aac": true, "flac": true}
 
+// maxKbps é o teto que o encoder aceita sem saber os canais: acima disso o
+// ffmpeg sai sem escrever nada (libopus: 256k por canal; libvorbis: ~240k
+// em mono a 44,1/48 kHz).
+var maxKbps = map[string]int{"opus": 256, "ogg": 240}
+
 // plan decide entre mandar o arquivo original e transcodificar. format
 // "raw", ou o mesmo formato sem teto de bitrate, é o original; teto acima
 // do bitrate do arquivo também. Sem formato e com teto, vira mp3 (o
@@ -44,6 +49,9 @@ func plan(format string, maxBitRate int, t *track, haveFFmpeg bool) (target stri
 		target = format
 	default:
 		return "", 0 // formato que não sabemos gerar: original
+	}
+	if m := maxKbps[target]; m > 0 && maxBitRate > m {
+		return target, m
 	}
 	return target, maxBitRate
 }
