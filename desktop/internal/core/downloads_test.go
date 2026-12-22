@@ -15,6 +15,7 @@ import (
 	"github.com/stanleygomes/arkflix/desktop/internal/fixture"
 	"github.com/stanleygomes/arkflix/desktop/internal/hooks"
 	"github.com/stanleygomes/arkflix/desktop/internal/launcher"
+	"github.com/stanleygomes/arkflix/desktop/internal/profiles"
 	"github.com/stanleygomes/arkflix/desktop/internal/settings"
 )
 
@@ -203,4 +204,64 @@ func TestDownloadNightOnly(t *testing.T) {
 	}
 	core.SetDownloadClock(h.svc, func() time.Time { return time.Date(2026, 11, 3, 2, 0, 0, 0, time.Local) })
 	h.rec.waitTaskEvent(t, "Spyro baixado de madrugada", state(spyro.ID, "done"))
+}
+
+// Cada perfil tem o seu RomM: um download pausado num perfil não pode
+// continuar (por Range!) no servidor do outro perfil, que tem outro jogo com o
+// mesmo id. Fica pausado com o .part até voltar pro perfil certo.
+func TestDownloadStaysOnItsServer(t *testing.T) {
+	h := setup(t)
+	fake := fixture.NewFakeRomM()
+	big := bytes.Repeat([]byte("A"), 128<<10)
+	fake.SetRom(1, big)
+	connect(t, h, fake)
+	dkc := h.game(t, "Donkey Kong Country")
+	if _, err := h.svc.SetDownloadOptions(settings.Downloads{LimitKBps: 32}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.DownloadGame(dkc.ID); err != nil {
+		t.Fatal(err)
+	}
+	h.rec.waitTaskEvent(t, "baixando", func(ev core.TaskEvent) bool {
+		return ev.ID == "download:"+dkc.ID && ev.State == "running" && ev.Progress >= 0.15
+	})
+	if err := h.svc.PauseDownload(dkc.ID); err != nil {
+		t.Fatal(err)
+	}
+	h.rec.waitTaskEvent(t, "pausado", state(dkc.ID, "paused"))
+	if _, err := h.svc.SetDownloadOptions(settings.Downloads{}); err != nil {
+		t.Fatal(err)
+	}
+
+	bia, _ := h.svc.CreateProfile("Bia", "cat", profiles.Colors[0])
+	h.rec.reset()
+	if _, err := h.svc.SelectProfile(bia.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	h.rec.waitTask(t, "remote") // perfil novo enxerga o RomM do principal
+	other := fixture.NewFakeRomM()
+	other.SetRom(1, bytes.Repeat([]byte("B"), len(big)))
+	h.rec.reset()
+	connect(t, h, other)
+
+	if err := h.svc.ResumeDownload(dkc.ID); err != nil {
+		t.Fatal(err)
+	}
+	h.rec.waitTaskEvent(t, "volta a pausar", state(dkc.ID, "paused"))
+	if r := other.Ranges(); len(r) != 0 {
+		t.Fatalf("continuou no servidor do outro perfil: %v", r)
+	}
+	if _, err := os.Stat(filepath.Join(h.env.Settings.ImportDir, "snes", "Donkey Kong Country (U).zip")); err == nil {
+		t.Fatal("jogo montado com pedaços de dois servidores")
+	}
+	if _, err := os.Stat(filepath.Join(h.env.Settings.ImportDir, "snes", "Donkey Kong Country (U).zip.part")); err != nil {
+		t.Fatal("o .part fica pra continuar no perfil certo")
+	}
+}
+
+// reset esquece os eventos já recebidos.
+func (r *recorder) reset() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.events, r.data = nil, nil
 }

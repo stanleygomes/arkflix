@@ -34,12 +34,18 @@ const (
 // dlTick: de quanto em quanto tempo a fila confere se a madrugada começou.
 const dlTick = 30 * time.Second
 
+// errOtherServer: o download é de um servidor que não é o do perfil em uso.
+var errOtherServer = errors.New("este download é de outro servidor: volte pro perfil que pediu")
+
 type dlItem struct {
-	ID       string  `json:"id"` // jogo na biblioteca
-	RomID    int     `json:"romId"`
-	Name     string  `json:"name"`
-	System   string  `json:"system"`
-	FsName   string  `json:"fsName"`
+	ID     string `json:"id"` // jogo na biblioteca
+	RomID  int    `json:"romId"`
+	Name   string `json:"name"`
+	System string `json:"system"`
+	FsName string `json:"fsName"`
+	// Base: servidor de onde o jogo vem (o romId só vale nele). Cada perfil
+	// tem o seu RomM: trocar de perfil não pode baixar de outro servidor.
+	Base     string  `json:"base,omitempty"`
 	Now      bool    `json:"now,omitempty"` // baixar mesmo fora da madrugada
 	Progress float64 `json:"progress"`
 	State    string  `json:"state"`
@@ -206,6 +212,11 @@ func (s *Service) dlRun(ctx context.Context, it *dlItem) {
 	case ctx.Err() != nil && it.pausing:
 		it.State, it.pausing = dlPaused, false
 		ev = it.event()
+	case errors.Is(err, errOtherServer):
+		// fica pausado com o .part: no perfil certo, continua
+		it.State, it.pausing = dlPaused, false
+		ev = it.event()
+		ev.Message = err.Error()
 	case ctx.Err() != nil:
 		q.remove(it)
 		s.dlDiscard(it)
@@ -229,6 +240,9 @@ func (s *Service) dlFetch(ctx context.Context, it *dlItem) error {
 	c, _ := s.remote.client()
 	if c == nil {
 		return errors.New("nenhum servidor ligado")
+	}
+	if it.Base != "" && it.Base != c.Base {
+		return errOtherServer
 	}
 	dir, err := s.dlDir(it)
 	if err != nil {
@@ -270,7 +284,8 @@ func (s *Service) DownloadGame(id string) error {
 	if !e.remote {
 		return errors.New("este jogo já está neste PC")
 	}
-	if c, _ := s.remote.client(); c == nil {
+	c, _ := s.remote.client()
+	if c == nil {
 		return errors.New("nenhum servidor ligado")
 	}
 	dest := s.opt.Store.Settings().ImportDir
@@ -293,7 +308,7 @@ func (s *Service) DownloadGame(id string) error {
 		}
 		return errors.New("este jogo já está na fila de downloads")
 	}
-	q.items = append(q.items, &dlItem{ID: id, RomID: e.romID, Name: name, System: e.game.System, FsName: e.game.FileName})
+	q.items = append(q.items, &dlItem{ID: id, RomID: e.romID, Name: name, System: e.game.System, FsName: e.game.FileName, Base: c.Base})
 	q.mu.Unlock()
 	s.dlPump()
 	return nil
