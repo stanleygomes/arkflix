@@ -102,7 +102,7 @@ export function AlbumPage() {
   return (
     <MusicLayout title={title}>
       {q.isError && <ErrorBox error={q.error} />}
-      {q.isLoading || !album ? (
+      {!album && q.isError ? null : q.isLoading || !album ? (
         <div className="am-hero">
           <span className="skel-shimmer block aspect-square w-[min(260px,70vw)] rounded-[10px] mx-auto sm:w-full" />
           <div className="space-y-3">
@@ -184,7 +184,7 @@ export function PlaylistPage() {
   return (
     <MusicLayout title={pl?.name ?? 'Playlist'}>
       {q.isError && <ErrorBox error={q.error} />}
-      {q.isLoading || !pl ? (
+      {!pl && q.isError ? null : q.isLoading || !pl ? (
         <RowSkeletons />
       ) : (
         <>
