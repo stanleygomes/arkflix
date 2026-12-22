@@ -34,3 +34,23 @@ func TestWebDirPrecisaDeIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Liga/desliga pelo ambiente aceita os jeitos de sempre: METADATA=false
+// desliga a busca na internet, WRITABLE=yes libera escrever.
+func TestEnvBools(t *testing.T) {
+	for v, on := range map[string]bool{"0": false, "false": false, "FALSE": false, "no": false, "off": false,
+		"1": true, "true": true, "yes": true, "on": true} {
+		t.Run(v, func(t *testing.T) {
+			t.Setenv("ARKFLIX_SERVER_METADATA", v)
+			t.Setenv("ARKFLIX_SERVER_WRITABLE", v)
+			c := Flags(flag.NewFlagSet("t", flag.ContinueOnError))
+			if c.Metadata != on || c.Writable != on {
+				t.Fatalf("%q: metadata=%v writable=%v, queria %v", v, c.Metadata, c.Writable, on)
+			}
+		})
+	}
+	c := Flags(flag.NewFlagSet("t", flag.ContinueOnError))
+	if !c.Metadata || c.Writable {
+		t.Fatalf("padrão: metadata=%v writable=%v", c.Metadata, c.Writable)
+	}
+}

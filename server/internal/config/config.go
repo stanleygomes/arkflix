@@ -83,6 +83,18 @@ func env(k, def string) string {
 	return def
 }
 
+// envBool lê liga/desliga do ambiente (1/true/yes/on, 0/false/no/off);
+// vazio ou outra coisa fica no padrão.
+func envBool(k string, def bool) bool {
+	switch strings.ToLower(strings.TrimSpace(env(k, ""))) {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	}
+	return def
+}
+
 func lookPath(bin string) string {
 	p, err := execLookPath(bin)
 	if err != nil {
@@ -103,7 +115,7 @@ func Flags(fs *flag.FlagSet) *Config {
 	fs.StringVar(&c.FFmpeg, "ffmpeg", env("FFMPEG", lookPath("ffmpeg")), "binário do ffmpeg")
 	fs.StringVar(&c.FFprobe, "ffprobe", env("FFPROBE", lookPath("ffprobe")), "binário do ffprobe")
 	fs.StringVar(&c.Name, "name", env("NAME", "arkflix"), "nome do servidor")
-	fs.BoolVar(&c.Writable, "writable", env("WRITABLE", "") == "1" || env("WRITABLE", "") == "true", "deixa o painel de admin escrever nas pastas de mídia")
+	fs.BoolVar(&c.Writable, "writable", envBool("WRITABLE", false), "deixa o painel de admin escrever nas pastas de mídia")
 	fs.StringVar(&c.Hidden, "hidden", env("HIDDEN", ""), "pasta pra onde \"esconder\" move arquivos")
 	fs.StringVar(&c.TMDBKey, "tmdb-key", env("TMDB_KEY", ""), "chave da API do TMDB (filmes e séries)")
 	// o padrão vazio: o --help não mostra a chave que vem do ambiente
@@ -111,7 +123,7 @@ func Flags(fs *flag.FlagSet) *Config {
 	fs.StringVar(&c.YouTubeID, "youtube-client-id", env("YOUTUBE_CLIENT_ID", ""), "id do app do Google (canais do YouTube)")
 	fs.StringVar(&c.YouTubeSecret, "youtube-client-secret", "", "segredo do app do Google (ou ARKFLIX_SERVER_YOUTUBE_CLIENT_SECRET)")
 	fs.StringVar(&c.YouTubeRedirect, "youtube-redirect", env("YOUTUBE_REDIRECT", ""), "endereço público de /api/v1/youtube/callback")
-	fs.BoolVar(&c.Metadata, "metadata", env("METADATA", "1") != "0", "busca capas e descrições na internet")
+	fs.BoolVar(&c.Metadata, "metadata", envBool("METADATA", true), "busca capas e descrições na internet")
 	fs.StringVar(&c.Language, "language", env("LANGUAGE", "pt-BR"), "idioma dos metadados")
 	fs.StringVar(&c.MusicHost, "music-host", env("MUSIC_HOST", ""), "domínio onde a música (Subsonic/Navidrome) atende na raiz")
 	fs.StringVar(&c.CinemaHost, "cinema-host", env("CINEMA_HOST", ""), "domínio onde os filmes (Jellyfin) atendem na raiz")
