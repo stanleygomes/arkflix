@@ -48,7 +48,7 @@ function StatusSection() {
     <Section title="Servidor" hint={s ? `arkflix-server ${s.version}${s.writable ? ' · pode escrever na mídia' : ' · só leitura'}` : undefined}>
       <Problem error={q.error ?? scan.error} />
       {!s ? (
-        <p className="m-0 text-soft">Carregando…</p>
+        q.isError ? null : <p className="m-0 text-soft">Carregando…</p>
       ) : (
         <>
           <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
