@@ -49,6 +49,8 @@ type dlItem struct {
 	Now      bool    `json:"now,omitempty"` // baixar mesmo fora da madrugada
 	Progress float64 `json:"progress"`
 	State    string  `json:"state"`
+	// Err: por que pausou sozinho (rede caiu, outro servidor); some ao continuar.
+	Err string `json:"error,omitempty"`
 
 	cancel  context.CancelFunc
 	pausing bool
@@ -112,8 +114,18 @@ func (it *dlItem) event() TaskEvent {
 		ev.Message = "esperando a madrugada (0h às 6h)"
 	case dlPaused:
 		ev.Message = "pausado"
+		if it.Err != "" {
+			ev.Message = "pausado: " + it.Err
+		}
 	}
 	return ev
+}
+
+// dlFinal: erro depois do qual não adianta continuar o .part (o jogo sumiu do
+// servidor, nome inválido, já existe aqui). Os outros (rede, disco cheio,
+// acesso) deixam o download pausado com o .part, pra continuar depois.
+func dlFinal(err error) bool {
+	return errors.Is(err, romm.ErrNotFound) || errors.Is(err, romm.ErrBadName) || errors.Is(err, romm.ErrExists)
 }
 
 func (s *Service) emitAll(evs []TaskEvent) {
@@ -208,15 +220,15 @@ func (s *Service) dlRun(ctx context.Context, it *dlItem) {
 	case ctx.Err() != nil && it.pausing:
 		it.State, it.pausing = dlPaused, false
 		ev = it.event()
-	case errors.Is(err, errOtherServer):
-		// fica pausado com o .part: no perfil certo, continua
-		it.State, it.pausing = dlPaused, false
-		ev = it.event()
-		ev.Message = err.Error()
 	case ctx.Err() != nil:
 		q.remove(it)
 		s.dlDiscard(it)
 		ev = TaskEvent{ID: "download:" + it.ID, Label: "Baixando " + it.Name, State: "cancelled", Message: "cancelado"}
+	case !dlFinal(err):
+		// fica pausado com o .part: com a rede de volta (ou no perfil certo,
+		// errOtherServer), continua de onde parou
+		it.State, it.pausing, it.Err = dlPaused, false, err.Error()
+		ev = it.event()
 	default:
 		q.remove(it)
 		s.dlDiscard(it)
@@ -345,7 +357,7 @@ func (s *Service) PauseDownload(id string) error {
 	}
 	switch it.State {
 	case dlRunning:
-		it.pausing = true
+		it.pausing, it.Err = true, ""
 		cancel := it.cancel
 		q.mu.Unlock()
 		if cancel != nil {
@@ -373,7 +385,7 @@ func (s *Service) ResumeDownload(id string) error {
 	q.mu.Lock()
 	it, err := s.dlGet(id)
 	if err == nil && it.State == dlPaused {
-		it.State = ""
+		it.State, it.Err = "", ""
 	}
 	q.mu.Unlock()
 	if err != nil {
@@ -398,7 +410,7 @@ func (s *Service) DownloadNow(id string) error {
 	it.Now = true
 	if it.State != dlRunning {
 		if it.State == dlPaused {
-			it.State = ""
+			it.State, it.Err = "", ""
 		}
 		q.items = append([]*dlItem{it}, slices.Delete(q.items, i, i+1)...)
 	}

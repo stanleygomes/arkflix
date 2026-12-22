@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"bytes"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -264,4 +265,79 @@ func (r *recorder) reset() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.events, r.data = nil, nil
+}
+
+// A rede caiu no meio do download: o .part fica e o item volta pausado, pra
+// continuar de onde parou (só erro definitivo, como 404, descarta).
+func TestDownloadNetworkErrorKeepsPart(t *testing.T) {
+	h := setup(t)
+	fake := fixture.NewFakeRomM()
+	big := bytes.Repeat([]byte("dkc!"), 16<<10)
+	fake.SetRom(1, big)
+	srv := httptest.NewServer(fixture.CutOnce(fake, "/content/", 4096))
+	t.Cleanup(srv.Close)
+	if _, err := h.svc.ConnectRemote(srv.URL, "stanley", "senha123"); err != nil {
+		t.Fatal(err)
+	}
+	if ev := h.rec.waitTask(t, "remote"); ev.State != "done" {
+		t.Fatalf("catálogo: %+v", ev)
+	}
+	dkc := h.game(t, "Donkey Kong Country")
+	if err := h.svc.DownloadGame(dkc.ID); err != nil {
+		t.Fatal(err)
+	}
+	h.rec.waitTaskEvent(t, "pausado com o erro", func(ev core.TaskEvent) bool {
+		return ev.ID == "download:"+dkc.ID && ev.State == "paused" && ev.Message != "pausado"
+	})
+	part := filepath.Join(h.env.Settings.ImportDir, "snes", "Donkey Kong Country (U).zip.part")
+	if st, err := os.Stat(part); err != nil || st.Size() != 4096 {
+		t.Fatalf("o .part fica pra continuar: %v %v", st, err)
+	}
+	if list := h.svc.Downloads(); len(list) != 1 || list[0].State != "paused" {
+		t.Fatalf("o item fica na fila, pausado: %+v", list)
+	}
+	if err := h.svc.ResumeDownload(dkc.ID); err != nil {
+		t.Fatal(err)
+	}
+	if ev := h.rec.waitTask(t, "download:"+dkc.ID); ev.State != "done" {
+		t.Fatalf("retomada: %+v", ev)
+	}
+	got, _ := os.ReadFile(filepath.Join(h.env.Settings.ImportDir, "snes", "Donkey Kong Country (U).zip"))
+	if !bytes.Equal(got, big) {
+		t.Fatalf("arquivo retomado diferente: %d de %d bytes", len(got), len(big))
+	}
+	if r := fake.Ranges(); len(r) != 1 || r[0] != "bytes=4096-" {
+		t.Fatalf("continua de onde parou: %v", r)
+	}
+}
+
+// O jogo sumiu do servidor (404): aí não tem o que continuar.
+func TestDownloadNotFoundDiscards(t *testing.T) {
+	h := setup(t)
+	fake := fixture.NewFakeRomM()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/content/") {
+			http.NotFound(w, r)
+			return
+		}
+		fake.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	if _, err := h.svc.ConnectRemote(srv.URL, "stanley", "senha123"); err != nil {
+		t.Fatal(err)
+	}
+	h.rec.waitTask(t, "remote")
+	dkc := h.game(t, "Donkey Kong Country")
+	if err := h.svc.DownloadGame(dkc.ID); err != nil {
+		t.Fatal(err)
+	}
+	if ev := h.rec.waitTask(t, "download:"+dkc.ID); ev.State != "error" {
+		t.Fatalf("404 é erro: %+v", ev)
+	}
+	if list := h.svc.Downloads(); len(list) != 0 {
+		t.Fatalf("404 sai da fila: %+v", list)
+	}
+	if _, err := os.Stat(filepath.Join(h.env.Settings.ImportDir, "snes", "Donkey Kong Country (U).zip.part")); !os.IsNotExist(err) {
+		t.Fatal("404 apaga o .part")
+	}
 }
