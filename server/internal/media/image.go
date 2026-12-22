@@ -84,6 +84,10 @@ func sourceFile(src string) string {
 // gigabytes e derruba o servidor.
 const maxImageSide = 4096
 
+// maxImagePixels é o teto da imagem de origem (40 MP, uns 160 MB em RGBA):
+// pôster e fundo têm bem menos; mais que isso não vale a memória.
+const maxImagePixels = 40_000_000
+
 func clampSide(n int) int { return min(max(n, 0), maxImageSide) }
 
 func normalize(o ImageOpts, src string) ImageOpts {
@@ -227,6 +231,15 @@ func (m *Media) decode(ctx context.Context, src, file string) (image.Image, erro
 	}
 	if err != nil {
 		return nil, err
+	}
+	// o cabeçalho diz o tamanho antes de alocar: um arquivo de poucos bytes
+	// pode pedir gigabytes de pixels
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	if px := int64(cfg.Width) * int64(cfg.Height); cfg.Width <= 0 || cfg.Height <= 0 || px > maxImagePixels {
+		return nil, fmt.Errorf("imagem grande demais: %dx%d", cfg.Width, cfg.Height)
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	return img, err
