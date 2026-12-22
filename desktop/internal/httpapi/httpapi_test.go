@@ -148,3 +148,31 @@ func TestInfo(t *testing.T) {
 		t.Fatalf("info: %d %v", resp.StatusCode, info)
 	}
 }
+
+// DNS rebinding: um site aponta o próprio nome pra 127.0.0.1 e, como é a
+// "mesma origem", consegue mandar o X-Arkflix. Só IP e localhost passam.
+func TestRejectsForeignHost(t *testing.T) {
+	srv := server(t)
+	for host, want := range map[string]int{
+		"evil.example.com:8484": 403, "evil.example.com": 403,
+		"127.0.0.1:8484": 200, "localhost:8484": 200, "wails": 200, "wails.localhost": 200, "[::1]:8484": 200,
+	} {
+		for _, p := range []string{"/api/call/Bootstrap", "/api/info"} {
+			method := http.MethodPost
+			if p == "/api/info" {
+				method = http.MethodGet
+			}
+			req, _ := http.NewRequest(method, srv.URL+p, strings.NewReader("[]"))
+			req.Host = host
+			req.Header.Set("X-Arkflix", "1")
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if resp.StatusCode != want {
+				t.Errorf("%s %s com Host %s: %d, queria %d", method, p, host, resp.StatusCode, want)
+			}
+		}
+	}
+}

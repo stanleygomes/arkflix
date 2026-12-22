@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"path"
 	"reflect"
@@ -159,9 +160,37 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 
+// localHost: o pedido veio pra este PC por um nome que um site de fora não
+// controla (IP, localhost, o host da janela do Wails). Um nome de domínio
+// qualquer é DNS rebinding: o site aponta o próprio nome pra 127.0.0.1 e,
+// sendo "a mesma origem", manda o X-Arkflix e lê a resposta.
+func localHost(host string) bool {
+	if host == "" {
+		return true
+	}
+	name := host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		name = h
+	}
+	name = strings.ToLower(strings.TrimSuffix(strings.Trim(name, "[]"), "."))
+	if net.ParseIP(name) != nil {
+		return true
+	}
+	return name == "localhost" || strings.HasSuffix(name, ".localhost") || name == "wails"
+}
+
 // Handler monta as rotas.
 func Handler(svc *core.Service, b *Broker, opt Options) http.Handler {
 	mux := http.NewServeMux()
+	guard := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !localHost(r.Host) {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "endereço não permitido"})
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 	mux.HandleFunc("POST /api/call/{method}", func(w http.ResponseWriter, r *http.Request) {
 		// cabeçalho próprio: site de fora não consegue mandar sem CORS (que não liberamos)
 		if r.Header.Get("X-Arkflix") != "1" {
@@ -210,5 +239,5 @@ func Handler(svc *core.Service, b *Broker, opt Options) http.Handler {
 			files.ServeHTTP(w, r)
 		})
 	}
-	return mux
+	return guard(mux)
 }
