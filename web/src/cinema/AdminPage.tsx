@@ -119,7 +119,7 @@ function Dashboard() {
             <p className="cx-marquee m-0">
               <span>Servidor</span>
             </p>
-            <p className="m-0 font-display text-[28px] font-medium text-text">{info.data?.ServerName ?? '…'}</p>
+            {!info.isError && <p className="m-0 font-display text-[28px] font-medium text-text">{info.data?.ServerName ?? '…'}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
             {info.data && <Ticket tone="gold">Servidor {info.data.Version}</Ticket>}
@@ -127,6 +127,7 @@ function Dashboard() {
             {info.data?.HasUpdateAvailable && <Ticket tone="gold">Atualização disponível</Ticket>}
           </div>
         </div>
+        {info.isError && <ErrorBox error={info.error} />}
         {info.data?.HasPendingRestart && <p className="m-0 rounded-[10px] border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2 text-sm text-[var(--warn-text)]">Tem configuração esperando reinício pra valer.</p>}
         {info.data?.CanSelfRestart && (
           <button
@@ -144,9 +145,9 @@ function Dashboard() {
         )}
       </section>
 
-      <Section title={`Assistindo agora (${watching.length})`}>
+      <Section title={sessions.data ? `Assistindo agora (${watching.length})` : 'Assistindo agora'}>
         {sessions.isError && <ErrorBox error={sessions.error} />}
-        {!watching.length ? (
+        {sessions.isError && !sessions.data ? null : !watching.length ? (
           <p className="m-0 text-soft">Sala vazia: ninguém assistindo neste momento.</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -196,7 +197,7 @@ function Dashboard() {
       </Section>
 
       <Section title="Conectados recentemente">
-        <ul className="am-panel list-none !p-2">
+        <ul className="am-panel list-none !p-2" hidden={sessions.isError && !sessions.data}>
           {idle.slice(0, 12).map((s) => (
             <li key={s.Id} className="am-row">
               <span className="min-w-0 flex-1 truncate text-text">
@@ -205,7 +206,7 @@ function Dashboard() {
               <span className="text-[13px] text-soft">{ago(s.LastActivityDate)}</span>
             </li>
           ))}
-          {!idle.length && <li className="p-3 text-sm text-soft">Ninguém.</li>}
+          {sessions.data && !idle.length && <li className="p-3 text-sm text-soft">Ninguém.</li>}
         </ul>
       </Section>
       {msgFor && <MessageDialog session={msgFor} onClose={() => setMsgFor(null)} />}
@@ -651,7 +652,7 @@ function Devices() {
     <Section title="Dispositivos">
       <p className="m-0 -mt-2 text-sm text-soft">Remover um dispositivo derruba o login dele (precisa entrar de novo).</p>
       {q.isError && <ErrorBox error={q.error} />}
-      <ul className="am-panel list-none !p-2">
+      <ul className="am-panel list-none !p-2" hidden={q.isError && !q.data}>
         {(q.data?.Items ?? []).map((d) => (
           <li key={d.Id} className="am-row">
             <ShieldCheck className="h-4 w-4 shrink-0 text-soft" aria-hidden="true" />

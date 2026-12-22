@@ -486,7 +486,8 @@ function BoxSetItems({ box }: { box: Item }) {
   return (
     <section className="space-y-4">
       <h2 className="font-display text-[26px] font-medium tracking-tight m-0">Nesta coleção</h2>
-      {q.isLoading ? null : list.length ? (
+      {q.isError && <ErrorBox error={q.error} />}
+      {q.isLoading || (q.isError && !q.data) ? null : list.length ? (
         <Grid>
           {list.map((i) => (
             <div key={i.Id} className="relative">

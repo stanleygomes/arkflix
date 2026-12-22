@@ -4,7 +4,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { Eye, EyeOff, FolderPlus, Heart, LoaderCircle, Plus, X } from 'lucide-react'
 import { useCallback, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { addToCollection, CinemaError, createCollection, getItems, plural, setFavorite, setPlayed, type Item } from './api'
-import { Img, Modal, toast, Toaster } from './ui'
+import { ErrorBox, Img, Modal, toast, Toaster } from './ui'
 import { posterUrl } from './api'
 
 const msg = (err: unknown, fallback: string) => (err instanceof CinemaError && err.message ? err.message : fallback)
@@ -175,6 +175,7 @@ function CollectionDialog({ items, onClose }: { items: Item[]; onClose: () => vo
       </form>
       <div className="am-pick">
         {q.isLoading && <p className="m-0 p-3 text-sm text-soft">Carregando…</p>}
+        {q.isError && <ErrorBox error={q.error} />}
         {(q.data?.Items ?? []).map((c) => (
           <button key={c.Id} type="button" className="am-pick__item" disabled={busy !== null} onClick={() => void add(c)}>
             <Img src={posterUrl(c, 120)} className="h-14 w-10 shrink-0 rounded-[6px]" />
