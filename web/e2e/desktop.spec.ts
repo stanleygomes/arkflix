@@ -44,3 +44,18 @@ test.describe('download lento', () => {
     await expect(page.getByRole('button', { name: 'Jogar no PC' })).toBeVisible({ timeout: 20_000 })
   })
 })
+
+// o RomM falso não tem estatísticas, tarefas nem coleções: cada lista mostra o erro
+test('erro do servidor aparece no lugar da lista vazia', async ({ page, app }) => {
+  await signIn(page, app)
+  await page.goto(app.url + '/games/gerenciar')
+  await expect(page.getByRole('heading', { name: 'Tarefas recentes' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(2)
+  await expect(page.getByText('Nenhuma tarefa ainda.')).toHaveCount(0)
+  await expect(page.getByText('JOGOS', { exact: true })).toHaveCount(0)
+  await axe(page, 'gerenciar com erro')
+
+  await page.goto(app.url + '/games/jogo/1')
+  await page.getByRole('button', { name: 'Coleção', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
+})

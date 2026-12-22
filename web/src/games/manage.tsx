@@ -21,7 +21,7 @@ import {
   type Rom,
   type RomStatus,
 } from './api'
-import { Modal, toast, Toaster } from './ui'
+import { ErrorBox, Modal, toast, Toaster } from './ui'
 
 const msg = (err: unknown, fallback: string) => (err instanceof GamesError && err.message ? err.message : fallback)
 
@@ -242,6 +242,7 @@ function AddDialog({ roms, onClose }: { roms: Rom[]; onClose: () => void }) {
       </form>
       <div className="am-pick">
         {q.isLoading && <p className="m-0 p-3 text-sm text-soft">Carregando…</p>}
+        {q.isError && <ErrorBox error={q.error} />}
         {mine.map((c) => (
           <button key={c.id} type="button" className="am-pick__item" disabled={busy !== null} onClick={() => void add(c)}>
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[8px] bg-muted-bg text-soft">

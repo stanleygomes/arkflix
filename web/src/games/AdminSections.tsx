@@ -224,7 +224,7 @@ export function DevicesSection() {
         <Head title="Dispositivos" kicker="CONTROLLERS" />
         <p className="m-0 -mt-2 text-sm text-soft">Navegadores e apps que sincronizam saves com o servidor.</p>
         {devices.isError && <AdminError error={devices.error} />}
-        <ul className="am-panel list-none !p-2">
+        <ul className="am-panel list-none !p-2" hidden={devices.isError && !devices.data}>
           {(devices.data ?? []).map((d) => (
             <li key={d.id} className="am-row">
               <div className="min-w-0 flex-1">
@@ -257,7 +257,7 @@ export function DevicesSection() {
         <Head title="Tokens de acesso" kicker="PASSWORDS" />
         <p className="m-0 -mt-2 text-sm text-soft">Chaves que apps e scripts usam. Revogar corta o acesso na hora.</p>
         {tokens.isError && <AdminError error={tokens.error} />}
-        <ul className="am-panel list-none !p-2">
+        <ul className="am-panel list-none !p-2" hidden={tokens.isError && !tokens.data}>
           {(tokens.data ?? []).map((t) => (
             <li key={t.id} className="am-row">
               <div className="min-w-0 flex-1">
@@ -365,7 +365,7 @@ export function AuditSection() {
     <section className="space-y-4">
       <Head title="Atividade" kicker="HIGH SCORES" />
       {q.isError && <AdminError error={q.error} />}
-      <ul className="am-panel list-none !p-2">
+      <ul className="am-panel list-none !p-2" hidden={q.isError && !q.data}>
         {(q.data ?? []).map((e) => (
           <li key={e.id} className="am-row">
             <span className={`ag-dot ${e.category === 'security' ? 'ag-dot--started' : 'ag-dot--finished'}`} aria-hidden="true" />

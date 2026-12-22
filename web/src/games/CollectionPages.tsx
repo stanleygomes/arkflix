@@ -250,6 +250,9 @@ export function ManagePage() {
           <h2 className="ag-pixel ag-pixel--16 m-0">BIBLIOTECA</h2>
           {version.data && <span className="ag-pixel text-soft">V{version.data}</span>}
         </div>
+        {stats.isError && !stats.data ? (
+          <ErrorBox error={stats.error} />
+        ) : (
         <div className="ag-scoreboard">
           <Score label="JOGOS" value={stats.data?.ROMS ?? 0} />
           <Score label="CONSOLES" value={stats.data?.PLATFORMS ?? 0} pad={2} />
@@ -257,6 +260,7 @@ export function ManagePage() {
           <Score label="STATES" value={stats.data?.STATES ?? 0} pad={2} />
           <Score label="DISCO" value={formatBytes(stats.data?.TOTAL_FILESIZE_BYTES).replace(' ', '')} />
         </div>
+        )}
       </section>
 
       {admin && (
@@ -300,7 +304,7 @@ export function ManagePage() {
           <h2 className="font-display text-[26px] font-medium tracking-tight m-0">Tarefas recentes</h2>
         </header>
         {tasks.isError && <ErrorBox error={tasks.error} />}
-        <ul className="am-panel list-none !p-2">
+        <ul className="am-panel list-none !p-2" hidden={tasks.isError && !tasks.data}>
           {(tasks.data ?? []).slice(0, 8).map((t, i) => (
             <li key={t.task_id ?? i} className="am-row">
               <span className={`ag-dot ag-dot--${t.status}`} aria-hidden="true" />
@@ -309,7 +313,7 @@ export function ManagePage() {
               <span className="w-[120px] text-right text-[13px] text-soft max-sm:hidden">{t.created_at ? new Date(t.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</span>
             </li>
           ))}
-          {!tasks.data?.length && <li className="p-3 text-sm text-soft">Nenhuma tarefa ainda.</li>}
+          {tasks.isSuccess && !tasks.data.length && <li className="p-3 text-sm text-soft">Nenhuma tarefa ainda.</li>}
         </ul>
       </section>
       </>
