@@ -72,16 +72,17 @@ func (a *API) getPlayQueue(c *call) (*resp, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(q.ids) == 0 {
+		return a.newResp(), nil // nada salvo: resposta vazia, como pede a spec
+	}
 	pq := &playQueue{Username: c.user.Name}
-	if len(q.ids) > 0 {
-		entries, cur, err := a.queueEntries(c, q)
-		if err != nil {
-			return nil, err
-		}
-		pq.Entry, pq.Position, pq.Changed, pq.ChangedBy = entries, q.position, ms(q.changed), q.changedBy
-		if cur < len(entries) {
-			pq.Current = entries[cur].ID
-		}
+	entries, cur, err := a.queueEntries(c, q)
+	if err != nil {
+		return nil, err
+	}
+	pq.Entry, pq.Position, pq.Changed, pq.ChangedBy = entries, q.position, ms(q.changed), q.changedBy
+	if cur < len(entries) {
+		pq.Current = entries[cur].ID
 	}
 	res := a.newResp()
 	res.PlayQueue = pq
@@ -109,17 +110,18 @@ func (a *API) getPlayQueueByIndex(c *call) (*resp, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(q.ids) == 0 {
+		return a.newResp(), nil // nada salvo: resposta vazia, como pede a spec
+	}
 	pq := &playQueueByIndex{Username: c.user.Name}
-	if len(q.ids) > 0 {
-		entries, cur, err := a.queueEntries(c, q)
-		if err != nil {
-			return nil, err
-		}
-		pq.Entry, pq.Position, pq.Changed, pq.ChangedBy = entries, q.position, ms(q.changed), q.changedBy
-		if len(entries) > 0 {
-			cur = min(cur, len(entries)-1)
-			pq.CurrentIndex = &cur
-		}
+	entries, cur, err := a.queueEntries(c, q)
+	if err != nil {
+		return nil, err
+	}
+	pq.Entry, pq.Position, pq.Changed, pq.ChangedBy = entries, q.position, ms(q.changed), q.changedBy
+	if len(entries) > 0 {
+		cur = min(cur, len(entries)-1)
+		pq.CurrentIndex = &cur
 	}
 	res := a.newResp()
 	res.PlayQueueByIndex = pq

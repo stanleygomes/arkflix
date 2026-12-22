@@ -2,6 +2,7 @@ package subsonic
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/stanleygomes/arkflix/server/internal/testkit"
@@ -63,12 +64,18 @@ func TestPlaylists(t *testing.T) {
 
 func TestPlayQueue(t *testing.T) {
 	e := setup(t)
-	r := e.ok("getPlayQueue", q())
-	if pq := r.PlayQueue; pq == nil || pq.Username != testkit.Admin || len(pq.Entry) != 0 {
+	// sem fila salva: resposta vazia (como o Navidrome), não changed zerado
+	if r := e.ok("getPlayQueue", q()); r.PlayQueue != nil {
 		t.Fatalf("vazia: %+v", r.PlayQueue)
 	}
+	if r := e.ok("getPlayQueueByIndex", q()); r.PlayQueueByIndex != nil {
+		t.Fatalf("vazia byIndex: %+v", r.PlayQueueByIndex)
+	}
+	if x := e.xmlBody("getPlayQueue", q()); strings.Contains(x, "playQueue") {
+		t.Fatalf("xml vazio: %s", x)
+	}
 	e.ok("savePlayQueue", q("id", e.ids.TrackBip, "id", e.ids.TrackBop, "id", e.ids.TrackBip, "current", e.ids.TrackBop, "position", "1234", "c", "Feishin"))
-	r = e.ok("getPlayQueue", q())
+	r := e.ok("getPlayQueue", q())
 	pq := r.PlayQueue
 	if pq.Current != e.ids.TrackBop || pq.Position != 1234 || pq.ChangedBy != "Feishin" || pq.Changed.IsZero() {
 		t.Fatalf("fila: %+v", pq)
@@ -89,12 +96,12 @@ func TestPlayQueue(t *testing.T) {
 	}
 	e.failed("savePlayQueueByIndex", q("id", e.ids.TrackBip, "currentIndex", "3"), 10)
 	// fila é por usuário
-	if r := e.ok("getPlayQueue", q("u", testkit.User, "p", testkit.UserPass)); len(r.PlayQueue.Entry) != 0 {
+	if r := e.ok("getPlayQueue", q("u", testkit.User, "p", testkit.UserPass)); r.PlayQueue != nil {
 		t.Fatal("fila vazou")
 	}
 	// salvar vazio limpa
 	e.ok("savePlayQueue", q())
-	if r := e.ok("getPlayQueue", q()); len(r.PlayQueue.Entry) != 0 {
+	if r := e.ok("getPlayQueue", q()); r.PlayQueue != nil {
 		t.Fatal("não limpou")
 	}
 }
