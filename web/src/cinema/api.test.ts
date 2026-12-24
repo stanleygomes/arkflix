@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { adoptSession, clock, getAllItems, episodeLabel, normalizeServer, playbackFallback, progressOf, runtime, TICKS, type Item } from './api'
+import { adoptSession, clock, getAllItems, episodeLabel, loadingLabel, normalizeServer, playbackFallback, progressOf, runtime, TICKS, type Item } from './api'
 
 describe('arkflix cinema api', () => {
   it('normaliza o servidor digitado no login', () => {
@@ -67,5 +67,21 @@ describe('biblioteca do Cinema', () => {
     expect(r.Items).toHaveLength(total)
     expect(starts).toEqual([0, 500])
     adoptSession(null)
+  })
+})
+
+describe('espera do player', () => {
+  const base = { level: 1, seekTo: null, started: true, resumeAt: 0 }
+  it('abre dizendo de onde retoma', () => {
+    expect(loadingLabel({ ...base, started: false })).toBe('Preparando')
+    expect(loadingLabel({ ...base, started: false, resumeAt: 3725 })).toBe('Retomando de 1:02:05')
+  })
+  it('mostra pra onde vai ao avançar', () => {
+    expect(loadingLabel({ ...base, seekTo: 90 })).toBe('Indo pra 1:30')
+    expect(loadingLabel(base)).toBe('Carregando')
+  })
+  it('fica mais direto quanto mais demora', () => {
+    expect(loadingLabel({ ...base, level: 2, seekTo: 90 })).toBe('Ainda carregando…')
+    expect(loadingLabel({ ...base, level: 3 })).toBe('Está demorando mais que o normal')
   })
 })

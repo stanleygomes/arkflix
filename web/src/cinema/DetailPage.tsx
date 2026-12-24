@@ -12,6 +12,7 @@ import {
   downloadUrl,
   getEpisodes,
   getItem,
+  warmStream,
   getItems,
   getSeasons,
   getSimilar,
@@ -36,6 +37,10 @@ export function DetailPage() {
   const { id = '' } = useParams()
   const q = useQuery({ queryKey: ['cinema', 'item', id], queryFn: () => getItem(id) })
   const item = q.data
+  // quem abre um filme costuma dar play: o começo já fica pronto
+  useEffect(() => {
+    if (item?.Type === 'Movie') warmStream(item)
+  }, [item])
   // episódio aberto direto: mostra a série
   if (item?.Type === 'Episode' && item.SeriesId) return <EpisodeRedirect seriesId={item.SeriesId} />
   return (
@@ -215,6 +220,9 @@ function NextEpisodeButton({ series }: { series: Item }) {
     },
   })
   const ep = q.data
+  useEffect(() => {
+    if (ep) void getItem(ep.Id).then(warmStream, () => {})
+  }, [ep])
   if (q.isLoading) return <span className="skel-shimmer cx-play rounded-[12px]" aria-hidden="true" />
   if (!ep) return null
   const pct = progressOf(ep)

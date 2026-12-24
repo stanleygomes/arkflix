@@ -12,12 +12,14 @@ import {
   playbackFallback,
   getEpisodes,
   getItem,
+  loadingLabel,
   reportProgress,
   reportStart,
   reportStopped,
   setPlayed,
   streamUrl,
   TICKS,
+  warmStream,
   type Item,
   type PlaybackReport,
 } from './api'
@@ -40,8 +42,11 @@ export function PlayerPage() {
   }
   if (!q.data) {
     return (
-      <div className="cx-player grid place-items-center text-white">
-        <LoaderCircle className="h-10 w-10 animate-spin" aria-label="Carregando" />
+      <div className="cx-player grid place-items-center text-white" role="status">
+        <div className="cx-player__loading">
+          <LoaderCircle className="h-10 w-10 animate-spin text-white/80" aria-hidden="true" />
+          <p className="cx-player__loading-text">Preparando</p>
+        </div>
       </div>
     )
   }
@@ -87,7 +92,13 @@ function Player({ item }: { item: Item }) {
   const [drag, setDrag] = useState<number | null>(null)
   const [countdown, setCountdown] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // espera: 0 nada na tela, 1 indicador, 2 "ainda carregando", 3 oferece tentar de novo
+  const [waitLevel, setWaitLevel] = useState(0)
+  const [seekTo, setSeekTo] = useState<number | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const started = useRef(false)
+  // posição a retomar quando o arquivo é aberto de novo (tentar de novo)
+  const pendingAt = useRef<number | null>(null)
   // última posição conhecida: no desmonte o <video> já sumiu e o "parou" precisa dela
   const lastPos = useRef(resumeAt)
 
@@ -139,6 +150,7 @@ function Player({ item }: { item: Item }) {
       const v = video.current
       if (!v || !source) return
       const target = Math.max(0, Math.min(to, duration || to))
+      setSeekTo(target)
       if (direct) v.currentTime = target
       else {
         setOffset(target)
@@ -149,6 +161,36 @@ function Player({ item }: { item: Item }) {
     },
     [direct, duration, item.Id, source],
   )
+
+  // uma travadinha curta não pisca nada; a espera longa ganha texto e, depois, um botão
+  useEffect(() => {
+    if (!waiting) {
+      setWaitLevel(0)
+      return
+    }
+    const timers = [
+      window.setTimeout(() => setWaitLevel(1), started.current ? 500 : 0),
+      window.setTimeout(() => setWaitLevel(2), 8_000),
+      window.setTimeout(() => setWaitLevel(3), 25_000),
+    ]
+    return () => timers.forEach((t) => window.clearTimeout(t))
+  }, [waiting, src])
+
+  // abre o arquivo de novo no ponto em que parou
+  const retry = useCallback(() => {
+    if (!source) return
+    const at = lastPos.current
+    setError(null)
+    setWaiting(true)
+    setAttempt((n) => n + 1)
+    if (direct) {
+      pendingAt.current = at
+      setSrc(streamUrl(item.Id, source, true))
+    } else {
+      setOffset(at)
+      setSrc(streamUrl(item.Id, source, false, at))
+    }
+  }, [direct, item.Id, source])
 
   const toggle = useCallback(() => {
     const v = video.current
@@ -216,6 +258,11 @@ function Player({ item }: { item: Item }) {
   }, [countdown, goNext])
 
   const total = duration || (video.current?.duration ?? 0) + offset
+  // perto do fim, o próximo episódio já fica pronto pra começar
+  const nearEnd = !!next && total > 0 && total - time < 120
+  useEffect(() => {
+    if (nearEnd && next) void getItem(next.Id).then(warmStream, () => {})
+  }, [nearEnd, next])
   const shown = drag ?? time
   const pct = total ? (shown / total) * 100 : 0
   const buf = total ? Math.min(100, ((offset + buffered) / total) * 100) : 0
@@ -235,7 +282,7 @@ function Player({ item }: { item: Item }) {
     >
       <video
         ref={video}
-        src={src}
+        src={attempt ? `${src}${src.includes('?') ? '&' : '?'}tentativa=${attempt}` : src}
         className="cx-player__video"
         poster={backdropUrl(item, 1600) ?? undefined}
         autoPlay
@@ -246,7 +293,10 @@ function Player({ item }: { item: Item }) {
         onDoubleClick={toggleFull}
         onLoadedMetadata={(e) => {
           const v = e.currentTarget
-          if (direct && resumeAt > 5 && !started.current) v.currentTime = resumeAt
+          if (pendingAt.current !== null) {
+            if (direct) v.currentTime = pendingAt.current
+            pendingAt.current = null
+          } else if (direct && resumeAt > 5 && !started.current) v.currentTime = resumeAt
         }}
         onPlay={() => {
           setPlaying(true)
@@ -260,9 +310,21 @@ function Player({ item }: { item: Item }) {
           if (started.current) void reportProgress(reportRef.current(true)).catch(() => {})
         }}
         onWaiting={() => setWaiting(true)}
-        onPlaying={() => setWaiting(false)}
+        onSeeking={() => setWaiting(true)}
+        onSeeked={(e) => {
+          // o trecho já estava baixado: nenhum outro evento avisa que pode seguir
+          if (e.currentTarget.readyState >= 3) {
+            setWaiting(false)
+            setSeekTo(null)
+          }
+        }}
+        onPlaying={() => {
+          setWaiting(false)
+          setSeekTo(null)
+        }}
         onCanPlay={(e) => {
           setWaiting(false)
+          setSeekTo(null)
           if (!started.current && e.currentTarget.paused) void e.currentTarget.play().catch(() => {})
         }}
         onTimeUpdate={(e) => {
@@ -290,14 +352,28 @@ function Player({ item }: { item: Item }) {
         }}
       />
 
-      {waiting && !error && (
-        <div className="cx-player__center" aria-hidden="true">
-          <LoaderCircle className="h-12 w-12 animate-spin text-white/80" />
+      {waitLevel > 0 && !error && (
+        <div className={`cx-player__center ${started.current ? '' : 'is-first'}`}>
+          <div className="cx-player__loading" role="status" aria-live="polite">
+            {!started.current && <p className="cx-player__loading-title">{title}</p>}
+            <LoaderCircle className="h-12 w-12 animate-spin text-white/80" aria-hidden="true" />
+            <p className="cx-player__loading-text">{loadingLabel({ level: waitLevel, seekTo, started: started.current, resumeAt })}</p>
+            {waitLevel >= 3 && (
+              <button type="button" className="am-btn cx-btn-glass" onClick={retry}>
+                <RotateCcw className="h-4 w-4" aria-hidden="true" /> Tentar de novo
+              </button>
+            )}
+          </div>
         </div>
       )}
       {error && (
         <div className="cx-player__center">
-          <p className="rounded-[10px] bg-black/70 px-4 py-3 text-white">{error}</p>
+          <div className="cx-player__loading" role="alert">
+            <p className="rounded-[10px] bg-black/70 px-4 py-3 text-white">{error}</p>
+            <button type="button" className="am-btn cx-btn-glass" onClick={retry}>
+              <RotateCcw className="h-4 w-4" aria-hidden="true" /> Tentar de novo
+            </button>
+          </div>
         </div>
       )}
 

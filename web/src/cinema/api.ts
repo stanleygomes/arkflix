@@ -528,6 +528,33 @@ export function playbackFallback(direct: boolean, mediaError: boolean): 'transco
   return direct && mediaError ? 'transcode' : 'fail'
 }
 
+/** O que o player diz enquanto espera: quanto mais longa a espera, mais direto. */
+export function loadingLabel(w: { level: number; seekTo: number | null; started: boolean; resumeAt: number }): string {
+  if (w.level >= 3) return 'Está demorando mais que o normal'
+  if (w.level === 2) return 'Ainda carregando…'
+  if (w.seekTo !== null) return `Indo pra ${clock(w.seekTo)}`
+  if (w.started) return 'Carregando'
+  return w.resumeAt > 5 ? `Retomando de ${clock(w.resumeAt)}` : 'Preparando'
+}
+
+const warmed = new Set<string>()
+
+/**
+ * Pede o começo do arquivo e larga: quando o play vier, o servidor já tem ele
+ * à mão. Só no direto (a conversão começaria a trabalhar à toa) e uma vez por título.
+ */
+export function warmStream(item: Item): void {
+  const source = item.MediaSources?.[0]
+  if (!source || warmed.has(item.Id) || !getSession() || !canDirectPlay(source)) return
+  warmed.add(item.Id)
+  const stop = new AbortController()
+  const timer = setTimeout(() => stop.abort(), 20_000)
+  void fetch(streamUrl(item.Id, source, true), { headers: { Range: 'bytes=0-4194303' }, signal: stop.signal })
+    .then((r) => r.arrayBuffer())
+    .catch(() => warmed.delete(item.Id))
+    .finally(() => clearTimeout(timer))
+}
+
 /** Link do arquivo original como anexo (filme ou episódio). */
 export function downloadUrl(id: string): string {
   const s = getSession()!
