@@ -54,7 +54,7 @@ func (a *App) YtDlp(url, format, dest, browser string, single bool, template str
 	args := []string{"yt-dlp"}
 	if format == "mp3" {
 		args = append(args, "-x", "--audio-format", "mp3", "--audio-quality", "0",
-			"--ppa", `ThumbnailsConvertor+ffmpeg_o:-vf crop=min(iw\,ih):min(iw\,ih)`)
+			"--ppa", `ThumbnailsConvertor+ffmpeg_o:-vf 'crop=min(iw\,ih):min(iw\,ih)'`)
 	} else {
 		args = append(args, "-f", "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b", "--merge-output-format", "mp4")
 	}

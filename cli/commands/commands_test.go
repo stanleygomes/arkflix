@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -261,6 +262,20 @@ func TestRemoteServerNeverUsesLocalMusicDir(t *testing.T) {
 	a, _, _, _ = newApp(t, c)
 	if dir := localMusicDir(a); dir == "" {
 		t.Error("modo local devia usar a pasta direto")
+	}
+}
+
+// O yt-dlp separa o --ppa como um shell: sem as aspas, a barra de "\\," some e o
+// ffmpeg recusa o filtro (música sem capa e imagem solta no servidor).
+func TestMusicCoverFilterSurvivesShellSplit(t *testing.T) {
+	a, f, _, _ := newApp(t, config.Default())
+	if _, err := a.YtDlp("https://music.youtube.com/watch?v=x", "mp3", t.TempDir(), "none", true, ""); err != nil {
+		t.Fatal(err)
+	}
+	args := f.calls[len(f.calls)-1]
+	i := slices.Index(args, "--ppa")
+	if i < 0 || !strings.HasSuffix(args[i+1], `-vf 'crop=min(iw\,ih):min(iw\,ih)'`) {
+		t.Errorf("filtro da capa sem aspas: %q", args)
 	}
 }
 
