@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -202,8 +203,23 @@ func (f *Fetcher) pickLogo(logos []tmdbImage) string {
 	return ""
 }
 
-// tmdbSearch acha o id: no idioma com ano, sem ano, e em inglês.
+// tmdbSearch acha o id: no idioma com ano, sem ano, e em inglês. Sem nada,
+// tenta de novo só com o nome antes do " - " ("Madagascar 2 - A Grande
+// Escapada" é "Madagascar 2" na TMDB).
 func (f *Fetcher) tmdbSearch(ctx context.Context, kind, title string, year int) (int, error) {
+	id, err := f.tmdbSearchOnce(ctx, kind, title, year)
+	if id == 0 && err == nil {
+		if head, _, ok := strings.Cut(title, " - "); ok && strings.TrimSpace(head) != "" {
+			id, err = f.tmdbSearchOnce(ctx, kind, strings.TrimSpace(head), year)
+		}
+	}
+	if err == nil && id == 0 {
+		err = fmt.Errorf("%w: %q", errNotFound, title)
+	}
+	return id, err
+}
+
+func (f *Fetcher) tmdbSearchOnce(ctx context.Context, kind, title string, year int) (int, error) {
 	yearParam := map[string]string{"movie": "year", "tv": "first_air_date_year"}[kind]
 	type try struct {
 		lang string
@@ -231,42 +247,74 @@ func (f *Fetcher) tmdbSearch(ctx context.Context, kind, title string, year int) 
 			return id, nil
 		}
 	}
-	return 0, fmt.Errorf("%w: %q", errNotFound, title)
+	return 0, nil
 }
 
 // pickResult escolhe o resultado: título igual (normalizado, contra o
-// traduzido e o original) com ano a até 1 de distância; sem título igual,
-// só vale o ano exato com um título contendo o outro.
+// traduzido e o original) com ano a até 1 de distância. Sem título igual:
+// com ano, o que tem o ano exato e um título contendo o outro, ou o único
+// do ano exato ("O Rei Leão 2" é "O Rei Leão II" na TMDB); sem ano, o
+// único resultado, se tiver todas as palavras do nome.
 func pickResult(rs []tmdbResult, title string, year int) int {
 	want := norm(title)
 	if want == "" {
 		return 0
 	}
-	fallback := 0
+	contains, sameYear, sameYearCount := 0, 0, 0
 	for _, r := range rs {
-		y := 0
-		if d := firstNonEmpty(r.ReleaseDate, r.FirstAirDate); len(d) >= 4 {
-			y, _ = strconv.Atoi(d[:4])
-		}
+		y := resultYear(r)
 		if year > 0 && y > 0 && abs(y-year) > 1 {
 			continue
 		}
-		names := []string{norm(r.Title), norm(r.OriginalTitle), norm(r.Name), norm(r.OriginalName)}
-		for _, n := range names {
-			if n == want {
-				return r.ID
-			}
+		names := resultNames(r)
+		if slices.Contains(names, want) {
+			return r.ID
 		}
-		if fallback == 0 && year > 0 && y == year {
-			for _, n := range names {
-				if n != "" && (strings.Contains(n, want) || strings.Contains(want, n)) {
-					fallback = r.ID
-					break
-				}
-			}
+		if year == 0 || y != year {
+			continue
+		}
+		sameYearCount++
+		sameYear = r.ID
+		if contains == 0 && slices.ContainsFunc(names, func(n string) bool {
+			return n != "" && (strings.Contains(n, want) || strings.Contains(want, n))
+		}) {
+			contains = r.ID
 		}
 	}
-	return fallback
+	switch {
+	case contains != 0:
+		return contains
+	case sameYearCount == 1:
+		return sameYear
+	case year == 0 && len(rs) == 1 && slices.ContainsFunc(resultNames(rs[0]), func(n string) bool {
+		return hasWords(n, want)
+	}):
+		return rs[0].ID
+	}
+	return 0
+}
+
+func resultYear(r tmdbResult) int {
+	y := 0
+	if d := firstNonEmpty(r.ReleaseDate, r.FirstAirDate); len(d) >= 4 {
+		y, _ = strconv.Atoi(d[:4])
+	}
+	return y
+}
+
+func resultNames(r tmdbResult) []string {
+	return []string{norm(r.Title), norm(r.OriginalTitle), norm(r.Name), norm(r.OriginalName)}
+}
+
+// hasWords: toda palavra de want aparece em name (já normalizados).
+func hasWords(name, want string) bool {
+	have := strings.Fields(name)
+	for _, w := range strings.Fields(want) {
+		if !slices.Contains(have, w) {
+			return false
+		}
+	}
+	return true
 }
 
 // tmdbSeason: a temporada inteira num pedido só (cache por ciclo).

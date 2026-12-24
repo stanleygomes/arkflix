@@ -673,6 +673,37 @@ func TestPickResult(t *testing.T) {
 	}
 }
 
+// TestPickResultLoose: a TMDB acha o filme com outro título (numeral
+// romano, "&", nome brasileiro diferente) e o certo é o único do ano.
+func TestPickResultLoose(t *testing.T) {
+	dalmatas := []tmdbResult{
+		{ID: 11674, Title: "101 Dálmatas", ReleaseDate: "1996-11-18"},
+		{ID: 13654, Title: "101 Dálmatas II: A Aventura de Patch em Londres", ReleaseDate: "2003-01-21"},
+		{ID: 12230, Title: "A Guerra dos Dálmatas", OriginalTitle: "One Hundred and One Dalmatians", ReleaseDate: "1961-01-25"},
+		{ID: 10481, Title: "102 Dálmatas", ReleaseDate: "2000-11-22"},
+	}
+	simba := []tmdbResult{{ID: 9732, Title: "O Rei Leão II: O Reino de Simba", ReleaseDate: "1998-10-27"}}
+	pooh := []tmdbResult{{ID: 284821, Title: "Ursinho Pooh: 1, 2, 3: Descobrindo os Números e as Contas", ReleaseDate: "2004-01-01"}}
+	other := []tmdbResult{{ID: 7, Title: "Outra Coisa", ReleaseDate: "2004-01-01"}}
+	for _, c := range []struct {
+		rs    []tmdbResult
+		title string
+		year  int
+		want  int
+	}{
+		{dalmatas, "101 Dálmatas", 1961, 12230},
+		{dalmatas, "101 Dálmatas", 0, 11674},
+		{simba, "O Rei Leão 2 - O Reino de Simba", 1998, 9732},
+		{simba, "O Rei Leão 2 - O Reino de Simba", 2005, 0},
+		{pooh, "Ursinho Pooh - Descobrindo os Números", 0, 284821},
+		{other, "Ursinho Pooh - Descobrindo os Números", 0, 0},
+	} {
+		if got := pickResult(c.rs, c.title, c.year); got != c.want {
+			t.Errorf("%q %d = %d, quer %d", c.title, c.year, got, c.want)
+		}
+	}
+}
+
 func TestRomNames(t *testing.T) {
 	it := &store.Item{Name: "Zelda", Path: "/r/snes/Zelda (USA) (Rev 1) [!].sfc",
 		Extra: map[string]any{"fs_name": "Zelda (USA) (Rev 1) [!].sfc", "multi": false,
