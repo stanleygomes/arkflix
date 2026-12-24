@@ -9,6 +9,8 @@ func TestCleanName(t *testing.T) {
 		"Moana.Dublado.2016":          "Moana 2016",
 		"Título：Parte 2":              "Título - Parte 2",
 		"Nada  pra   limpar":          "Nada pra limpar",
+		"O Natal Mágico de Franklin ｜ Filme Infantil Completo em Português de Portugal": "O Natal Mágico de Franklin",
+		"Moana - Filme Completo Dublado [dQw4w9WgXcQ]":                                  "Moana",
 	}
 	for in, want := range cases {
 		if got := CleanName(in); got != want {

@@ -139,12 +139,23 @@ var (
 	channelTag = regexp.MustCompile(`\s+-\s+@\w+(\s*\(\d+\))?\s*$`)
 	dubbed     = regexp.MustCompile(`(?i)[ ._-]*\bdublado\b[ ._-]*`)
 	spaces     = regexp.MustCompile(`\s{2,}`)
+	// "Nome ｜ Filme Infantil Completo em Português": depois da barra ou do
+	// "Filme Completo" não é mais o nome (o servidor não achava a capa).
+	titleSep  = regexp.MustCompile(`\s*[｜|]\s*`)
+	fullMovie = regexp.MustCompile(`(?i)\s*[-–]?\s*\bfilme(?:\s+\pL+)?\s+completo\b.*$`)
 )
 
-// CleanName tira "Dublado", o [id] do yt-dlp e o "- @canal" do nome.
+// CleanName tira "Dublado", o [id] do yt-dlp, o "- @canal" e o que vem
+// depois de "｜" ou de "Filme Completo" no nome.
 func CleanName(stem string) string {
 	stem = ytID.ReplaceAllString(stem, "")
 	stem = channelTag.ReplaceAllString(stem, "")
+	if m := titleSep.FindStringIndex(stem); m != nil && m[0] > 0 {
+		stem = stem[:m[0]]
+	}
+	if m := fullMovie.FindStringIndex(stem); m != nil && m[0] > 0 {
+		stem = stem[:m[0]]
+	}
 	stem = strings.ReplaceAll(stem, "：", " - ")
 	stem = dubbed.ReplaceAllString(stem, " ")
 	return strings.TrimSpace(spaces.ReplaceAllString(stem, " "))
