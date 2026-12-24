@@ -12,11 +12,21 @@ var (
 	reYear      = regexp.MustCompile(`(?:^|[ ._(-])((?:19|20)\d{2})(?:$|[ ._)-])`)
 	reJunk      = regexp.MustCompile(`(?i)(?:^|[ ._-])(2160p|1080p|1080i|720p|576p|480p|4k|uhd|hdr10?|dv|bluray|blu-ray|bdrip|brrip|web-?dl|web-?rip|webrip|hdtv|dvdrip|dvd|x26[45]|h\.?26[45]|hevc|avc|xvid|divx|aac\d?|ac3|e-?ac3|ddp?5\.1|dts|remux|10bit|proper|repack|extended|unrated)(?:$|[ ._-])`)
 	reSpaces    = regexp.MustCompile(`\s+`)
+	// Títulos do YouTube: "Nome ｜ Filme Completo em Português" e
+	// "Nome - Filme Completo Dublado" (o resto não é o nome).
+	reTitleSep  = regexp.MustCompile(`\s*[｜|]\s*`)
+	reFullMovie = regexp.MustCompile(`(?i)\s*[-–]?\s*\bfilme(?:\s+\pL+)?\s+completo\b.*$`)
 )
 
 // parseTitle tira o nome e o ano de "Nome (Ano)" ou "Nome.Ano.1080p...",
 // com o lixo de release (resolução, codec, [tags]) fora.
 func parseTitle(s string) (string, int) {
+	if m := reTitleSep.FindStringIndex(s); m != nil && m[0] > 0 {
+		s = s[:m[0]]
+	}
+	if m := reFullMovie.FindStringIndex(s); m != nil && m[0] > 0 {
+		s = s[:m[0]]
+	}
 	s = reBrackets.ReplaceAllString(s, " ")
 	if !strings.Contains(s, " ") && (strings.Contains(s, ".") || strings.Contains(s, "_")) {
 		s = strings.NewReplacer(".", " ", "_", " ").Replace(s)

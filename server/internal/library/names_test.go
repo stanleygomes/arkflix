@@ -17,6 +17,10 @@ func TestParseTitle(t *testing.T) {
 		{"Blade Runner 2049 (2017)", "Blade Runner 2049", 2017},
 		{"Filme Sem Ano", "Filme Sem Ano", 0},
 		{"Duna 2160p HDR", "Duna", 0},
+		{"O Natal Mágico de Franklin ｜ Filme Infantil Completo em Português de Portugal", "O Natal Mágico de Franklin", 0},
+		{"Moana | Filme Completo Dublado (2016)", "Moana", 0},
+		{"Moana - Filme Completo Dublado", "Moana", 0},
+		{"Shrek (2001) ｜ Trailer", "Shrek", 2001},
 	}
 	for _, c := range cases {
 		n, y := parseTitle(c.in)
