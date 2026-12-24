@@ -312,3 +312,46 @@ func TestSyncDryRunCreatesNothing(t *testing.T) {
 		}
 	}
 }
+
+func TestForeignStack(t *testing.T) {
+	cases := map[string]string{
+		"": "",
+		"arkflix-server|arkflix|/opt/arkflix/src": "",
+		"arkflix-server|outra|/srv/outra":         `compose "outra"`,
+		"arkflix-proxy||":                         "docker run",
+	}
+	for out, want := range cases {
+		err := foreign(out)
+		if want == "" && err != nil {
+			t.Errorf("%q: não devia recusar: %v", out, err)
+		}
+		if want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%q: queria erro com %q, veio %v", out, want, err)
+		}
+	}
+}
+
+// Com outro arkflix-server no ar, o server up para antes de criar qualquer
+// pasta ou arquivo.
+func TestServerUpRefusesOtherInstall(t *testing.T) {
+	c := config.Default()
+	c.SSH = "meuservidor"
+	a, f, _, errb := newApp(t, c)
+	f.reply = func(args []string) string {
+		if strings.Contains(strings.Join(args, " "), "docker inspect") {
+			return "arkflix-server|outra|/srv/outra\n"
+		}
+		return ""
+	}
+	if code := Execute(a, []string{"server", "up"}); code != app.ExitError {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.Contains(errb.String(), `compose "outra"`) {
+		t.Errorf("sem o aviso: %s", errb)
+	}
+	for _, call := range f.calls {
+		if j := strings.Join(call, " "); strings.Contains(j, "mkdir") || strings.Contains(j, "install -d") {
+			t.Errorf("criou pasta mesmo assim: %s", j)
+		}
+	}
+}

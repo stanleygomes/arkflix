@@ -62,6 +62,9 @@ The app never publishes a port. With `--domain`, the proxy serves HTTPS on
 `--public`. Running it again updates the server and keeps the options and the
 password.
 
+If `arkflix-server` or `arkflix-proxy` already runs from another compose
+project (or `docker run`), it stops before touching anything.
+
 ## Layout
 
 ```text

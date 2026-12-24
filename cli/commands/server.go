@@ -149,6 +149,10 @@ func serverUp(a *app.App, c *cobra.Command, o serverOptions, tmdb, admin string,
 		return "", app.UsageError{Msg: err.Error()}
 	}
 
+	if err := guardOther(a); err != nil {
+		return "", err
+	}
+
 	a.Logf("%s", s.Step(1, 5, "Docker"))
 	if _, err := a.SSH("command -v docker >/dev/null && "+sudo+"docker compose version >/dev/null", ""); err != nil {
 		if dry {
