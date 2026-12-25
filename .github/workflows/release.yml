@@ -23,6 +23,8 @@ concurrency:
 
 jobs:
   release:
+    # Deploy só da master, como em todos os projetos
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
