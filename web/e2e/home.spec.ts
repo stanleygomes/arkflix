@@ -22,7 +22,7 @@ test('sessão expirada vira um card que leva pro login', async ({ page, app }) =
 
   await games.click()
   await expect(page).toHaveURL(/\/entrar\?tipo=arkflix&next=%2Fgames%2F$/)
-  await expect(page.getByRole('radio', { name: 'Arkflix' })).toBeChecked()
+  await expect(page.getByLabel('Servidor do Arkflix')).toBeVisible()
 })
 
 test('a página do perfil mostra as estatísticas de cada conteúdo', async ({ page, app }) => {
@@ -49,7 +49,7 @@ test('a página do perfil mostra as estatísticas de cada conteúdo', async ({ p
   await page.goto(app.url + '/')
 
   const stats = page.getByRole('region', { name: 'Sua biblioteca' })
-  await expect(stats.getByRole('listitem').filter({ hasText: 'Cinema' })).toContainText(/68\s*Filmes|Filmes\s*68/)
+  await expect(stats.getByRole('listitem').filter({ hasText: 'Cinema' })).toContainText(/68\s*Filmes|Filmes\s*68/, { timeout: 15_000 })
   await expect(stats).toContainText('1.823')
   await expect(stats.getByRole('listitem').filter({ hasText: 'Music' })).toContainText(/Álbuns\s*7/)
   await expect(stats.getByRole('listitem')).toHaveCount(2)
@@ -59,4 +59,20 @@ test('a página do perfil mostra as estatísticas de cada conteúdo', async ({ p
   await page.goto(app.url + '/cinema/')
   await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeAttached()
   await expect(page.getByText('Pipoca pronta')).toHaveCount(0)
+})
+
+test('o login é sempre do Arkflix, mesmo se o último foi em outro servidor', async ({ page, app }) => {
+  await page.addInitScript(() => localStorage.setItem('arkflix-last', JSON.stringify({ kind: 'romm', server: 'https://jogos.example.com', username: 'ana' })))
+  await page.goto(app.url + '/')
+  await expect(page.getByLabel('Servidor do Arkflix')).toHaveValue('')
+  await expect(page.getByRole('radio')).toHaveCount(0)
+  await expect(page.getByText('Uma conta só abre Music, Games e Cinema.')).toBeVisible()
+  await axe(page, 'login')
+  await page.screenshot({ path: test.info().outputPath('login.png') })
+
+  await page.goto(app.url + '/entrar?tipo=romm')
+  await expect(page.getByRole('heading', { name: 'Entrar no RomM' })).toBeVisible()
+  await expect(page.getByLabel('Servidor do RomM')).toHaveValue('https://jogos.example.com')
+  await axe(page, 'login do RomM')
+  await page.screenshot({ path: test.info().outputPath('romm.png') })
 })

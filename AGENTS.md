@@ -95,10 +95,11 @@ Docs show `make` only in development sections.
 - React 19 + Vite + Tailwind 4 + Vitest. `music/`, `games/`, `cinema/` are
   direct clients of Navidrome/Subsonic, RomM and Jellyfin (and arkflix-server).
 - Single entry on the home page (`pages/HomePage.tsx`, `lib/accounts.ts`):
-  Arkflix (one account, three sign-ins), Jellyfin, Navidrome or RomM, each with
-  its native auth. The password is only sent at sign-in; tokens are stored
-  (Subsonic: `md5(password+salt)` in `lib/md5.ts`). The home page reads the
-  latest release (`lib/release.ts`) for the download link.
+  always Arkflix (one account, three sign-ins). Jellyfin, Navidrome and RomM
+  keep their native auth, without a selector: only `/entrar?tipo=<kind>` opens
+  them (an expired session links there). The password is only sent at sign-in;
+  tokens are stored (Subsonic: `md5(password+salt)` in `lib/md5.ts`). The home
+  page reads the latest release (`lib/release.ts`) for the download link.
 - Visual: tokens in `src/styles/theme.css`, noemi-ui copied into
   `src/styles/noemi-ui/` (`base` layer; the web depends on no other repo).
 - `ARKFLIX_WEB_BASE` (`/` or `/app/`) sets the base path. Changed the web?

@@ -1,11 +1,11 @@
 import { Eye, EyeOff, LoaderCircle, Lock, Server, User } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 
 export interface ArkflixLoginProps {
-  appName: string
-  appIcon: ReactNode
-  heading: string
-  subtitle: string
+  heading?: string
+  note?: string
+  /** o que essa conta abre, embaixo do botão */
+  hint: string
   serverLabel: string
   serverPlaceholder: string
   server: string
@@ -26,10 +26,9 @@ const INPUT_CLS =
   'h-[46px] w-full rounded-[10px] border border-outline bg-card/55 pl-10 pr-3.5 text-[15px] text-text placeholder:text-soft/75 outline-none transition-colors focus:border-accent focus:bg-bg focus:ring-3 focus:ring-accent/15'
 
 export function ArkflixLogin({
-  appName,
-  appIcon,
   heading,
-  subtitle,
+  note,
+  hint,
   serverLabel,
   serverPlaceholder,
   server,
@@ -51,21 +50,14 @@ export function ArkflixLogin({
     <>
       <div className="flex flex-col items-center justify-center py-6">
         <div className="w-full max-w-[380px]">
-          {appName && (
-            <div className="flex items-center justify-center gap-2.5">
-              {appIcon}
-              <span className="font-display text-[20px] font-semibold tracking-tight text-text">{appName}</span>
-            </div>
+          {heading && (
+            <header className="mb-7 text-center">
+              <h2 className="m-0 text-[22px] sm:text-[24px] font-bold leading-[1.2] tracking-tight text-text">{heading}</h2>
+              {note && <p className="mt-2 mb-0 text-[15px] leading-relaxed text-soft">{note}</p>}
+            </header>
           )}
 
-          <header className={`${appName ? "mt-7" : "mt-6"} text-center`}>
-            <h1 className="m-0 text-[28px] sm:text-[32px] font-bold leading-[1.15] tracking-tight text-text">
-              {heading}
-            </h1>
-            <p className="mt-2 mb-0 text-[15px] leading-relaxed text-soft">{subtitle}</p>
-          </header>
-
-          <form onSubmit={onSubmit} className="mt-7 grid gap-3" noValidate>
+          <form onSubmit={onSubmit} className="grid gap-3" noValidate>
             <div className="group relative flex items-center">
               <Server
                 className="pointer-events-none absolute left-3.5 h-[17px] w-[17px] text-soft transition-colors group-focus-within:text-accent"
@@ -77,7 +69,7 @@ export function ArkflixLogin({
                 inputMode="url"
                 autoComplete="url"
                 aria-label={serverLabel}
-                placeholder={serverPlaceholder}
+                placeholder={`Servidor (ex.: ${serverPlaceholder})`}
                 value={server}
                 onChange={(e) => onServerChange(e.target.value)}
                 autoFocus
@@ -154,7 +146,7 @@ export function ArkflixLogin({
           </form>
 
           <p className="mt-5 mb-0 text-center text-[13px] leading-relaxed text-soft">
-            Direto do seu servidor pra sua tela, sem escalas.
+            {hint}
           </p>
         </div>
       </div>

@@ -11,7 +11,7 @@ export function Brand() {
   )
 }
 
-/** A tela de login (logo, slogan, 4 tipos, formulário), igual na home e em "Adicionar conta". */
+/** A tela de login (logo, slogan e formulário do Arkflix), igual na home e em "Adicionar conta". */
 export function LoginScreen({
   heading,
   note,
@@ -29,7 +29,7 @@ export function LoginScreen({
   return (
     <div className="pt-10 sm:pt-14">
       <Brand />
-      <section aria-label="Entrar" className="mx-auto mt-8 max-w-[380px]">
+      <section aria-label="Entrar" className="mx-auto mt-4 max-w-[380px]">
         <LoginForm
           heading={heading}
           note={note}

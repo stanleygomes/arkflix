@@ -16,7 +16,7 @@ export function EntrarPage() {
   return (
     <Shell wide bare>
       <LoginScreen
-        heading="Entrar com outra conta"
+        heading={kind && kind !== 'arkflix' ? `Entrar no ${KINDS[kind].label}` : 'Entrar com outra conta'}
         kind={kind}
         note={state.profiles.length ? 'A conta vira um perfil neste navegador.' : undefined}
         // recomeça do zero: nada do perfil anterior (cache, player) fica pra trás

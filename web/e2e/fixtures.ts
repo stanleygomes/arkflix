@@ -45,8 +45,7 @@ export { expect }
 
 /** Entra como RomM no RomM falso; o login liga a conta ao app (catálogo no PC). */
 export async function signIn(page: Page, app: App) {
-  await page.goto(app.url + '/')
-  await page.getByRole('radio', { name: 'RomM' }).click()
+  await page.goto(app.url + '/entrar?tipo=romm&next=/games/')
   await page.getByLabel(/Servidor/).fill(`${app.url}/fake-romm`)
   await page.getByLabel(/Usuário/).fill('stanley')
   await page.getByLabel('Senha', { exact: true }).fill('senha123')
