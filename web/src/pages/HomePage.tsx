@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { LoginScreen } from '../components/LoginScreen'
 import { Shell } from '../components/Shell'
+import { SketchArrow } from '../components/Sketch'
 import { APP_LABEL, APP_PATH, KINDS, landingPath, readLastApp, safeNext, type AppId, type SignInResult } from '../lib/accounts'
 import { getResume } from '../cinema/api'
 import { getRoms } from '../games/api'
@@ -111,7 +112,10 @@ function SectionLink({ to, icon, title, children }: { to: string; icon: ReactNod
       to={to}
       className="flex h-full min-h-[132px] flex-col items-start gap-2 rounded-[14px] border border-outline bg-card px-4 py-5 text-left text-text no-underline transition-colors hover:border-control"
     >
-      {icon}
+      <span className="flex w-full items-center justify-between">
+        {icon}
+        <SketchArrow />
+      </span>
       <span className="font-display text-[18px] font-semibold">{title}</span>
       <span className="text-sm text-soft">{children}</span>
     </Link>
