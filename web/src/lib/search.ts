@@ -1,10 +1,11 @@
-// Busca global: música, jogos e filmes/séries ao mesmo tempo, só nos serviços em
+// Busca global: música, jogos, filmes/séries e vídeos ao mesmo tempo, só nos serviços em
 // que o usuário está logado, mais atalhos para as telas.
 import { getItems, getSession as cinemaSession, posterUrl } from '../cinema/api'
 import { assetUrl, getRoms, getSession as gamesSession } from '../games/api'
+import { getChannels, getVideos, thumbUrl, videoCard, type Card } from '../videos/api'
 import { coverUrl, getSession as musicSession, search as musicSearch } from '../music/api'
 
-export type GroupId = 'telas' | 'music' | 'games' | 'cinema'
+export type GroupId = 'telas' | 'music' | 'games' | 'cinema' | 'videos'
 
 export interface Hit {
   group: GroupId
@@ -13,6 +14,8 @@ export interface Hit {
   sub?: string
   img?: string | null
   href: string
+  /** o que a tela de destino recebe (o vídeo leva título e canal) */
+  state?: Card
 }
 
 export const GROUP_LABEL: Record<GroupId, string> = {
@@ -20,9 +23,10 @@ export const GROUP_LABEL: Record<GroupId, string> = {
   music: 'Music',
   games: 'Games',
   cinema: 'Cinema',
+  videos: 'Vídeos',
 }
 
-export const GROUP_ORDER: GroupId[] = ['telas', 'music', 'games', 'cinema']
+export const GROUP_ORDER: GroupId[] = ['telas', 'music', 'games', 'cinema', 'videos']
 
 export const norm = (s: string) =>
   s
@@ -34,7 +38,7 @@ interface Page {
   title: string
   sub: string
   href: string
-  app?: 'music' | 'games' | 'cinema'
+  app?: Section
 }
 
 const PAGES: Page[] = [
@@ -52,6 +56,10 @@ const PAGES: Page[] = [
   { title: 'Filmes', sub: 'Cinema', href: '/cinema/filmes', app: 'cinema' },
   { title: 'Séries', sub: 'Cinema', href: '/cinema/series', app: 'cinema' },
   { title: 'Minha lista', sub: 'Cinema', href: '/cinema/minha-lista', app: 'cinema' },
+  { title: 'Feed', sub: 'Vídeos', href: '/videos/', app: 'videos' },
+  { title: 'Canais', sub: 'Vídeos', href: '/videos/canais', app: 'videos' },
+  { title: 'Playlists de vídeos', sub: 'Vídeos', href: '/videos/playlists', app: 'videos' },
+  { title: 'Conta do YouTube', sub: 'Vídeos', href: '/videos/conta', app: 'videos' },
 ]
 
 /** Atalhos de telas que casam com a busca (vazia = os principais). Só dos apps abertos. */
@@ -63,11 +71,11 @@ export function matchPages(query: string, apps: string[], limit = 5): Hit[] {
     .map((p) => ({ group: 'telas', key: `p:${p.href}`, title: p.title, sub: p.sub, href: p.href }))
 }
 
-export type Section = 'music' | 'games' | 'cinema'
+export type Section = 'music' | 'games' | 'cinema' | 'videos'
 
-/** Seção da tela atual (/music, /games, /cinema); fora delas (início, contas) = null. */
+/** Seção da tela atual (/music, /games, /cinema, /videos); fora delas (início, contas) = null. */
 export function sectionOf(pathname: string): Section | null {
-  const m = /^\/(music|games|cinema)(\/|$)/.exec(pathname)
+  const m = /^\/(music|games|cinema|videos)(\/|$)/.exec(pathname)
   return m ? (m[1] as Section) : null
 }
 
@@ -76,9 +84,11 @@ export function searchPlaceholder(section: Section | null): string {
   if (section === 'cinema') return 'Buscar filmes e séries…'
   if (section === 'music') return 'Buscar músicas, álbuns e artistas…'
   if (section === 'games') return 'Buscar jogos…'
+  if (section === 'videos') return 'Buscar vídeos e canais…'
   return 'Buscar em Music, Games, Cinema e telas…'
 }
 
+/** Apps com sessão aberta. Vídeos depende do servidor: quem chama acrescenta (useArk). */
 export function openServices(): Array<'music' | 'games' | 'cinema'> {
   const out: Array<'music' | 'games' | 'cinema'> = []
   if (musicSession()) out.push('music')
@@ -106,6 +116,17 @@ async function cinema(q: string, signal: AbortSignal): Promise<Hit[]> {
   return (r.Items ?? []).slice(0, 5).map((i) => ({ group: 'cinema' as const, key: `c:${i.Id}`, title: i.Name, sub: `${i.Type === 'Series' ? 'Série' : 'Filme'}${i.ProductionYear ? ` · ${i.ProductionYear}` : ''}`, img: posterUrl(i, 96), href: `/cinema/titulo/${i.Id}` }))
 }
 
+async function videos(q: string): Promise<Hit[]> {
+  const [channels, found] = await Promise.all([getChannels(), getVideos({ q, channel: '', page: 1 })])
+  return [
+    ...channels
+      .filter((c) => norm(c.title).includes(norm(q)))
+      .slice(0, 3)
+      .map((c) => ({ group: 'videos' as const, key: `yc:${c.id}`, title: c.title, sub: 'Canal', href: `/videos/canais/${encodeURIComponent(c.id)}` })),
+    ...found.items.slice(0, 8).map((v) => ({ group: 'videos' as const, key: `y:${v.id}`, title: v.title, sub: v.channel, img: thumbUrl(v.id), href: `/videos/assistir/${v.id}`, state: videoCard(v) })),
+  ]
+}
+
 /** Busca nos serviços abertos ao mesmo tempo (ou só em `apps`); um que falha não derruba os outros. */
 export async function searchAll(query: string, signal: AbortSignal, apps: Section[] = openServices()): Promise<Hit[]> {
   const q = query.trim()
@@ -114,11 +135,12 @@ export async function searchAll(query: string, signal: AbortSignal, apps: Sectio
   if (apps.includes('music')) jobs.push(music(q, signal))
   if (apps.includes('games')) jobs.push(games(q, signal))
   if (apps.includes('cinema')) jobs.push(cinema(q, signal))
+  if (apps.includes('videos')) jobs.push(videos(q))
   const done = await Promise.allSettled(jobs)
   return done.flatMap((d) => (d.status === 'fulfilled' ? d.value : []))
 }
 
-/** Agrupa na ordem fixa (telas, músicas, jogos, filmes), sem grupos vazios. */
+/** Agrupa na ordem fixa (telas, músicas, jogos, filmes, vídeos), sem grupos vazios. */
 export function groupHits(hits: Hit[]): Array<{ id: GroupId; label: string; items: Hit[] }> {
   return GROUP_ORDER.map((id) => ({ id, label: GROUP_LABEL[id], items: hits.filter((h) => h.group === id) })).filter((g) => g.items.length > 0)
 }

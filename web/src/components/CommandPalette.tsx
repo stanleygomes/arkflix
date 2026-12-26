@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { LoaderCircle, Search, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { groupHits, matchPages, openServices, searchAll, searchPlaceholder, sectionOf, type Hit } from '../lib/search'
+import { groupHits, matchPages, openServices, searchAll, searchPlaceholder, sectionOf, type Hit, type Section } from '../lib/search'
+import { useArk } from '../lib/useArk'
 
-/** Pesquisa global (Ctrl+K / ⌘K). Dentro de Cinema, Music ou Games busca só ali; no início, em tudo. */
+/** Pesquisa global (Ctrl+K / ⌘K). Dentro de Cinema, Music, Games ou Vídeos busca só ali; no início, em tudo. */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [query, setQuery] = useState('')
   const [debounced, setDebounced] = useState('')
@@ -31,7 +32,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     return () => clearTimeout(t)
   }, [query])
 
-  const apps = open ? openServices().filter((a) => !section || a === section) : []
+  const hasVideos = !!useArk().info?.features.includes('youtube')
+  const services: Section[] = open ? [...openServices(), ...(hasVideos ? (['videos'] as const) : [])] : []
+  const apps = services.filter((a) => !section || a === section)
   const remote = useQuery({
     queryKey: ['global-search', debounced, apps.join(',')],
     queryFn: ({ signal }) => searchAll(debounced, signal, apps),
@@ -43,7 +46,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     const hits: Hit[] = [...matchPages(query, apps), ...(debounced && remote.data ? remote.data : [])]
     return groupHits(hits)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, debounced, remote.data, open])
+  }, [query, debounced, remote.data, open, hasVideos])
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups])
 
   useEffect(() => {
@@ -52,7 +55,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   function pick(hit: Hit) {
     onClose()
-    navigate(hit.href)
+    navigate(hit.href, { state: hit.state })
   }
 
   function onKeyDown(e: React.KeyboardEvent) {

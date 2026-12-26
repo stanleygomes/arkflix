@@ -13,6 +13,11 @@ describe('pesquisa global', () => {
     expect(r.map((h) => h.href)).toEqual(['/music/favoritas'])
   })
 
+  it('as telas de Vídeos só aparecem quando o servidor tem', () => {
+    expect(matchPages('canais', ['cinema'])).toEqual([])
+    expect(matchPages('canais', ['videos'])[0].href).toBe('/videos/canais')
+  })
+
   it('acha tela sem acento', () => {
     expect(matchPages('albuns', ['music'])[0].href).toBe('/music/albuns')
   })
@@ -30,6 +35,7 @@ describe('busca por seção', async () => {
     expect(sectionOf('/cinema/filmes')).toBe('cinema')
     expect(sectionOf('/music/')).toBe('music')
     expect(sectionOf('/games')).toBe('games')
+    expect(sectionOf('/videos/canais')).toBe('videos')
     expect(sectionOf('/')).toBeNull()
     expect(sectionOf('/musicas')).toBeNull()
   })

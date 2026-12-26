@@ -12,6 +12,7 @@ import { getResume } from '../cinema/api'
 import { getRoms } from '../games/api'
 import { getAlbumList } from '../music/api'
 import { Avatar } from '../components/Avatar'
+import { YouTubeCard } from '../components/YouTubeCard'
 import { askWho, recolor, renameCurrent, signOutProfile, switchTo, useProfiles, whoAnswered, whoAsked } from '../lib/profileStore'
 import { COLORS, appsOf, type Profile } from '../lib/profiles'
 import { useArk } from '../lib/useArk'
@@ -241,6 +242,8 @@ function Hub() {
         </section>
 
         <LibraryStats sources={sources} profileId={profile.id} />
+
+        {info?.features.includes('youtube') && <YouTubeCard />}
       </div>
     </Shell>
   )

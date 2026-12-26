@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ListVideo, MonitorPlay, Sparkles, UserRound } from 'lucide-react'
+import { ListVideo, MonitorPlay, Sparkles, Users } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
@@ -44,14 +44,15 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   )
 }
 
+// a conta do YouTube fica na página do perfil (components/YouTubeCard)
 const NAV = [
-  { to: '/videos/', label: 'Novos', icon: Sparkles, match: (p: string) => p === '/videos' || p === '/videos/' },
+  { to: '/videos/', label: 'Feed', icon: Sparkles, match: (p: string) => p === '/videos' || p === '/videos/' },
+  { to: '/videos/canais', label: 'Canais', icon: Users, match: (p: string) => p.startsWith('/videos/canais') },
   { to: '/videos/playlists', label: 'Playlists', icon: ListVideo, match: (p: string) => p.startsWith('/videos/playlists') },
-  { to: '/videos/conta', label: 'Conta', icon: UserRound, match: (p: string) => p.startsWith('/videos/conta') },
 ]
 
-/** `open`: a tela funciona sem a conta conectada (a própria tela da conta). */
-export function VideosLayout({ title, heading = title, open = false, children }: { title: string; heading?: ReactNode; open?: boolean; children: ReactNode }) {
+/** `open`: a tela funciona sem a conta conectada (a própria tela da conta). `quiet`: a aba já diz o nome, o título é só pro leitor de tela. */
+export function VideosLayout({ title, heading = title, open = false, quiet = false, children }: { title: string; heading?: ReactNode; open?: boolean; quiet?: boolean; children: ReactNode }) {
   const { pathname, search } = useLocation()
   const { info, loading } = useArk()
   const status = useStatus()
@@ -92,12 +93,13 @@ export function VideosLayout({ title, heading = title, open = false, children }:
         title: 'Arkflix Vídeos',
         pageTitle: `${title} · Arkflix Vídeos`,
         homeTo: '/videos/',
+        inlineNav: true,
         icon: <MonitorPlay className="h-5 w-5" aria-hidden="true" />,
         nav: NAV.map(({ match, ...item }) => ({ ...item, active: match(pathname) })),
       }}
     >
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 pt-6 sm:pt-8">
-        {heading && <h1 className="m-0 font-display text-[34px] font-medium leading-[1.1] tracking-tight sm:text-[42px]">{heading}</h1>}
+        {heading && <h1 className={quiet ? 'sr-only' : 'm-0 font-display text-[34px] font-medium leading-[1.1] tracking-tight sm:text-[42px]'}>{heading}</h1>}
         {!off && !open && status.data?.connected && status.data.error && (
           <Alert tone="warn" title="A última busca falhou">
             {status.data.error}. <Link to="/videos/conta">Ver a conta</Link>

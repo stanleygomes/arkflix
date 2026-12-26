@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { ago, clock, isGoogleLogin, isVideoId, readFilter, videoCard, videosQuery, type Video } from './api'
+import { ago, clock, isGoogleLogin, isVideoId, readPage, videoCard, videosQuery, type Video } from './api'
 
 describe('videos', () => {
-  it('lê o filtro da URL e monta a consulta da página', () => {
-    const f = readFilter(new URLSearchParams('q=edi%C3%A7%C3%A3o&canal=UCa&pagina=3'))
-    expect(f).toEqual({ q: 'edição', channel: 'UCa', page: 3 })
-    expect(new URLSearchParams(videosQuery(f)).get('offset')).toBe('48')
-    expect(readFilter(new URLSearchParams('pagina=-1')).page).toBe(1)
-    expect(readFilter(new URLSearchParams('pagina=1.5')).page).toBe(1)
+  it('lê a página da URL e monta a consulta', () => {
+    expect(['pagina=3', 'pagina=-1', 'pagina=1.5', ''].map((q) => readPage(new URLSearchParams(q)))).toEqual([3, 1, 1, 1])
+    expect(new URLSearchParams(videosQuery({ q: 'edição', channel: 'UCa', page: 3 })).toString()).toBe('limit=24&offset=48&q=edi%C3%A7%C3%A3o&channel=UCa')
     expect(videosQuery({ q: ' ', channel: '', page: 1 })).toBe('limit=24&offset=0')
   })
 

@@ -84,10 +84,10 @@ export function videosQuery({ q, channel, page }: Filter): string {
   return p.toString()
 }
 
-/** Filtro da URL (?q=&canal=&pagina=); página inválida vira 1. */
-export function readFilter(p: URLSearchParams): Filter {
+/** Página da URL (?pagina=); inválida vira 1. */
+export function readPage(p: URLSearchParams): number {
   const page = Number(p.get('pagina'))
-  return { q: p.get('q') ?? '', channel: p.get('canal') ?? '', page: Number.isInteger(page) && page > 0 ? page : 1 }
+  return Number.isInteger(page) && page > 0 ? page : 1
 }
 
 export const isVideoId = (id: string) => /^[\w-]{11}$/.test(id)

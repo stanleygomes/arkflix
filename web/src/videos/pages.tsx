@@ -1,7 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, ListVideo, Play } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { Avatar } from '../components/Avatar'
+import { COLORS } from '../lib/profiles'
 import {
   PAGE_SIZE,
   disconnect,
@@ -13,7 +15,7 @@ import {
   isVideoId,
   itemCard,
   playerUrl,
-  readFilter,
+  readPage,
   removeVideo,
   saveVideo,
   startLogin,
@@ -27,17 +29,19 @@ import { Alert, Empty, VideosLayout, message, useStatus } from './VideosLayout'
 
 // ---------- peças ----------
 
+/** Como em Cinema e Music: a imagem solta na página e o texto embaixo, sem moldura. */
 function VideoCard({ card }: { card: Card }) {
   return (
-    <Link to={`/videos/assistir/${card.id}`} state={card} className="imc imc--wide">
+    <Link to={`/videos/assistir/${card.id}`} state={card} className="vx-card">
       <span className="vx-thumb">
-        <img className="imc__media" src={thumbUrl(card.id)} alt="" loading="lazy" decoding="async" width={320} height={180} />
+        <img src={thumbUrl(card.id)} alt="" loading="lazy" decoding="async" width={320} height={180} />
+        <span className="vx-play" aria-hidden="true">
+          <Play className="fill-current" />
+        </span>
         {card.badge && <span className="vx-badge">{card.badge}</span>}
       </span>
-      <span className="imc__cap">
-        <span className="imc__title">{card.title}</span>
-        <span className="imc__meta">{[card.channel, card.when].filter(Boolean).join(' · ')}</span>
-      </span>
+      <span className="vx-card__title">{card.title}</span>
+      <span className="vx-card__sub">{[card.channel, card.when].filter(Boolean).join(' · ')}</span>
     </Link>
   )
 }
@@ -98,98 +102,96 @@ function Pager({ page, total, to }: { page: number; total: number; to: (page: nu
   )
 }
 
-// ---------- novos ----------
+const countLabel = (n: number) => (n === 1 ? '1 vídeo' : `${n} vídeos`)
 
-export function FeedPage() {
-  const [params, setParams] = useSearchParams()
-  const filter = readFilter(params)
-  const [text, setText] = useState(filter.q)
+/** Vídeos do mais novo pro mais antigo, em páginas: o feed inteiro ou um canal. */
+function VideoList({ channel = '', path }: { channel?: string; path: string }) {
+  const [params] = useSearchParams()
+  const page = readPage(params)
   const status = useStatus()
-  const enabled = !!status.data?.connected
   // terminou de sincronizar = syncedAt novo = lista nova
   const version = status.data?.syncedAt
-  const channels = useQuery({ queryKey: ['youtube', 'channels', version], queryFn: getChannels, enabled })
-  const videos = useQuery({ queryKey: ['youtube', 'videos', version, filter], queryFn: () => getVideos(filter), enabled, placeholderData: keepPreviousData })
-
-  const set = (patch: Record<string, string>) => {
-    const next = new URLSearchParams(params)
-    next.delete('pagina') // filtro novo, primeira página
-    for (const [k, v] of Object.entries(patch)) {
-      if (v) next.set(k, v)
-      else next.delete(k)
-    }
-    return next
-  }
-
-  useEffect(() => setText(filter.q), [filter.q])
+  const videos = useQuery({
+    queryKey: ['youtube', 'videos', version, channel, page],
+    queryFn: () => getVideos({ q: '', channel, page }),
+    enabled: !!status.data?.connected,
+    placeholderData: keepPreviousData,
+  })
   useEffect(() => {
     window.scrollTo({ top: 0 })
-  }, [filter.page])
+  }, [page])
 
   const { items = [], total = 0 } = videos.data ?? {}
-  const filtered = !!(filter.q || filter.channel)
   return (
-    <VideosLayout title="Novos">
-      <form
-        role="search"
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={(e) => {
-          e.preventDefault()
-          setParams(set({ q: text.trim() }))
-        }}
-      >
-        <label className="field min-w-[200px] flex-1">
-          <span className="field__label">Canal</span>
-          <select className="input vx-select w-full" value={filter.channel} onChange={(e) => setParams(set({ canal: e.target.value }))}>
-            <option value="">Todos os canais</option>
-            {channels.data?.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field min-w-[200px] flex-1">
-          <span className="field__label">Título</span>
-          <input className="input w-full" type="search" enterKeyHint="search" value={text} onChange={(e) => setText(e.target.value)} />
-        </label>
-        <button type="submit" className="btn btn--lg btn--neutral">
-          Buscar
-        </button>
-      </form>
-
+    <>
       <Problem title="Não deu pra ler os vídeos" error={videos.error} />
+      {status.data?.running && (
+        <p role="status" className="m-0 text-sm text-soft">
+          Buscando vídeos novos…
+        </p>
+      )}
       {videos.isPending ? (
         <Loading />
       ) : items.length > 0 ? (
-        <>
-          <p role="status" className="m-0 text-sm text-soft">
-            {total === 1 ? '1 vídeo' : `${total} vídeos`}
-            {status.data?.running && ' · buscando novos…'}
-          </p>
-          <Grid cards={items.map(videoCard)} />
-        </>
+        <Grid cards={items.map(videoCard)} />
+      ) : videos.error ? null : status.data?.running ? (
+        <Empty title="Buscando seus canais">Leva um minuto na primeira vez.</Empty>
       ) : (
-        !videos.error &&
-        (filtered ? (
-          <Empty title="Nenhum vídeo assim">
-            <Link to="/videos/">Ver todos</Link>
-          </Empty>
-        ) : status.data?.running ? (
-          <Empty title="Buscando seus canais">Leva um minuto na primeira vez.</Empty>
-        ) : (
-          <Empty title="Nenhum vídeo ainda">Seus canais não publicaram nada nos últimos dias.</Empty>
-        ))
+        <Empty title="Nenhum vídeo ainda">{channel ? 'Este canal não publicou nada nos últimos dias.' : 'Seus canais não publicaram nada nos últimos dias.'}</Empty>
       )}
-      <Pager
-        page={filter.page}
-        total={total}
-        to={(page) => {
-          const next = set({})
-          if (page > 1) next.set('pagina', String(page))
-          return `/videos/?${next}`
-        }}
-      />
+      <Pager page={page} total={total} to={(n) => (n > 1 ? `${path}?pagina=${n}` : path)} />
+    </>
+  )
+}
+
+export function FeedPage() {
+  const [params] = useSearchParams()
+  // endereço antigo: o canal era um filtro do feed
+  const channel = params.get('canal')
+  if (channel) return <Navigate to={channelPath(channel)} replace />
+  return (
+    <VideosLayout title="Feed" quiet>
+      <VideoList path="/videos/" />
+    </VideosLayout>
+  )
+}
+
+// ---------- canais ----------
+
+const channelPath = (id: string) => `/videos/canais/${encodeURIComponent(id)}`
+
+function useChannels() {
+  const status = useStatus().data
+  return useQuery({ queryKey: ['youtube', 'channels', status?.syncedAt], queryFn: getChannels, enabled: !!status?.connected })
+}
+
+export function ChannelsPage() {
+  const q = useChannels()
+  return (
+    <VideosLayout title="Canais" quiet>
+      <Problem title="Não deu pra ler os canais" error={q.error} />
+      {q.data?.length === 0 && <Empty title="Nenhum canal">Os canais em que você se inscreve no YouTube aparecem aqui.</Empty>}
+      <ul className="vx-grid vx-grid--round">
+        {q.data?.map((c, i) => (
+          <li key={c.id}>
+            <Link to={channelPath(c.id)} className="vx-card vx-card--round">
+              <Avatar name={c.title} color={COLORS[i % COLORS.length]} size={104} />
+              <span className="vx-card__title">{c.title}</span>
+              <span className="vx-card__sub">{countLabel(c.videos)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </VideosLayout>
+  )
+}
+
+export function ChannelPage() {
+  const { id = '' } = useParams()
+  const channel = useChannels().data?.find((c) => c.id === id)
+  return (
+    <VideosLayout title={channel?.title ?? 'Canal'}>
+      <VideoList key={id} channel={id} path={channelPath(id)} />
     </VideosLayout>
   )
 }
@@ -200,18 +202,18 @@ export function PlaylistsPage() {
   const enabled = !!useStatus().data?.connected
   const q = useQuery({ queryKey: ['youtube', 'playlists'], queryFn: getPlaylists, enabled })
   return (
-    <VideosLayout title="Playlists">
+    <VideosLayout title="Playlists" quiet>
       <Problem title="Não deu pra ler as playlists" error={q.error} />
       {q.data?.length === 0 && <Empty title="Nenhuma playlist">As playlists da sua conta do YouTube aparecem aqui.</Empty>}
-      <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
+      <ul className="vx-grid">
         {q.data?.map((p) => (
           <li key={p.id}>
-            <Link
-              to={`/videos/playlists/${encodeURIComponent(p.id)}`}
-              className="flex min-h-[64px] items-center justify-between gap-3 rounded-[14px] border border-outline bg-card px-4 text-text no-underline hover:border-control"
-            >
-              <span className="min-w-0 truncate font-semibold">{p.title}</span>
-              <span className="shrink-0 text-sm text-soft">{p.count === 1 ? '1 vídeo' : `${p.count} vídeos`}</span>
+            <Link to={`/videos/playlists/${encodeURIComponent(p.id)}`} className="vx-card">
+              <span className="vx-thumb vx-thumb--list" aria-hidden="true">
+                <ListVideo />
+              </span>
+              <span className="vx-card__title">{p.title}</span>
+              <span className="vx-card__sub">{countLabel(p.count)}</span>
             </Link>
           </li>
         ))}
@@ -241,7 +243,7 @@ export function PlaylistPage() {
           action={(c) => (
             <button
               type="button"
-              className="btn btn--flat mt-1 min-h-[44px]"
+              className="vx-remove"
               disabled={remove.isPending}
               aria-label={`Tirar da playlist: ${c.title}`}
               onClick={() => {
@@ -318,7 +320,7 @@ export function WatchPage() {
     return (
       <VideosLayout title="Vídeo">
         <Empty title="Esse vídeo não existe">
-          <Link to="/videos/">Ver os novos</Link>
+          <Link to="/videos/">Ver o feed</Link>
         </Empty>
       </VideosLayout>
     )
