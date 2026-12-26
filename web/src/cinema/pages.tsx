@@ -5,7 +5,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   backdropUrl,
   getAllItems,
-  getGenres,
   getItems,
   getLatest,
   getNextUp,
@@ -16,8 +15,8 @@ import {
   runtime,
   type Item,
 } from './api'
-import { clampIndex } from './details'
-import { CinemaLayout } from './CinemaLayout'
+import { byNewest, clampIndex, genreRows, pickFeatured } from './details'
+import { CinemaLayout, PageTitle } from './CinemaLayout'
 import { BatchBar } from './manage'
 import { Empty, ErrorBox, Grid, GridSkeleton, ItemSelection, PosterCard, Row, Ticket, WideCard } from './ui'
 
@@ -177,80 +176,88 @@ export function CinemaHomePage() {
 
 // ---------- filmes / séries ----------
 
-const SORTS: Array<[string, string, 'Ascending' | 'Descending']> = [
-  ['SortName', 'A–Z', 'Ascending'],
-  ['DateCreated', 'Recém-chegados', 'Descending'],
-  ['PremiereDate', 'Lançamento', 'Descending'],
-  ['CommunityRating', 'Nota', 'Descending'],
-  ['DatePlayed', 'Vistos por último', 'Descending'],
-]
+const LIBRARY = {
+  Movie: { label: 'Filmes', path: '/cinema/filmes', all: 'Todos os filmes', empty: 'Nenhum filme por aqui ainda.' },
+  Series: { label: 'Séries', path: '/cinema/series', all: 'Todas as séries', empty: 'Nenhuma série por aqui ainda.' },
+}
+const ROW_MAX = 18
 
+function SelectableGrid({ items }: { items: Item[] }) {
+  return (
+    <ItemSelection items={items} bar={(picked, clear, all) => <BatchBar items={picked} total={items.length} onClear={clear} onAll={all} />}>
+      <Grid>
+        {items.map((i) => (
+          <PosterCard key={i.Id} item={i} />
+        ))}
+      </Grid>
+    </ItemSelection>
+  )
+}
+
+/** A vitrine do tipo: destaque, fileiras (recentes e gêneros) e o catálogo. "Ver tudo" abre a fileira inteira (?genero= ou ?ordem=DateCreated). */
 export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
-  const [params, setParams] = useSearchParams()
-  const sort = SORTS.find(([k]) => k === params.get('ordem')) ?? SORTS[0]
-  const genre = params.get('genero') ?? ''
-  const seen = params.get('visto') ?? ''
-  const set = (k: string, v: string) => {
-    const next = new URLSearchParams(params)
-    if (v) next.set(k, v)
-    else next.delete(k)
-    setParams(next, { replace: true })
+  const [params] = useSearchParams()
+  const genre = params.get('genero')
+  const recent = params.get('ordem') === 'DateCreated'
+  const { label, path, all, empty } = LIBRARY[type]
+  const items = useQuery({ queryKey: ['cinema', 'items', type], queryFn: () => getAllItems({ types: [type] }) })
+  const list = useMemo(() => items.data?.Items ?? [], [items.data])
+  const newest = useMemo(() => byNewest(list), [list])
+  const featured = useMemo(() => pickFeatured(list), [list])
+  const rows = useMemo(() => genreRows(list), [list])
+  // o layout só volta pro topo quando o caminho muda; aqui muda só a busca da URL
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [genre, recent])
+
+  if (genre || recent) {
+    const shown = genre ? list.filter((i) => i.Genres?.includes(genre)) : newest
+    return (
+      <CinemaLayout title={genre ?? 'Recém-chegados'}>
+        <PageTitle kicker={label} title={genre ?? 'Recém-chegados'}>
+          <Link to={path} className="am-link inline-flex min-h-[44px] items-center">
+            {all}
+          </Link>
+        </PageTitle>
+        {items.isError && <ErrorBox error={items.error} />}
+        {items.isLoading ? <GridSkeleton /> : shown.length ? <SelectableGrid items={shown} /> : items.isError ? null : <Empty title="Sessão esgotada">Nenhum título aqui.</Empty>}
+      </CinemaLayout>
+    )
   }
-  const items = useQuery({
-    queryKey: ['cinema', 'items', type, sort[0], genre, seen],
-    queryFn: () =>
-      getAllItems({
-        types: [type],
-        sortBy: sort[0],
-        sortOrder: sort[2],
-        genres: genre ? [genre] : undefined,
-        isPlayed: seen === 'sim' ? true : seen === 'nao' ? false : undefined,
-      }),
-  })
-  const genres = useQuery({ queryKey: ['cinema', 'genres', type], queryFn: () => getGenres([type]), staleTime: 10 * 60_000 })
-  // busca só pela global (lupa do topo / Ctrl+K): aqui ficam os filtros
-  const list = items.data?.Items ?? []
-  const label = type === 'Movie' ? 'Filmes' : 'Séries'
 
   return (
     <CinemaLayout title={label}>
       <h1 className="sr-only">{label}</h1>
-      {/* a aba já diz onde está e a busca é a global: aqui só uma linha de filtros */}
-      <div className="cx-filters" role="group" aria-label="Filtros">
-        <select className="input cx-select" aria-label="Gênero" value={genre} onChange={(e) => set('genero', e.target.value)}>
-          <option value="">Gêneros</option>
-          {genres.data?.map((g) => (
-            <option key={g} value={g}>
-              {g}
-            </option>
-          ))}
-        </select>
-        <select className="input cx-select" aria-label="Assistido" value={seen} onChange={(e) => set('visto', e.target.value)}>
-          <option value="">Todos</option>
-          <option value="nao">Não vistos</option>
-          <option value="sim">Vistos</option>
-        </select>
-        <select className="input cx-select" aria-label="Ordenar" value={sort[0]} onChange={(e) => set('ordem', e.target.value === 'SortName' ? '' : e.target.value)}>
-          {SORTS.map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-        </select>
-      </div>
       {items.isError && <ErrorBox error={items.error} />}
       {items.isLoading ? (
-        <GridSkeleton />
+        <>
+          <span className="skel-shimmer block aspect-[21/9] w-full rounded-[20px]" />
+          <GridSkeleton count={6} />
+        </>
       ) : list.length ? (
-        <ItemSelection items={list} bar={(picked, clear, all) => <BatchBar items={picked} total={list.length} onClear={clear} onAll={all} />}>
-          <Grid>
-            {list.map((i) => (
+        <>
+          <Hero items={featured} />
+          <Row title="Recém-chegados" href={`${path}?ordem=DateCreated`}>
+            {newest.slice(0, ROW_MAX).map((i) => (
               <PosterCard key={i.Id} item={i} />
             ))}
-          </Grid>
-        </ItemSelection>
+          </Row>
+          {rows.map((r) => (
+            <Row key={r.genre} title={r.genre} href={`${path}?genero=${encodeURIComponent(r.genre)}`}>
+              {r.items.slice(0, ROW_MAX).map((i) => (
+                <PosterCard key={i.Id} item={i} />
+              ))}
+            </Row>
+          ))}
+          <section className="space-y-4" aria-labelledby="catalogo">
+            <h2 id="catalogo" className="font-display text-[26px] font-medium tracking-tight m-0">
+              {all}
+            </h2>
+            <SelectableGrid items={list} />
+          </section>
+        </>
       ) : items.isError ? null : (
-        <Empty title="Sessão esgotada">Nenhum título com esses filtros.</Empty>
+        <Empty title="Sala vazia">{empty}</Empty>
       )}
     </CinemaLayout>
   )

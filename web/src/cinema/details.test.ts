@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { canPlayBackground, clampIndex, criticBadges, episodeTitle, languages, peopleOf, ratingLabel, sectionOf, trailerEmbed, trailerKey } from './details'
+import type { Item } from './api'
+import { byNewest, canPlayBackground, clampIndex, criticBadges, episodeTitle, genreRows, languages, peopleOf, pickFeatured, ratingLabel, sectionOf, trailerEmbed, trailerKey } from './details'
 
 describe('trailer', () => {
   it('lê a chave do YouTube', () => {
@@ -99,5 +100,34 @@ describe('destaque', () => {
     expect(clampIndex(5, 1)).toBe(0)
     expect(clampIndex(2, 0)).toBe(0)
     expect(clampIndex(-1, 3)).toBe(0)
+  })
+})
+
+describe('vitrine de filmes e séries', () => {
+  const mk = (n: number, o: Partial<Item> = {}): Item => ({ Id: `i${n}`, Name: `T${n}`, Type: 'Movie', BackdropImageTags: ['b'], CommunityRating: 10 - n / 10, ...o })
+  const many = Array.from({ length: 20 }, (_, n) => mk(n))
+  const day = 86_400_000
+
+  it('destaca quatro, só com imagem de fundo, entre os de melhor nota', () => {
+    const got = pickFeatured([mk(50, { BackdropImageTags: [], CommunityRating: 10 }), ...many], 0)
+    expect(got.map((i) => i.Id)).toEqual(['i0', 'i1', 'i2', 'i3'])
+  })
+  it('troca a cada dia e dá a volta sem repetir', () => {
+    expect(pickFeatured(many, day)[0].Id).toBe('i4')
+    expect(pickFeatured(many, 3 * day)[0].Id).toBe('i0')
+    expect(new Set(pickFeatured(many.slice(0, 5), day).map((i) => i.Id)).size).toBe(4)
+  })
+  it('acervo pequeno mostra o que tem', () => {
+    expect(pickFeatured(many.slice(0, 2), day)).toHaveLength(2)
+    expect(pickFeatured([], day)).toEqual([])
+  })
+  it('gêneros com títulos suficientes viram fileira, do maior pro menor', () => {
+    const list = many.map((i, n) => ({ ...i, Genres: n < 4 ? ['Drama', 'Família'] : n < 10 ? ['Família'] : n === 10 ? ['Terror'] : [] }))
+    expect(genreRows(list).map((r) => [r.genre, r.items.length])).toEqual([['Família', 10], ['Drama', 4]])
+  })
+  it('os mais novos primeiro, sem mexer na lista original', () => {
+    const list = [mk(1, { DateCreated: '2026-01-01' }), mk(2, { DateCreated: '2026-03-01' }), mk(3)]
+    expect(byNewest(list).map((i) => i.Id)).toEqual(['i2', 'i1', 'i3'])
+    expect(list[0].Id).toBe('i1')
   })
 })

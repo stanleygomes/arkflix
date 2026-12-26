@@ -88,7 +88,7 @@ test('Cinema: o menu fica na linha do logo e desce no celular', async ({ page, a
 
   const menu = page.getByRole('navigation', { name: 'Arkflix Cinema' })
   const logo = page.getByRole('link', { name: 'Arkflix Cinema' })
-  await expect(menu.getByRole('link')).toHaveText(['Filmes', 'Séries', 'Coleções', 'Favoritos'])
+  await expect(menu.getByRole('link')).toHaveText(['Filmes', 'Séries', 'Favoritos'])
   const boxes = async () => ({ logo: (await logo.boundingBox())!, first: (await menu.getByRole('link').first().boundingBox())!, last: (await menu.getByRole('link').last().boundingBox())! })
   for (const width of [1280, 768]) {
     await page.setViewportSize({ width, height: 800 })
@@ -99,7 +99,7 @@ test('Cinema: o menu fica na linha do logo e desce no celular', async ({ page, a
   }
   await axe(page, 'menu do Cinema')
 
-  // no celular: segunda linha, com as quatro abas inteiras na tela
+  // no celular: segunda linha, com as abas inteiras na tela
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 800 })
     const b = await boxes()
@@ -109,7 +109,47 @@ test('Cinema: o menu fica na linha do logo e desce no celular', async ({ page, a
   }
   await axe(page, 'menu do Cinema no celular')
 
+  // Coleções está escondida, não removida: o endereço direto ainda abre
+  await page.goto(app.url + '/cinema/colecoes')
+  await expect(page.getByRole('heading', { level: 1, name: 'Coleções' })).toBeAttached()
+
   await logo.click()
   await expect(page).toHaveURL(/\/cinema\/$/)
   await expect(logo).toHaveAttribute('aria-current', 'page')
 })
+
+for (const [path, type, all] of [['filmes', 'Movie', 'Todos os filmes'], ['series', 'Series', 'Todas as séries']]) {
+  test(`Cinema: ${path} abre com quatro destaques e fileiras por gênero`, async ({ page, app }) => {
+    const items = Array.from({ length: 14 }, (_, n) => ({
+      Id: `t${n}`, Name: `Título ${n}`, Type: type, ProductionYear: 1990 + n, CommunityRating: 9 - n / 10, DateCreated: `2026-01-${10 + n}`,
+      Overview: 'Uma história de aventura.', Genres: n < 9 ? ['Família'] : ['Drama'], ImageTags: { Primary: 'p' }, BackdropImageTags: ['b'],
+    }))
+    await page.route('**/nada/**', (route) => {
+      const url = new URL(route.request().url())
+      if (url.pathname.endsWith('/cinema/Items')) return route.fulfill({ json: { Items: items, TotalRecordCount: items.length } })
+      if (url.pathname.includes('/Images/')) return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="300" height="450" fill="#35506b"/></svg>' })
+      return route.abort()
+    })
+    await page.addInitScript((server) => {
+      const cinema = { server: `${server}/nada/cinema`, username: 'stanley', userId: 'u1', token: 'x' }
+      const profile = { id: 'p1', name: 'Stanley', color: '#E8C9A0', kind: 'arkflix', server: `${server}/nada`, username: 'stanley', expired: [], sessions: { cinema } }
+      localStorage.setItem('arkflix-profiles', JSON.stringify({ v: 2, current: 'p1', profiles: [profile] }))
+    }, app.url)
+    await page.goto(`${app.url}/cinema/${path}`)
+
+    await expect(page.getByRole('region', { name: 'Em destaque' }).getByRole('tab')).toHaveCount(4, { timeout: 15_000 })
+    await expect(page.getByRole('combobox')).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 2, name: /^(Recém-chegados|Família|Drama|Todos os filmes|Todas as séries)$/ })).toHaveText(['Recém-chegados', 'Família', 'Drama', all])
+    await expect(page.getByRole('region', { name: all }).getByRole('checkbox')).toHaveCount(14)
+    await page.waitForTimeout(1000) // o destaque entra em fade: o axe mede a cor final
+    await axe(page, path)
+    await page.screenshot({ path: test.info().outputPath(`${path}.png`), fullPage: true })
+
+    await page.locator(`a[href="/cinema/${path}?genero=Drama"]`).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Drama' })).toBeInViewport()
+    await expect(page.getByRole('checkbox')).toHaveCount(5)
+    await axe(page, `${path} de um gênero`)
+    await page.getByRole('link', { name: all }).click()
+    await expect(page.getByRole('region', { name: 'Em destaque' })).toBeVisible()
+  })
+}

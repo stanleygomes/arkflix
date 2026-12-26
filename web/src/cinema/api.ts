@@ -476,11 +476,6 @@ export async function getAllItems(q: Omit<ItemQuery, 'limit' | 'startIndex'>, pa
   return { Items: items, TotalRecordCount: Math.max(total, items.length) }
 }
 
-export async function getGenres(types: string[]): Promise<string[]> {
-  const r = await jf<Page<Item>>('/Genres', { query: { userId: uid(), includeItemTypes: types, sortBy: 'SortName' } })
-  return r.Items.map((g) => g.Name)
-}
-
 export const getCounts = () => jf<{ MovieCount: number; SeriesCount: number; EpisodeCount: number; BoxSetCount: number }>('/Items/Counts', { query: { userId: uid() } })
 
 // ---------- ações do usuário (gravam no Jellyfin) ----------

@@ -107,3 +107,29 @@ export function criticBadges(item: Pick<Item, 'ImdbRating' | 'CriticRating' | 'M
 export function clampIndex(index: number, count: number): number {
   return count > 0 ? Math.min(Math.max(index, 0), count - 1) : 0
 }
+
+/** Do mais novo no acervo pro mais antigo. */
+export function byNewest(items: Item[]): Item[] {
+  return [...items].sort((a, b) => (b.DateCreated ?? '').localeCompare(a.DateCreated ?? ''))
+}
+
+/** Destaques do dia: 4 entre os 12 de melhor nota com imagem de fundo, trocando a cada dia. */
+export function pickFeatured(items: Item[], now = Date.now(), count = 4): Item[] {
+  const pool = items
+    .filter((i) => i.BackdropImageTags?.length)
+    .sort((a, b) => (b.CommunityRating ?? 0) - (a.CommunityRating ?? 0))
+    .slice(0, count * 3)
+  const start = Math.floor(now / 86_400_000) * count
+  return Array.from({ length: Math.min(count, pool.length) }, (_, k) => pool[(start + k) % pool.length])
+}
+
+/** Uma fileira por gênero com títulos suficientes, dos maiores pros menores. */
+export function genreRows(items: Item[], min = 4, max = 8): Array<{ genre: string; items: Item[] }> {
+  const by = new Map<string, Item[]>()
+  for (const i of items) for (const g of new Set(i.Genres)) by.set(g, [...(by.get(g) ?? []), i])
+  return [...by]
+    .filter(([, list]) => list.length >= min)
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'pt-BR'))
+    .slice(0, max)
+    .map(([genre, list]) => ({ genre, items: list }))
+}
