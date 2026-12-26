@@ -124,6 +124,7 @@ test('Cinema: o menu fica na linha do logo e desce no celular', async ({ page, a
 
 for (const [path, type, all] of [['filmes', 'Movie', 'Todos os filmes'], ['series', 'Series', 'Todas as séries']]) {
   test(`Cinema: ${path} abre com quatro destaques e fileiras por gênero`, async ({ page, app }) => {
+    test.slow() // páginas cheias de capas: com a máquina ocupada passa de 30 s
     const items = Array.from({ length: 14 }, (_, n) => ({
       Id: `t${n}`, Name: `Título ${n}`, Type: type, ProductionYear: 1990 + n, CommunityRating: 9 - n / 10, DateCreated: `2026-01-${10 + n}`,
       Overview: 'Uma história de aventura.', Genres: n < 9 ? ['Família'] : ['Drama'], ImageTags: { Primary: 'p' }, BackdropImageTags: ['b'],
@@ -144,14 +145,15 @@ for (const [path, type, all] of [['filmes', 'Movie', 'Todos os filmes'], ['serie
     await expect(page.getByRole('region', { name: 'Em destaque' }).getByRole('tab')).toHaveCount(4, { timeout: 15_000 })
     await expect(page.getByRole('combobox')).toHaveCount(0)
     await expect(page.getByRole('heading', { level: 2, name: /^(Recém-chegados|Família|Drama|Todos os filmes|Todas as séries)$/ })).toHaveText(['Recém-chegados', 'Família', 'Drama', all])
-    await expect(page.getByRole('region', { name: all }).getByRole('checkbox')).toHaveCount(14)
+    await expect(page.getByRole('region', { name: all }).getByRole('link', { name: /^Título/ })).toHaveCount(14)
+    await expect(page.getByRole('checkbox')).toHaveCount(0)
     await page.waitForTimeout(1000) // o destaque entra em fade: o axe mede a cor final
     await axe(page, path)
     await page.screenshot({ path: test.info().outputPath(`${path}.png`), fullPage: true })
 
     await page.locator(`a[href="/cinema/${path}?genero=Drama"]`).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Drama' })).toBeInViewport()
-    await expect(page.getByRole('checkbox')).toHaveCount(5)
+    await expect(page.getByRole('main').getByRole('link', { name: /^Título/ })).toHaveCount(5)
     await axe(page, `${path} de um gênero`)
     await page.getByRole('link', { name: all }).click()
     await expect(page.getByRole('region', { name: 'Em destaque' })).toBeVisible()

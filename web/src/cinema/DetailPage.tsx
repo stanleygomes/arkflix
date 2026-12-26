@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, Clapperboard, Download, FolderPlus, ListChecks, ListPlus, LoaderCircle, Pencil, Play, RefreshCw, Trash, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import {
   backdropUrl,
   CinemaError,
@@ -27,10 +27,11 @@ import {
   type Item,
 } from './api'
 import { CastButton, useCastState } from './cast/CastButton'
+import { PlayLink } from './cast/PlayLink'
 import { HeroTrailer } from './HeroTrailer'
 import { canPlayBackground, criticBadges, episodeTitle, languages, peopleOf, ratingLabel, sectionOf, trailerEmbed, trailerKey } from './details'
 import { CinemaLayout, useCinemaSession } from './CinemaLayout'
-import { confirmAction, markFavorite, markPlayed, openCollection, refreshCinema } from './manage'
+import { confirmAction, markFavorite, markPlayed, openCollection, refreshCinema, SHOW_COLLECTIONS } from './manage'
 import { Empty, ErrorBox, Grid, Img, Modal, PosterCard, ProgressLine, Row, toast } from './ui'
 
 export function DetailPage() {
@@ -119,9 +120,9 @@ function TitleHero({ item }: { item: Item }) {
           <div className="cx-title__cta">
             {item.Type === 'Movie' && (
               <>
-                <Link to={`/cinema/assistir/${item.Id}`} className="am-btn cx-btn-light cx-play no-underline">
+                <PlayLink id={item.Id} className="am-btn cx-btn-light cx-play no-underline">
                   <Play className="h-4 w-4 fill-current" aria-hidden="true" /> {pct ? `Continuar de ${Math.round(pct)}%` : 'Assistir'}
-                </Link>
+                </PlayLink>
                 <CastButton item={item} />
               </>
             )}
@@ -140,7 +141,7 @@ function TitleHero({ item }: { item: Item }) {
               {fav ? <ListChecks aria-hidden="true" /> : <ListPlus aria-hidden="true" />}
               <span>Minha lista</span>
             </button>
-            {!isBox && (
+            {SHOW_COLLECTIONS && !isBox && (
               <button type="button" className="cx-act" title="Pôr numa coleção" onClick={() => openCollection([item])}>
                 <FolderPlus aria-hidden="true" />
                 <span>Coleção</span>
@@ -228,10 +229,10 @@ function NextEpisodeButton({ series }: { series: Item }) {
   const pct = progressOf(ep)
   return (
     <>
-      <Link to={`/cinema/assistir/${ep.Id}`} className="am-btn cx-btn-light cx-play no-underline">
+      <PlayLink id={ep.Id} className="am-btn cx-btn-light cx-play no-underline">
         <Play className="h-4 w-4 fill-current" aria-hidden="true" />
         {pct ? 'Continuar' : 'Assistir'} {episodeLabel(ep)}
-      </Link>
+      </PlayLink>
       <CastButton item={ep} />
     </>
   )
@@ -464,7 +465,7 @@ function Episodes({ seriesId, seasonId, loading }: { seriesId: string; seasonId:
     <ol className="cx-episodes">
       {eps.data.Items.map((e) => (
         <li key={e.Id}>
-          <Link to={`/cinema/assistir/${e.Id}`} className={`cx-ep ${e.UserData?.Played ? 'is-seen' : ''}`}>
+          <PlayLink id={e.Id} className={`cx-ep ${e.UserData?.Played ? 'is-seen' : ''}`}>
             <span className="cx-ep__thumb">
               <Img src={thumbUrl(e, 480)} />
               <span className="cx-wide__play" aria-hidden="true">
@@ -478,7 +479,7 @@ function Episodes({ seriesId, seasonId, loading }: { seriesId: string; seasonId:
               {e.RunTimeTicks ? <span className="block text-[13px] text-soft">{runtime(e.RunTimeTicks)}</span> : null}
               {e.Overview && <span className="line-clamp-2 text-[14px] text-soft">{e.Overview}</span>}
             </span>
-          </Link>
+          </PlayLink>
         </li>
       ))}
     </ol>

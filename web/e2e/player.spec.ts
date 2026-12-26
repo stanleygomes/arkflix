@@ -10,10 +10,11 @@ const CAST_SDK = `
     metadata: { title: 'As Novas Aventuras do Ursinho Pooh', subtitle: 'T2 E1 · Me and My Shadow', images: [] } };
   const player = window.castPlayer = { isConnected: true, isMediaLoaded: true, playerState: 'PLAYING', currentTime: 400, duration: 1393, volumeLevel: 0.9, isMuted: false, mediaInfo: media };
   const ms = window.castMedia = { idleReason: null, activeTrackIds: [], playerState: 'PLAYING', media };
-  const session = { getCastDevice: () => ({ friendlyName: 'Sala de TV' }), getMediaSession: () => ms, getSessionId: () => 's', getSessionObj: () => ({}), getApplicationMetadata: () => ({}), getSessionState: () => 'S' };
+  const session = { getCastDevice: () => ({ friendlyName: 'Sala de TV' }), getMediaSession: () => ms, getSessionId: () => 's', getSessionObj: () => ({}), getApplicationMetadata: () => ({}), getSessionState: () => 'S', loadMedia: async (r) => { window.castCalls.push('load ' + r.media.customData.itemId + ' ' + r.currentTime); player.mediaInfo = ms.media = r.media; player.currentTime = r.currentTime; player.duration = r.media.duration } };
   window.castFire = () => listeners.forEach((f) => f({}));
   window.chrome = window.chrome || {};
-  window.chrome.cast = { AutoJoinPolicy: {}, media: { DEFAULT_MEDIA_RECEIVER_APP_ID: 'x' } };
+  window.chrome.cast = { AutoJoinPolicy: {}, Image: function (url) { this.url = url }, media: { DEFAULT_MEDIA_RECEIVER_APP_ID: 'x', StreamType: {}, TrackType: {}, TextTrackType: {},
+    MediaInfo: function (id, type) { this.contentId = id; this.contentType = type }, TvShowMediaMetadata: function () {}, MovieMediaMetadata: function () {}, LoadRequest: function (m) { this.media = m } } };
   window.cast = { framework: {
     CastContext: { getInstance: () => ({ setOptions() {}, getCurrentSession: () => session, addEventListener() {}, endCurrentSession() {} }) },
     CastContextEventType: {}, SessionState: { SESSION_STARTING: 1, SESSION_STARTED: 2, SESSION_RESUMED: 3, SESSION_START_FAILED: 4, SESSION_ENDED: 5 }, RemotePlayerEventType: {},
@@ -175,4 +176,52 @@ test('Tocando agora: o fundo se move devagar, e para com movimento reduzido', as
   expect(after[0]).not.toBe(before[0])
   expect(after[1]).not.toBe(before[1])
   await page.screenshot({ path: test.info().outputPath('now-2.png') })
+})
+
+test('Cinema com o Chromecast ativo: o play manda pra TV e fica na página', async ({ page, app }) => {
+  await setup(page, app)
+  // a TV só alcança servidor https
+  const server = 'https://cinema.example.com/nada'
+  const crashes: string[] = []
+  page.on('pageerror', (e) => crashes.push(e.message))
+  await page.addInitScript((to) => {
+    const raw = localStorage.getItem('arkflix-profiles')!
+    localStorage.setItem('arkflix-profiles', raw.replace(/http:[^"]*?\/nada/g, to))
+  }, server)
+  const film = { Id: 'f1', Name: 'Carros de Teste', Type: 'Movie', ProductionYear: 2006, RunTimeTicks: 6000 * 1e7, UserData: { PlaybackPositionTicks: 120 * 1e7, PlayedPercentage: 2 } }
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+  await page.route(`${server}/**`, (route) => {
+    const path = new URL(route.request().url()).pathname
+    const json = (body: object) => route.fulfill({ headers: cors, json: body })
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (path.endsWith('/api/v1/info')) return json({ product: 'arkflix-server', name: 'x', version: '1', writable: false, features: [] })
+    if (path.endsWith('/api/v1/me')) return json({ admin: false })
+    if (path.endsWith('/items/f1/cast')) return json({ token: 't', mode: 'direct', contentType: 'video/mp4', mediaPath: '/v', posterPath: '/p', title: film.Name, subtitle: '2006', duration: 6000, subtitles: [] })
+    if (path.endsWith('/UserItems/Resume')) return json({ Items: [film], TotalRecordCount: 1 })
+    if (path.endsWith('/Items/Latest')) return json([])
+    if (path.endsWith('/Items/f1')) return json(film)
+    if (path.includes('/Images/')) return route.abort()
+    return json({ Items: [], TotalRecordCount: 0 })
+  })
+
+  await page.goto(app.url + '/cinema/')
+  const bar = page.getByRole('region', { name: 'Transmitindo pro Chromecast' })
+  await expect(bar).toContainText('As Novas Aventuras do Ursinho Pooh', { timeout: 15_000 })
+  const play = page.getByRole('main').getByRole('link', { name: /Carros de Teste/ }).first()
+  expect(crashes).toEqual([])
+  await expect(play).toHaveAttribute('href', '/cinema/assistir/f1')
+  await play.click()
+  // retoma de onde parou, na TV, sem sair daqui
+  await expect.poll(() => page.evaluate(() => (window as any).castCalls)).toEqual(['load f1 120'])
+  await expect(page).toHaveURL(app.url + '/cinema/')
+  await expect(bar).toContainText('Carros de Teste')
+
+  // na página do filme, o Assistir faz o mesmo; e não há botão de coleção
+  await page.goto(app.url + '/cinema/titulo/f1')
+  await expect(bar).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('group', { name: 'Ações' }).getByRole('button')).toHaveText(['Assistido', 'Minha lista'])
+  await page.getByRole('main').getByRole('link', { name: /Continuar de 2%/ }).click()
+  await expect.poll(() => page.evaluate(() => (window as any).castCalls)).toEqual(['load f1 120'])
+  await expect(page).toHaveURL(/\/cinema\/titulo\/f1$/)
+  await axe(page, 'filme com o Chromecast ativo')
 })

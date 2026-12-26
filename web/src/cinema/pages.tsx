@@ -17,8 +17,8 @@ import {
 } from './api'
 import { byNewest, clampIndex, genreRows, pickFeatured } from './details'
 import { CinemaLayout, PageTitle } from './CinemaLayout'
-import { BatchBar } from './manage'
-import { Empty, ErrorBox, Grid, GridSkeleton, ItemSelection, PosterCard, Row, Ticket, WideCard } from './ui'
+import { PlayLink } from './cast/PlayLink'
+import { Empty, ErrorBox, Grid, GridSkeleton, PosterCard, Row, Ticket, WideCard } from './ui'
 
 // ---------- destaque (carrossel) ----------
 
@@ -99,9 +99,15 @@ function Hero({ items }: { items: Item[] }) {
         </div>
         {item.Overview && <p className="cx-hero__overview">{item.Overview}</p>}
         <div className="flex flex-wrap gap-2.5">
-          <Link to={item.Type === 'Series' ? `/cinema/titulo/${item.Id}` : `/cinema/assistir/${item.Id}`} className="am-btn cx-btn-light no-underline">
-            <Play className="h-4 w-4 fill-current" aria-hidden="true" /> {pct ? 'Continuar' : item.Type === 'Series' ? 'Ver episódios' : 'Assistir'}
-          </Link>
+          {item.Type === 'Series' ? (
+            <Link to={`/cinema/titulo/${item.Id}`} className="am-btn cx-btn-light no-underline">
+              <Play className="h-4 w-4 fill-current" aria-hidden="true" /> {pct ? 'Continuar' : 'Ver episódios'}
+            </Link>
+          ) : (
+            <PlayLink id={item.Id} className="am-btn cx-btn-light no-underline">
+              <Play className="h-4 w-4 fill-current" aria-hidden="true" /> {pct ? 'Continuar' : 'Assistir'}
+            </PlayLink>
+          )}
           <Link to={`/cinema/titulo/${item.Id}`} className="am-btn cx-btn-glass no-underline">
             <Info className="h-4 w-4" aria-hidden="true" /> Detalhes
           </Link>
@@ -182,15 +188,13 @@ const LIBRARY = {
 }
 const ROW_MAX = 18
 
-function SelectableGrid({ items }: { items: Item[] }) {
+function PosterGrid({ items }: { items: Item[] }) {
   return (
-    <ItemSelection items={items} bar={(picked, clear, all) => <BatchBar items={picked} total={items.length} onClear={clear} onAll={all} />}>
-      <Grid>
-        {items.map((i) => (
-          <PosterCard key={i.Id} item={i} />
-        ))}
-      </Grid>
-    </ItemSelection>
+    <Grid>
+      {items.map((i) => (
+        <PosterCard key={i.Id} item={i} />
+      ))}
+    </Grid>
   )
 }
 
@@ -220,7 +224,7 @@ export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
           </Link>
         </PageTitle>
         {items.isError && <ErrorBox error={items.error} />}
-        {items.isLoading ? <GridSkeleton /> : shown.length ? <SelectableGrid items={shown} /> : items.isError ? null : <Empty title="Sessão esgotada">Nenhum título aqui.</Empty>}
+        {items.isLoading ? <GridSkeleton /> : shown.length ? <PosterGrid items={shown} /> : items.isError ? null : <Empty title="Sessão esgotada">Nenhum título aqui.</Empty>}
       </CinemaLayout>
     )
   }
@@ -253,7 +257,7 @@ export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
             <h2 id="catalogo" className="font-display text-[26px] font-medium tracking-tight m-0">
               {all}
             </h2>
-            <SelectableGrid items={list} />
+            <PosterGrid items={list} />
           </section>
         </>
       ) : items.isError ? null : (
@@ -275,13 +279,7 @@ export function MyListPage() {
       {q.isLoading ? (
         <GridSkeleton />
       ) : list.length ? (
-        <ItemSelection items={list} bar={(picked, clear, all) => <BatchBar items={picked} total={list.length} onClear={clear} onAll={all} />}>
-          <Grid>
-            {list.map((i) => (
-              <PosterCard key={i.Id} item={i} />
-            ))}
-          </Grid>
-        </ItemSelection>
+        <PosterGrid items={list} />
       ) : q.isError ? null : (
         <Empty title="Sua lista está vazia">Abra um filme ou série e toque em “Minha lista”.</Empty>
       )}
@@ -305,7 +303,7 @@ export function CollectionsPage() {
           ))}
         </Grid>
       ) : q.isError ? null : (
-        <Empty title="Nenhuma mostra">Marque filmes (caixinha no pôster) e use “Coleção” pra montar a primeira.</Empty>
+        <Empty title="Nenhuma mostra">As coleções do servidor aparecem aqui.</Empty>
       )}
     </CinemaLayout>
   )

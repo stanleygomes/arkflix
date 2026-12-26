@@ -545,3 +545,17 @@ async function playNext(m: CastMedia) {
 }
 
 export const resumeSeconds = (item: Item) => (item.UserData?.PlaybackPositionTicks ?? 0) / TICKS
+
+/** Há uma TV conectada agora? */
+export const isCasting = () => ready && state.phase !== 'off' && state.phase !== 'connecting'
+
+/** Toca na TV já conectada, de onde parou. Se já é o que está nela, só tira da pausa. */
+export async function castResume(id: string) {
+  if (state.media?.itemId === id && ['playing', 'paused', 'buffering', 'loading'].includes(state.phase)) {
+    if (state.phase === 'paused') castPlayPause()
+    openSheetIfMobile()
+    return
+  }
+  const item = await getItem(id)
+  await castItem(item, resumeSeconds(item))
+}

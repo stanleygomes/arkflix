@@ -1,7 +1,7 @@
-// Ações que gravam no Jellyfin: assistido, favorito e coleções (em lote ou uma a uma).
+// Ações que gravam no Jellyfin: assistido, favorito e coleções.
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { Eye, EyeOff, FolderPlus, ListPlus, ListX, LoaderCircle, Plus, X } from 'lucide-react'
+import { LoaderCircle, Plus } from 'lucide-react'
 import { useCallback, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { addToCollection, CinemaError, createCollection, getItems, plural, setFavorite, setPlayed, type Item } from './api'
 import { ErrorBox, Img, Modal, toast, Toaster } from './ui'
@@ -45,6 +45,9 @@ const setDialog = (d: Dialog | null) => {
   dialog = d
   listeners.forEach((fn) => fn())
 }
+
+/** Coleções ficam escondidas (a página existe em /cinema/colecoes): `true` traz de volta o botão de pôr numa coleção. */
+export const SHOW_COLLECTIONS: boolean = false
 
 export const openCollection = (items: Item[]) => items.length && setDialog({ kind: 'collection', items })
 /** `typeToConfirm`: pra ação sem volta (apagar arquivo), exige digitar o nome. */
@@ -189,46 +192,5 @@ function CollectionDialog({ items, onClose }: { items: Item[]; onClose: () => vo
         {q.isSuccess && !q.data.Items.length && <p className="m-0 p-3 text-sm text-soft">Nenhuma coleção ainda: crie a primeira acima.</p>}
       </div>
     </Modal>
-  )
-}
-
-// ---------- barra de ações em lote ----------
-
-export function BatchBar({ items, total, onClear, onAll }: { items: Item[]; total: number; onClear: () => void; onAll: () => void }) {
-  const qc = useQueryClient()
-  const allPlayed = items.every((i) => i.UserData?.Played)
-  const allFav = items.every((i) => i.UserData?.IsFavorite)
-  const run = (fn: () => unknown) => () => {
-    void fn()
-    onClear()
-  }
-  return (
-    <div className="am-actions" role="toolbar" aria-label="Ações nos títulos marcados">
-      <div className="flex items-center gap-2 pr-1">
-        <button type="button" className="am-icon-btn text-on-ink/70 hover:!text-on-ink" onClick={onClear} aria-label="Desmarcar tudo">
-          <X className="h-[18px] w-[18px]" aria-hidden="true" />
-        </button>
-        <span className="whitespace-nowrap text-sm font-semibold text-on-ink">{plural(items.length, 'marcado', 'marcados')}</span>
-        {items.length < total && (
-          <button type="button" className="am-link cursor-pointer border-0 bg-transparent p-0 text-[13px] max-sm:hidden" onClick={onAll}>
-            Marcar todos
-          </button>
-        )}
-      </div>
-      <div className="am-actions__btns">
-        <Action icon={allPlayed ? EyeOff : Eye} label={allPlayed ? 'Não visto' : 'Assistido'} onClick={run(() => markPlayed(qc, items, !allPlayed))} />
-        <Action icon={allFav ? ListX : ListPlus} label={allFav ? 'Tirar da lista' : 'Minha lista'} onClick={run(() => markFavorite(qc, items, !allFav))} />
-        <Action icon={FolderPlus} label="Coleção" onClick={run(() => openCollection(items))} />
-      </div>
-    </div>
-  )
-}
-
-function Action({ icon: Icon, label, onClick }: { icon: typeof ListPlus; label: string; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="am-action" title={label}>
-      <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-      <span>{label}</span>
-    </button>
   )
 }

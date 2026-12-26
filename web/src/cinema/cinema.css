@@ -183,39 +183,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .cx-card__check {
-    position: absolute;
-    top: 6px;
-    left: 6px;
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-    background: rgb(0 0 0 / 0.55);
-    opacity: 0;
-    cursor: pointer;
-    transition: opacity 120ms;
-  }
-  .cx-card:hover .cx-card__check,
-  .cx-card.is-selecting .cx-card__check,
-  .cx-card__check:focus-within {
-    opacity: 1;
-  }
-  @media (hover: none) {
-    .cx-card__check { opacity: 1; }
-  }
-  .cx-card__check input {
-    width: 17px;
-    height: 17px;
-    margin: 0;
-    accent-color: var(--cx-gold);
-    cursor: pointer;
-  }
-  .cx-card.is-checked .cx-poster {
-    outline: 3px solid var(--cx-gold);
-    outline-offset: 2px;
-  }
   .cx-flag {
     position: absolute;
     top: 6px;

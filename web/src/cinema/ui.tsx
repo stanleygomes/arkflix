@@ -1,7 +1,8 @@
 import { Check, Clapperboard, Play, X } from 'lucide-react'
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { SketchArrow } from '../components/Sketch'
+import { PlayLink } from './cast/PlayLink'
 import { episodeLabel, personUrl, posterUrl, progressOf, thumbUrl, type Item, type Person } from './api'
 
 // ---------- imagem com fade ----------
@@ -56,23 +57,15 @@ export function ProgressLine({ pct, done = false }: { pct: number; done?: boolea
 // ---------- cards ----------
 
 export function PosterCard({ item }: { item: Item }) {
-  const sel = useSelection()
-  const checked = !!sel?.selected.has(item.Id)
   const played = item.UserData?.Played
   const unplayed = item.UserData?.UnplayedItemCount
   const href = item.Type === 'Episode' ? `/cinema/titulo/${item.SeriesId}` : `/cinema/titulo/${item.Id}`
   return (
-    <div className={`cx-card ${played ? 'cx-card--seen' : ''} ${checked ? 'is-checked' : ''} ${sel?.selecting ? 'is-selecting' : ''}`}>
+    <div className={`cx-card ${played ? 'cx-card--seen' : ''}`}>
       <Link
         to={href}
         className="cx-card__link"
         title={item.ProductionYear ? `${item.Name} (${item.ProductionYear})` : item.Name}
-        onClick={(e) => {
-          if (sel && (sel.selecting || e.ctrlKey || e.metaKey || e.shiftKey)) {
-            e.preventDefault()
-            sel.toggle(item.Id, e.shiftKey)
-          }
-        }}
       >
         <span className="relative block">
           <Img src={posterUrl(item, 360)} alt="" className="cx-poster" />
@@ -95,20 +88,15 @@ export function PosterCard({ item }: { item: Item }) {
           {item.ProductionYear ? `, ${item.ProductionYear}` : ''}
         </span>
       </Link>
-      {sel && (
-        <label className="cx-card__check">
-          <input type="checkbox" checked={checked} onChange={() => {}} onClick={(e) => sel.toggle(item.Id, e.shiftKey)} aria-label={`Marcar ${item.Name}`} />
-        </label>
-      )}
     </div>
   )
 }
 
-/** Card largo (continuar / próximo episódio): clica e já toca. */
+/** Card largo (continuar / próximo episódio): clica e já toca (na TV, se o Chromecast estiver ativo). */
 export function WideCard({ item }: { item: Item }) {
   const isEp = item.Type === 'Episode'
   return (
-    <Link to={`/cinema/assistir/${item.Id}`} className="cx-wide group">
+    <PlayLink id={item.Id} className="cx-wide group">
       <span className="relative block">
         <Img src={thumbUrl(item, 640)} alt="" className="cx-wide__img" />
         <span className="cx-wide__play" aria-hidden="true">
@@ -118,7 +106,7 @@ export function WideCard({ item }: { item: Item }) {
       </span>
       <span className="cx-card__title">{isEp ? item.SeriesName : item.Name}</span>
       <span className="cx-card__sub">{isEp ? `${episodeLabel(item)} · ${item.Name}` : item.ProductionYear}</span>
-    </Link>
+    </PlayLink>
   )
 }
 
@@ -257,64 +245,5 @@ export function Toaster() {
       {t.error ? <X className="h-4 w-4" aria-hidden="true" /> : <Check className="h-4 w-4" aria-hidden="true" />}
       {t.text}
     </div>
-  )
-}
-
-// ---------- seleção múltipla ----------
-
-interface SelectionApi {
-  selected: ReadonlySet<string>
-  selecting: boolean
-  toggle: (id: string, range?: boolean) => void
-}
-
-const SelectionContext = createContext<SelectionApi | null>(null)
-export const useSelection = () => useContext(SelectionContext)
-
-export function ItemSelection({ items, children, bar }: { items: Item[]; children: ReactNode; bar: (picked: Item[], clear: () => void, all: () => void) => ReactNode }) {
-  const [selected, setSelected] = useState<Set<string>>(new Set())
-  const anchor = useRef<string | null>(null)
-  const key = items.map((i) => i.Id).join(',')
-  useEffect(() => {
-    const ids = new Set(key.split(','))
-    setSelected((prev) => new Set([...prev].filter((id) => ids.has(id))))
-  }, [key])
-  useEffect(() => {
-    if (!selected.size) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSelected(new Set())
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [selected.size])
-  const api = useMemo<SelectionApi>(
-    () => ({
-      selected,
-      selecting: selected.size > 0,
-      toggle: (id, range = false) => {
-        setSelected((prev) => {
-          const next = new Set(prev)
-          const ids = items.map((i) => i.Id)
-          if (range && anchor.current) {
-            const [a, b] = [ids.indexOf(anchor.current), ids.indexOf(id)].sort((x, y) => x - y)
-            for (let i = a; i <= b; i++) if (i >= 0) next.add(ids[i])
-          } else if (next.has(id)) next.delete(id)
-          else next.add(id)
-          return next
-        })
-        if (!range) anchor.current = id
-      },
-    }),
-    [selected, items],
-  )
-  const picked = items.filter((i) => selected.has(i.Id))
-  return (
-    <SelectionContext.Provider value={api}>
-      {children}
-      {picked.length > 0 &&
-        bar(
-          picked,
-          () => setSelected(new Set()),
-          () => setSelected(new Set(items.map((i) => i.Id))),
-        )}
-    </SelectionContext.Provider>
   )
 }
