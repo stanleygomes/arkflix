@@ -160,3 +160,16 @@ export function currentEpisode(eps: Item[]): Item | null {
   if (last >= 0 && !eps[last].UserData?.Played) return eps[last]
   return eps.slice(last + 1).find((e) => !e.UserData?.Played) ?? eps.find((e) => !e.UserData?.Played) ?? null
 }
+
+/** As duas listas do início sem repetir série: de cada uma, o episódio mexido por último em "continuar" (a lista
+ *  vem do mais recente pro mais antigo) e, em "próximos", só as que não estão no meio de um episódio. */
+export function homeQueues(resume: Item[], nextUp: Item[]): { resume: Item[]; nextUp: Item[] } {
+  const seen = new Set<string>()
+  const going = resume.filter((i) => {
+    if (!i.SeriesId) return true
+    if (seen.has(i.SeriesId)) return false
+    seen.add(i.SeriesId)
+    return true
+  })
+  return { resume: going, nextUp: nextUp.filter((i) => !i.SeriesId || !seen.has(i.SeriesId)) }
+}

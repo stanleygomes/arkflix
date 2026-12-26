@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Item } from './api'
-import { byNewest, canPlayBackground, clampIndex, criticBadges, episodeTitle, genreRows, languages, peopleOf, pickFeatured, ratingLabel, sectionOf, trailerEmbed, trailerKey, previewBox, currentEpisode } from './details'
+import { byNewest, canPlayBackground, clampIndex, criticBadges, episodeTitle, genreRows, languages, peopleOf, pickFeatured, ratingLabel, sectionOf, trailerEmbed, trailerKey, previewBox, currentEpisode, homeQueues } from './details'
 
 describe('trailer', () => {
   it('lê a chave do YouTube', () => {
@@ -157,5 +157,14 @@ describe('currentEpisode', () => {
     expect(currentEpisode([ep('t1e1'), ep('t1e2')])?.Id).toBe('t1e1')
     expect(currentEpisode([ep('t1e1', true, '2026-12-25T10:00:00Z')])).toBeNull()
     expect(currentEpisode([ep('t1e1'), ep('t1e2', true, '2026-12-25T10:00:00Z')])?.Id).toBe('t1e1')
+  })
+})
+
+describe('homeQueues', () => {
+  const it_ = (Id: string, SeriesId?: string) => ({ Id, Name: Id, Type: SeriesId ? 'Episode' : 'Movie', SeriesId }) as Item
+  it('cada série aparece uma vez só, em continuar ou em próximos', () => {
+    const q = homeQueues([it_('pooh-t2e3', 'pooh'), it_('carros'), it_('pooh-t1e1', 'pooh')], [it_('pooh-t2e2', 'pooh'), it_('urso-t1e8', 'urso')])
+    expect(q.resume.map((i) => i.Id)).toEqual(['pooh-t2e3', 'carros'])
+    expect(q.nextUp.map((i) => i.Id)).toEqual(['urso-t1e8'])
   })
 })

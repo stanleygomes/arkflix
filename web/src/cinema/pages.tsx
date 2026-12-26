@@ -15,7 +15,7 @@ import {
   runtime,
   type Item,
 } from './api'
-import { byNewest, clampIndex, genreRows, pickFeatured } from './details'
+import { byNewest, clampIndex, genreRows, homeQueues, pickFeatured } from './details'
 import { CinemaLayout, PageTitle } from './CinemaLayout'
 import { PlayLink } from './cast/PlayLink'
 import { Empty, ErrorBox, Grid, GridSkeleton, PosterCard, Row, Ticket, WideCard } from './ui'
@@ -127,8 +127,10 @@ function Hero({ items }: { items: Item[] }) {
 export function CinemaHomePage() {
   const movies = useQuery({ queryKey: ['cinema', 'latest', 'Movie'], queryFn: () => getLatest('Movie') })
   const series = useQuery({ queryKey: ['cinema', 'latest', 'Series'], queryFn: () => getLatest('Series') })
-  const resume = useQuery({ queryKey: ['cinema', 'resume'], queryFn: getResume })
-  const nextUp = useQuery({ queryKey: ['cinema', 'nextup'], queryFn: getNextUp })
+  // mudam a cada episódio visto: confere sempre que o início abre
+  const resume = useQuery({ queryKey: ['cinema', 'resume'], queryFn: getResume, staleTime: 0 })
+  const nextUp = useQuery({ queryKey: ['cinema', 'nextup'], queryFn: getNextUp, staleTime: 0 })
+  const queues = homeQueues(resume.data?.Items ?? [], nextUp.data?.Items ?? [])
   const favs = useQuery({ queryKey: ['cinema', 'items', 'fav-home'], queryFn: () => getItems({ types: ['Movie', 'Series'], isFavorite: true, limit: 18 }) })
   const featured = useMemo(
     () => [...(movies.data ?? []), ...(series.data ?? [])].filter((i) => i.BackdropImageTags?.length).slice(0, 6),
@@ -141,16 +143,16 @@ export function CinemaHomePage() {
       {movies.isError && <ErrorBox error={movies.error} />}
       {movies.isLoading ? <span className="skel-shimmer block aspect-[21/9] w-full rounded-[20px]" /> : <Hero items={featured} />}
 
-      {!!resume.data?.Items.length && (
+      {queues.resume.length > 0 && (
         <Row title="Continuar assistindo" kicker="Intervalo acabou">
-          {resume.data.Items.map((i) => (
+          {queues.resume.map((i) => (
             <WideCard key={i.Id} item={i} />
           ))}
         </Row>
       )}
-      {!!nextUp.data?.Items.length && (
+      {queues.nextUp.length > 0 && (
         <Row title="Próximos episódios" kicker="No próximo capítulo">
-          {nextUp.data.Items.map((i) => (
+          {queues.nextUp.map((i) => (
             <WideCard key={i.Id} item={i} />
           ))}
         </Row>

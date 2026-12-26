@@ -25,6 +25,7 @@ import {
 } from './api'
 import { CastButton } from './cast/CastButton'
 import { useCinemaSession } from './CinemaLayout'
+import { refreshCinema } from './manage'
 
 const VOLUME_KEY = 'arkflix-cinema-volume'
 
@@ -66,6 +67,7 @@ function useNextEpisode(item: Item) {
 }
 
 function Player({ item }: { item: Item }) {
+  const qc = useQueryClient()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const video = useRef<HTMLVideoElement>(null)
@@ -121,14 +123,15 @@ function Player({ item }: { item: Item }) {
     const t = setInterval(() => {
       if (started.current && video.current && !video.current.paused) void reportProgress(reportRef.current(false)).catch(() => {})
     }, 10_000)
-    const stop = () => started.current && void reportStopped(reportRef.current(true)).catch(() => {})
+    // salvou onde parou: início, série e temporadas mostram o novo ponto
+    const stop = () => started.current && void reportStopped(reportRef.current(true)).then(() => refreshCinema(qc), () => {})
     window.addEventListener('pagehide', stop)
     return () => {
       clearInterval(t)
       window.removeEventListener('pagehide', stop)
       stop()
     }
-  }, [])
+  }, [qc])
 
   useEffect(() => {
     const v = video.current

@@ -88,7 +88,7 @@ test('Cinema: o menu fica na linha do logo e vira cápsula no celular', async ({
 
   const menu = page.getByRole('navigation', { name: 'Arkflix Cinema' })
   const logo = page.getByRole('link', { name: 'Arkflix Cinema' })
-  await expect(menu.getByRole('link')).toHaveText(['Filmes', 'Séries', 'Minha lista'])
+  await expect(menu.getByRole('link')).toHaveText(['Filmes', 'Séries', 'Minha lista'], { timeout: 15_000 })
   const boxes = async () => ({ logo: (await logo.boundingBox())!, first: (await menu.getByRole('link').first().boundingBox())!, last: (await menu.getByRole('link').last().boundingBox())! })
   for (const width of [1280, 768]) {
     await page.setViewportSize({ width, height: 800 })
@@ -222,6 +222,9 @@ test('Cinema: a série abre na temporada em que se está e volta nela depois do 
   await page.route('**/nada/**', (route) => {
     const url = new URL(route.request().url())
     const list = (Items: object[]) => route.fulfill({ json: { Items, TotalRecordCount: Items.length } })
+    if (url.pathname.endsWith('/UserItems/Resume')) return list([{ ...ep(2, 3), SeriesName: 'Série de Teste' }])
+    if (url.pathname.endsWith('/Shows/NextUp')) return list([{ ...ep(2, 2), SeriesName: 'Série de Teste' }, { ...ep(1, 8), Id: 'u8', SeriesId: 's2', SeriesName: 'Outra' }])
+    if (url.pathname.endsWith('/Items/Latest')) return route.fulfill({ json: [] })
     if (url.pathname.endsWith('/Shows/s1/Seasons')) return list([1, 2, 3].map((n) => ({ Id: `t${n}`, Name: `Temporada ${n}`, Type: 'Season', IndexNumber: n })))
     if (url.pathname.endsWith('/Shows/s1/Episodes')) return list(eps.filter((e) => [null, e.SeasonId].includes(url.searchParams.get('seasonId'))))
     if (url.pathname.endsWith('/Items/s1')) return route.fulfill({ json: { Id: 's1', Name: 'Série de Teste', Type: 'Series', ChildCount: 3 } })
@@ -235,6 +238,13 @@ test('Cinema: a série abre na temporada em que se está e volta nela depois do 
     const profile = { id: 'p1', name: 'Stanley', color: '#E8C9A0', kind: 'arkflix', server: `${server}/nada`, username: 'stanley', expired: [], sessions: { cinema } }
     localStorage.setItem('arkflix-profiles', JSON.stringify({ v: 2, current: 'p1', profiles: [profile] }))
   }, app.url)
+  // no início, cada série aparece numa lista só: no meio do episódio em "continuar", senão em "próximos"
+  await page.goto(app.url + '/cinema/')
+  const shelf = (name: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name }) }).getByRole('link', { name: /T\d · E\d/ })
+  await expect(shelf('Continuar assistindo')).toHaveCount(1, { timeout: 15_000 })
+  await expect(shelf('Continuar assistindo')).toContainText('T2 · E3')
+  await expect(shelf('Próximos episódios')).toHaveCount(1)
+  await expect(shelf('Próximos episódios')).toContainText('T1 · E8')
   await page.goto(app.url + '/cinema/titulo/s1')
   const season = page.getByRole('combobox', { name: 'Temporada' })
   const main = page.getByRole('main')
