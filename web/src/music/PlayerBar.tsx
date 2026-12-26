@@ -2,22 +2,16 @@ import { useQuery } from '@tanstack/react-query'
 import {
   ListPlus,
   ListMusic,
-  LoaderCircle,
   Maximize2,
   MicVocal,
-  Pause,
-  Play,
   Repeat,
   Repeat1,
   Shuffle,
   SkipBack,
   SkipForward,
-  Volume1,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { albumTitle, coverUrl, formatTime, getLyrics, getSession, subscribeSession, type LyricLine, type Song } from './api'
 import './music.css'
@@ -38,6 +32,7 @@ import {
   toggleShuffle,
   usePlayer,
 } from './store'
+import { MiniPlayer, MiniProgress, PlayPauseButton, SeekBar, VolumeControl } from '../components/MiniPlayer'
 import { ManageHost, openAddToPlaylist, Rating } from './manage'
 import { nowPlayingTitle, setNowPlaying } from '../lib/nowPlaying'
 import { Cover, StarButton } from './ui'
@@ -57,92 +52,26 @@ function Scrubber({ compact = false }: { compact?: boolean }) {
       </div>
     )
   }
-  return <SeekBar compact={compact} />
+  return <MusicSeek compact={compact} />
 }
 
-function SeekBar({ compact }: { compact: boolean }) {
+function MusicSeek({ compact }: { compact: boolean }) {
   const time = usePlayer((s) => s.time)
   const duration = usePlayer((s) => s.duration)
   const buffered = usePlayer((s) => s.buffered)
-  const [drag, setDrag] = useState<number | null>(null)
-  const shown = drag ?? time
-  const pct = duration ? (shown / duration) * 100 : 0
-  const buf = duration ? Math.min(100, (buffered / duration) * 100) : 0
-  return (
-    <div className={`flex w-full items-center gap-2.5 ${compact ? '' : 'flex-col !gap-1'}`}>
-      {compact && <span className="w-10 text-right font-mono text-[11px] tabular-nums text-soft">{formatTime(shown)}</span>}
-      <input
-        type="range"
-        className="am-range"
-        min={0}
-        max={duration || 1}
-        step={0.5}
-        value={shown}
-        aria-label="Posição da música"
-        aria-valuetext={`${formatTime(shown)} de ${formatTime(duration)}`}
-        style={{ '--pct': `${pct}%`, '--buf': `${Math.max(buf, pct)}%` } as CSSProperties}
-        onChange={(e) => setDrag(Number(e.target.value))}
-        onPointerUp={() => {
-          if (drag !== null) seek(drag)
-          setDrag(null)
-        }}
-        onKeyUp={() => {
-          if (drag !== null) seek(drag)
-          setDrag(null)
-        }}
-      />
-      {compact ? (
-        <span className="w-10 font-mono text-[11px] tabular-nums text-soft">{formatTime(duration)}</span>
-      ) : (
-        <div className="flex w-full justify-between font-mono text-[11px] tabular-nums text-soft">
-          <span>{formatTime(shown)}</span>
-          <span>-{formatTime(Math.max(0, duration - shown))}</span>
-        </div>
-      )}
-    </div>
-  )
+  return <SeekBar label="Posição da música" time={time} duration={duration} buffered={buffered} compact={compact} format={formatTime} onSeek={seek} />
 }
 
-function VolumeControl({ className = '', btn = 'am-icon-btn' }: { className?: string; btn?: string }) {
+function MusicVolume({ className, btn }: { className?: string; btn?: string }) {
   const volume = usePlayer((s) => s.volume)
   const muted = usePlayer((s) => s.muted)
-  const v = muted ? 0 : volume
-  const Icon = v === 0 ? VolumeX : v < 0.5 ? Volume1 : Volume2
-  return (
-    <div className={`flex items-center gap-1.5 ${className}`}>
-      <button type="button" onClick={toggleMute} className={btn} aria-label={muted ? 'Ligar som' : 'Silenciar'}>
-        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-      </button>
-      <input
-        type="range"
-        className="am-range w-24"
-        min={0}
-        max={1}
-        step={0.01}
-        value={v}
-        aria-label="Volume"
-        style={{ '--pct': `${v * 100}%`, '--buf': `${v * 100}%` } as CSSProperties}
-        onChange={(e) => setVolume(Number(e.target.value))}
-      />
-    </div>
-  )
+  return <VolumeControl volume={volume} muted={muted} className={className} btn={btn} onVolume={setVolume} onMute={toggleMute} />
 }
 
-function PlayPause({ size = 'md', className = '' }: { size?: 'md' | 'lg'; className?: string }) {
+function PlayPause({ size, className }: { size?: 'md' | 'lg'; className?: string }) {
   const playing = usePlayer((s) => s.playing)
   const loading = usePlayer((s) => s.loading)
-  const icon = size === 'lg' ? 'h-7 w-7' : 'h-5 w-5'
-  return (
-    <button type="button" onClick={toggle} aria-label={playing ? 'Pausar' : 'Tocar'} className={className}>
-      {loading && playing ? (
-        <LoaderCircle className={`${icon} animate-spin`} aria-hidden="true" />
-      ) : playing ? (
-        <Pause className={`${icon} fill-current`} aria-hidden="true" />
-      ) : (
-        <Play className={`${icon} fill-current translate-x-[1px]`} aria-hidden="true" />
-      )}
-    </button>
-  )
+  return <PlayPauseButton playing={playing} busy={loading && playing} size={size} className={className} onClick={toggle} />
 }
 
 function ModeButtons({ btn }: { btn: string }) {
@@ -257,10 +186,6 @@ export function PlayerBar() {
     setNowPlaying(visible && song ? nowPlayingTitle(song.title, song.artist, isPlaying) : null)
   }, [visible, song, isPlaying])
   useEffect(() => () => setNowPlaying(null), [])
-  useEffect(() => {
-    document.documentElement.classList.toggle('has-music-player', visible)
-    return () => document.documentElement.classList.remove('has-music-player')
-  }, [visible])
 
   // espaço = play/pause (fora de campo de texto e de botão focado)
   useEffect(() => {
@@ -283,48 +208,33 @@ export function PlayerBar() {
   return (
     <>
       <ManageHost />
-      <div className="am-bar" role="region" aria-label="Player do Arkflix Music">
-        {miniLyrics && !expanded && <MiniLyrics song={song} />}
-        <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setExpanded(true)}
-            className="relative shrink-0 cursor-pointer rounded-[8px] border-0 bg-transparent p-0"
-            aria-label="Abrir tocando agora"
-          >
-            <Cover art={song.coverArt} size={160} className="h-14 w-14 rounded-[8px]" eager />
-          </button>
-          <div className="min-w-0">
-            <button
-              type="button"
-              onClick={() => setExpanded(true)}
-              className="block max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[15px] font-semibold text-text"
-            >
-              {song.title}
-            </button>
-            <p className="m-0 truncate text-[13px] text-soft">
-              {error ? (
-                <span className="text-[var(--danger)]">{error}</span>
-              ) : song.artistId ? (
-                <Link to={`/music/artista/${song.artistId}`} className="text-inherit no-underline hover:underline">
-                  {song.artist}
-                </Link>
-              ) : (
-                song.artist
-              )}
-            </p>
-          </div>
-          <StarButton id={song.id} label={song.title} className="hidden sm:inline-grid" />
-        </div>
-
-        <div className="flex items-center justify-end gap-1 min-[860px]:flex-col min-[860px]:items-stretch min-[860px]:gap-0.5">
-          <div className="flex items-center justify-center gap-1 min-[860px]:gap-3">
+      <MiniPlayer
+        label="Player do Arkflix Music"
+        cover={<Cover art={song.coverArt} size={160} className="h-14 w-14 rounded-[8px]" eager />}
+        title={song.title}
+        subtitle={
+          error ? (
+            <span className="text-[var(--danger)]">{error}</span>
+          ) : song.artistId ? (
+            <Link to={`/music/artista/${song.artistId}`} className="text-inherit no-underline hover:underline">
+              {song.artist}
+            </Link>
+          ) : (
+            song.artist
+          )
+        }
+        onOpen={() => setExpanded(true)}
+        openLabel="Abrir tocando agora"
+        aside={<StarButton id={song.id} label={song.title} className="hidden sm:inline-grid" />}
+        banner={miniLyrics && !expanded && <MiniLyrics song={song} />}
+        controls={
+          <>
             {/* sempre à vista: ligado escondido, embaralhava a playlist sem a pessoa ver */}
             <Modes btn="am-icon-btn text-soft" which="shuffle" />
             <button type="button" onClick={prev} className="am-icon-btn text-text hidden sm:inline-grid" aria-label="Anterior">
               <SkipBack className="h-5 w-5 fill-current" aria-hidden="true" />
             </button>
-            <PlayPause className="am-play-btn" />
+            <PlayPause />
             <button type="button" onClick={next} className="am-icon-btn text-text" aria-label="Próxima">
               <SkipForward className="h-5 w-5 fill-current" aria-hidden="true" />
             </button>
@@ -341,43 +251,37 @@ export function PlayerBar() {
             >
               <MicVocal className="h-[17px] w-[17px]" aria-hidden="true" />
             </button>
-          </div>
-          <div className="hidden min-[860px]:block">
-            <Scrubber compact />
-          </div>
-        </div>
-
-        <div className="hidden items-center justify-end gap-1 min-[860px]:flex">
-          <VolumeControl className="text-soft" />
-          <button
-            type="button"
-            onClick={toggleMiniLyrics}
-            aria-pressed={miniLyrics}
-            aria-label="Letra no miniplayer"
-            title="Letra no miniplayer"
-            className="am-icon-btn text-soft"
-          >
-            <MicVocal className="h-[17px] w-[17px]" aria-hidden="true" />
-          </button>
-          <button type="button" onClick={() => setExpanded(true)} className="am-icon-btn text-soft" aria-label="Tocando agora e fila">
-            <Maximize2 className="h-[17px] w-[17px]" aria-hidden="true" />
-          </button>
-        </div>
-
-        <MiniProgress />
-      </div>
+          </>
+        }
+        seek={<Scrubber compact />}
+        extras={
+          <>
+            <MusicVolume className="text-soft" />
+            <button
+              type="button"
+              onClick={toggleMiniLyrics}
+              aria-pressed={miniLyrics}
+              aria-label="Letra no miniplayer"
+              title="Letra no miniplayer"
+              className="am-icon-btn text-soft"
+            >
+              <MicVocal className="h-[17px] w-[17px]" aria-hidden="true" />
+            </button>
+            <button type="button" onClick={() => setExpanded(true)} className="am-icon-btn text-soft" aria-label="Tocando agora e fila">
+              <Maximize2 className="h-[17px] w-[17px]" aria-hidden="true" />
+            </button>
+          </>
+        }
+        progress={<MusicProgress />}
+      />
       {expanded && <NowPlaying />}
     </>
   )
 }
 
-function MiniProgress() {
+function MusicProgress() {
   const pct = usePlayer((s) => (s.duration ? s.time / s.duration : 0))
-  return (
-    <div className="am-bar__progress" aria-hidden="true">
-      <span style={{ transform: `scaleX(${pct})` }} />
-    </div>
-  )
+  return <MiniProgress value={pct} />
 }
 
 // ---------- tocando agora ----------
@@ -493,7 +397,7 @@ function NowPlaying() {
                 </button>
                 <Modes btn={icon} which="repeat" />
               </div>
-              <VolumeControl btn={icon} className="justify-center [&_.am-range]:w-full [&_.am-range]:max-w-[300px]" />
+              <MusicVolume btn={icon} className="justify-center [&_.am-range]:w-full [&_.am-range]:max-w-[300px]" />
             </div>
           </div>
 

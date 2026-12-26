@@ -1,9 +1,10 @@
-import { Cast, Captions, ChevronDown, LoaderCircle, Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward, Square, Volume2, VolumeX } from 'lucide-react'
+import { Cast, ChevronDown, LoaderCircle, Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward, Square, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { clock } from '../api'
 import { useCastState } from './CastButton'
+import { CastMini, castFlags, isEpisode, TracksButton } from './CastMini'
 import { Episodes } from './Episodes'
-import { castMute, castPlayPause, castRetry, castSeek, castSibling, castSkip, castStop, castTrack, castVolume } from './sdk'
+import { castMute, castPlayPause, castRetry, castSeek, castSibling, castSkip, castStop, castVolume } from './sdk'
 import { follow, setSheet, settle, useSheet, type SheetState } from './sheet'
 
 /** Gesto vertical com inércia: o elemento segue o dedo e, ao soltar, o estado decide.
@@ -60,14 +61,13 @@ function useDrag(from: SheetState, el: React.RefObject<HTMLElement | null>, heig
   }
 }
 
-/** Celular: mini player fino + folha cheia (de baixo pra cima), no estilo do iOS. */
+/** Tela estreita: a barra + folha cheia (de baixo pra cima), no estilo do iOS. */
 export function CastSheet() {
   const s = useCastState()
   const open = useSheet() === 'open'
   const panel = useRef<HTMLDivElement>(null)
   const mini = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<number | null>(null)
-  const [tracks, setTracks] = useState(false)
   const m = s.media
   const itemId = m?.itemId
   // ao começar a transmitir (carregando uma mídia nova), abre a folha
@@ -77,31 +77,14 @@ export function CastSheet() {
   const dragPanel = useDrag('open', panel, () => panel.current?.offsetHeight ?? 0)
   const dragMini = useDrag('min', mini, () => panel.current?.offsetHeight ?? window.innerHeight)
   if (!m) return null
-  const reconnecting = s.phase === 'reconnecting'
-  const failed = s.phase === 'error'
-  const busy = s.phase === 'loading' || s.phase === 'buffering'
-  const playing = s.phase === 'playing' || (reconnecting && s.before === 'playing')
+  const { reconnecting, failed, busy, playing } = castFlags(s)
   const time = drag ?? s.time
   const pct = s.duration ? Math.min(100, (time / s.duration) * 100) : 0
-  const isEp = /^T\d+ E\d+/.test(m.subtitle)
-  const Play2 = busy || reconnecting ? <LoaderCircle className="h-8 w-8 animate-spin" aria-hidden="true" /> : playing ? <Pause className="h-8 w-8 fill-current" aria-hidden="true" /> : <Play className="h-8 w-8 fill-current" aria-hidden="true" />
+  const isEp = isEpisode(m.subtitle)
+  const Play2 = busy ? <LoaderCircle className="h-8 w-8 animate-spin" aria-hidden="true" /> : playing ? <Pause className="h-8 w-8 fill-current" aria-hidden="true" /> : <Play className="h-8 w-8 fill-current" aria-hidden="true" />
   return (
     <>
-      <div ref={mini} className="cx-mini" hidden={open} role="region" aria-label="Transmitindo pro Chromecast" {...dragMini}>
-        <span className="cx-mini__bar" aria-hidden="true">
-          <span style={{ width: `${pct}%` }} />
-        </span>
-        <button type="button" className="cx-mini__info" aria-label={`Abrir controles: ${m.title}`} onClick={() => setSheet('open')}>
-          {m.poster ? <img src={m.poster} alt="" /> : <span className="cx-mini__art" />}
-          <span>
-            <b>{m.title}</b>
-            <small>{reconnecting ? 'Reconectando…' : failed ? 'A TV não conseguiu tocar' : s.device || 'Chromecast'}</small>
-          </span>
-        </button>
-        <button type="button" className="cx-tap" aria-label={playing ? 'Pausar' : 'Tocar'} disabled={reconnecting || failed} onClick={castPlayPause}>
-          {busy || reconnecting ? <LoaderCircle className="h-6 w-6 animate-spin" aria-hidden="true" /> : playing ? <Pause className="h-6 w-6 fill-current" aria-hidden="true" /> : <Play className="h-6 w-6 fill-current" aria-hidden="true" />}
-        </button>
-      </div>
+      <CastMini ref={mini} className="cx-cast-mini" hidden={open} onOpen={() => setSheet('open')} {...dragMini} />
       <div className="cx-scrim" data-open={open} onClick={() => setSheet('min')} aria-hidden="true" />
       <div ref={panel} className="cx-sheet" data-open={open} role="dialog" aria-modal="false" aria-label="Controles do Chromecast" aria-hidden={!open} inert={!open}>
         <div className="cx-sheet__top" {...dragPanel}>
@@ -187,29 +170,7 @@ export function CastSheet() {
               {s.muted || s.volume === 0 ? <VolumeX className="h-6 w-6" aria-hidden="true" /> : <Volume2 className="h-6 w-6" aria-hidden="true" />}
             </button>
             <input type="range" className="cx-sheet__range cx-sheet__vol" aria-label="Volume" min={0} max={1} step={0.02} value={s.muted ? 0 : s.volume} style={{ ['--pct' as string]: `${(s.muted ? 0 : s.volume) * 100}%` }} onChange={(e) => castVolume(Number(e.target.value))} />
-            {m.tracks.length > 0 && (
-              <div className="relative">
-                <button type="button" className={`cx-tap ${s.activeTrack !== null ? 'is-on' : ''}`} aria-label="Legendas" aria-expanded={tracks} onClick={() => setTracks((v) => !v)}>
-                  <Captions className="h-6 w-6" aria-hidden="true" />
-                </button>
-                {tracks && (
-                  <ul className="cx-castbar__menu" role="menu">
-                    <li role="none">
-                      <button type="button" role="menuitemradio" aria-checked={s.activeTrack === null} onClick={() => (castTrack(null), setTracks(false))}>
-                        Sem legenda
-                      </button>
-                    </li>
-                    {m.tracks.map((t) => (
-                      <li key={t.id} role="none">
-                        <button type="button" role="menuitemradio" aria-checked={s.activeTrack === t.id} onClick={() => (castTrack(t.id), setTracks(false))}>
-                          {t.title || t.language}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
+            <TracksButton className="cx-tap" icon="h-6 w-6" />
             <button type="button" className="cx-tap" aria-label="Parar de transmitir" onClick={castStop}>
               <Square className="h-6 w-6 fill-current" aria-hidden="true" />
             </button>
