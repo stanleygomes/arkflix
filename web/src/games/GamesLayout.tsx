@@ -14,11 +14,11 @@ export function useGamesSession() {
   return useSyncExternalStore(subscribeSession, getSession, () => null)
 }
 
+// `primary`: também é aba no celular; o resto vira atalho no início
 const NAV: Array<{ to: string; label: string; icon: LucideIcon; primary?: boolean; match: (p: string) => boolean }> = [
-  { to: '/games/', label: 'Início', icon: House, primary: true, match: (p) => p === '/games/' || p === '/games' },
   { to: '/games/jogos', label: 'Jogos', icon: Gamepad2, primary: true, match: (p) => p.startsWith('/games/jogo') },
   { to: '/games/consoles', label: 'Consoles', icon: Joystick, primary: true, match: (p) => p.startsWith('/games/console') },
-  { to: '/games/colecoes', label: 'Coleções', icon: Library, match: (p) => p.startsWith('/games/colec') },
+  { to: '/games/colecoes', label: 'Coleções', icon: Library, primary: true, match: (p) => p.startsWith('/games/colec') },
   { to: '/games/favoritos', label: 'Favoritos', icon: Heart, primary: true, match: (p) => p.startsWith('/games/favoritos') },
   { to: '/games/gerenciar', label: 'Gerenciar', icon: Settings2, match: (p) => p.startsWith('/games/gerenciar') },
   { to: '/games/pc', label: 'Este PC', icon: Monitor, match: (p) => p.startsWith('/games/pc') },
@@ -41,6 +41,7 @@ export function GamesLayout({ children, title }: { children: ReactNode; title: s
 
   if (!session) return <Navigate to={`/?next=${encodeURIComponent(pathname + search)}`} replace />
 
+  const nav = NAV.filter(({ to }) => !(isArk && to === '/games/gerenciar') && (desktop || to !== '/games/pc')).map(({ match, ...item }) => ({ ...item, active: match(pathname) }))
   return (
     <Shell
       wide
@@ -48,12 +49,13 @@ export function GamesLayout({ children, title }: { children: ReactNode; title: s
         title: 'Arkflix Games',
         pageTitle: `${title} · Arkflix Games`,
         homeTo: '/games/',
+        tabs: [{ to: '/games/', label: 'Início', icon: House, active: /^\/games\/?$/.test(pathname) }, ...nav.filter((i) => i.primary)],
         icon: (
           <span className="ag-logo h-8 w-8" aria-hidden="true">
             <Gamepad2 className="h-4 w-4" />
           </span>
         ),
-        nav: NAV.filter(({ to }) => !(isArk && to === '/games/gerenciar') && (desktop || to !== '/games/pc')).map(({ match, ...item }) => ({ ...item, active: match(pathname) })),
+        nav,
       }}
     >
       <div className="ag pt-6 sm:pt-8 space-y-12">
@@ -65,9 +67,11 @@ export function GamesLayout({ children, title }: { children: ReactNode; title: s
 }
 
 export function PageTitle({ kicker, title, children }: { kicker?: string; title: string; children?: ReactNode }) {
+  // no celular o topo já mostra o nome da seção: aqui fica só pro leitor de tela
+  const inHeader = NAV.some((n) => n.label === title)
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="space-y-2">
+    <header className={`flex flex-wrap items-end justify-between gap-4 ${inHeader && !children ? 'max-md:sr-only' : ''}`}>
+      <div className={`space-y-2 ${inHeader ? 'max-md:sr-only' : ''}`}>
         {kicker && <p className="ag-pixel ag-kicker m-0">{kicker}</p>}
         <h1 className="font-display text-[40px] sm:text-[48px] font-medium leading-[1.05] tracking-tight m-0">{title}</h1>
       </div>

@@ -48,7 +48,7 @@ const navCls = (active?: boolean) =>
 function AppNav({ app, className }: { app: ShellAppConfig; className: string }) {
   return (
     <nav aria-label={app.title} className={className}>
-      <ul className="flex min-w-0 gap-4 sm:gap-5 overflow-x-auto list-none m-0 p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ul className={`flex min-w-0 gap-4 sm:gap-5 ${app.nav.length > 5 ? 'md:max-lg:gap-2.5 md:max-lg:[&_a]:text-[14px]' : ''} overflow-x-auto list-none m-0 p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}>
         {app.nav.map((item) => (
           <li key={item.to} className="flex">
             <Link to={item.to} aria-current={item.active ? 'page' : undefined} className={navCls(item.active)}>

@@ -100,3 +100,36 @@ test('nota, progresso e status do jogo: uma parada no Tab e setas', async ({ pag
   await expect(status.getByRole('radio').nth(1)).toHaveAttribute('aria-checked', 'true')
   await axe(page, 'progresso do jogo')
 })
+
+test('Games: o menu fica na linha do logo e vira cápsula no celular', async ({ page, app }) => {
+  test.slow() // passa por todas as páginas do Games
+  await signIn(page, app)
+  const menu = page.getByRole('navigation', { name: 'Arkflix Games' })
+  const logo = page.getByRole('banner').getByRole('link', { name: 'Arkflix Games' })
+  await expect(menu.getByRole('link')).toHaveText(['Jogos', 'Consoles', 'Coleções', 'Favoritos', 'Gerenciar', 'Este PC'])
+  await expect(logo).toHaveAttribute('aria-current', 'page')
+  for (const width of [1280, 768]) {
+    await page.setViewportSize({ width, height: 800 })
+    const [l, first] = [(await logo.boundingBox())!, (await menu.getByRole('link').first().boundingBox())!]
+    expect(first.x).toBeGreaterThan(l.x + l.width)
+    expect(first.y).toBeLessThan(l.y + l.height)
+    expect(await menu.getByRole('list').evaluate((ul) => ul.scrollWidth - ul.clientWidth), `menu cortado em ${width}`).toBe(0)
+    await page.screenshot({ path: test.info().outputPath(`games-${width}.png`) })
+  }
+
+  await page.setViewportSize({ width: 375, height: 667 })
+  await expect(menu.getByRole('link')).toHaveText(['Início', 'Jogos', 'Consoles', 'Coleções', 'Favoritos'])
+  // o que não é aba vira atalho no início
+  const shortcuts = page.getByRole('navigation', { name: 'Atalhos' })
+  await expect(shortcuts.getByRole('link')).toHaveText(['Gerenciar', 'Este PC'])
+  for (const name of ['Início', 'Jogos', 'Consoles', 'Coleções', 'Favoritos']) {
+    const tab = menu.getByRole('link', { name })
+    await tab.click()
+    await expect(tab).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('banner').getByText(name, { exact: true }).filter({ visible: true })).toHaveCount(1)
+    await expect(page.getByText('Carregando…')).toHaveCount(0) // as capas fora da tela só carregam ao rolar
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), name).toBe(0)
+    await axe(page, `Games no celular: ${name}`)
+    await page.screenshot({ path: test.info().outputPath(`g-${name}.png`) })
+  }
+})
