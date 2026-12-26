@@ -10,11 +10,14 @@ const CAST_SDK = `
     metadata: { title: 'As Novas Aventuras do Ursinho Pooh', subtitle: 'T2 E1 · Me and My Shadow', images: [] } };
   const player = window.castPlayer = { isConnected: true, isMediaLoaded: true, playerState: 'PLAYING', currentTime: 400, duration: 1393, volumeLevel: 0.9, isMuted: false, mediaInfo: media };
   const ms = window.castMedia = { idleReason: null, activeTrackIds: [], playerState: 'PLAYING', media };
-  const session = { getCastDevice: () => ({ friendlyName: 'Sala de TV' }), getMediaSession: () => ms, getSessionId: () => 's', getSessionObj: () => ({}), getApplicationMetadata: () => ({}), getSessionState: () => 'S', loadMedia: async (r) => { window.castCalls.push('load ' + r.media.customData.itemId + ' ' + r.currentTime); player.mediaInfo = ms.media = r.media; player.currentTime = r.currentTime; player.duration = r.media.duration } };
+  // Android: o RemotePlayer segue preso na mídia antiga e a nova só entra na lista da sessão
+  const entry = (id, m) => ({ mediaSessionId: id, idleReason: null, activeTrackIds: [], playerState: 'PLAYING', media: m, addUpdateListener() {}, getEstimatedTime: () => 3, pause() { window.castCalls.push('pause ' + m.customData.itemId); this.playerState = 'PAUSED' } });
+  const stuck = [entry(1, media)];
+  const session = { getCastDevice: () => ({ friendlyName: 'Sala de TV' }), getMediaSession: () => ms, getSessionId: () => 's', getSessionObj: () => ({ sessionId: 's', media: window.castStuck ? stuck : [] }), getApplicationMetadata: () => ({}), getSessionState: () => 'S', loadMedia: async (r) => { window.castCalls.push('load ' + r.media.customData.itemId + ' ' + r.currentTime); if (window.castStuck) return void stuck.push(entry(stuck.length + 1, r.media)); player.mediaInfo = ms.media = r.media; player.currentTime = r.currentTime; player.duration = r.media.duration } };
   window.castFire = () => listeners.forEach((f) => f({}));
   window.chrome = window.chrome || {};
   window.chrome.cast = { AutoJoinPolicy: {}, Image: function (url) { this.url = url }, media: { DEFAULT_MEDIA_RECEIVER_APP_ID: 'x', StreamType: {}, TrackType: {}, TextTrackType: {},
-    MediaInfo: function (id, type) { this.contentId = id; this.contentType = type }, TvShowMediaMetadata: function () {}, MovieMediaMetadata: function () {}, LoadRequest: function (m) { this.media = m } } };
+    MediaInfo: function (id, type) { this.contentId = id; this.contentType = type }, TvShowMediaMetadata: function () {}, MovieMediaMetadata: function () {}, LoadRequest: function (m) { this.media = m }, QueueItem: function (m) { this.media = m }, QueueData: function () {}, PauseRequest: function () {} } };
   window.cast = { framework: {
     CastContext: { getInstance: () => ({ setOptions() {}, getCurrentSession: () => session, addEventListener() {}, endCurrentSession() {} }) },
     CastContextEventType: {}, SessionState: { SESSION_STARTING: 1, SESSION_STARTED: 2, SESSION_RESUMED: 3, SESSION_START_FAILED: 4, SESSION_ENDED: 5 }, RemotePlayerEventType: {},
@@ -251,4 +254,49 @@ test('Cinema com o Chromecast ativo: o play manda pra TV e fica na página', asy
   await expect.poll(() => page.evaluate(() => (window as any).castCalls)).toEqual(['load f1 120'])
   await expect(page).toHaveURL(/\/cinema\/titulo\/f1$/)
   await axe(page, 'filme com o Chromecast ativo')
+})
+
+test('Chromecast no celular: trocar de episódio troca também a folha e a barra', async ({ page, app }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await setup(page, app)
+  const server = 'https://cinema.example.com/nada'
+  await page.addInitScript((to) => {
+    ;(window as any).castStuck = true
+    localStorage.setItem('arkflix-profiles', localStorage.getItem('arkflix-profiles')!.replace(/http:[^"]*?\/nada/g, to))
+  }, server)
+  const ep = (n: number) => ({ Id: `e${n}`, Name: `Episódio ${n}`, Type: 'Episode', IndexNumber: n, ParentIndexNumber: 1, SeriesId: 's1', SeasonId: 't1', SeriesName: 'Série', MediaSources: [{ Id: `e${n}` }] })
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+  await page.route(`${server}/**`, (route) => {
+    const path = new URL(route.request().url()).pathname
+    const json = (body: object) => route.fulfill({ headers: cors, json: body })
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (path.endsWith('/api/v1/info')) return json({ product: 'arkflix-server', name: 'x', version: '1', writable: false, features: [] })
+    if (path.endsWith('/api/v1/me')) return json({ admin: false })
+    const cast = /\/items\/e(\d)\/cast$/.exec(path)
+    if (cast) return json({ token: 't', mode: 'direct', contentType: 'video/mp4', mediaPath: '/v', posterPath: '/p', title: 'Série', subtitle: `T1 E${cast[1]} · Episódio ${cast[1]}`, duration: 440, subtitles: [] })
+    const one = /\/Items\/e(\d)$/.exec(path)
+    if (one) return json(ep(Number(one[1])))
+    if (path.endsWith('/Shows/s1/Seasons')) return json({ Items: [{ Id: 't1', Name: 'Temporada 1' }], TotalRecordCount: 1 })
+    if (path.endsWith('/Shows/s1/Episodes')) return json({ Items: [1, 2, 3].map(ep), TotalRecordCount: 3 })
+    if (path.includes('/Images/')) return route.abort()
+    return json({ Items: [], TotalRecordCount: 0 })
+  })
+  await page.goto(app.url + '/cinema/minha-lista')
+  const bar = page.getByRole('region', { name: 'Transmitindo pro Chromecast' })
+  await bar.getByRole('button', { name: 'Abrir controles do Chromecast' }).click({ timeout: 15_000 })
+  const sheet = page.getByRole('dialog', { name: 'Controles do Chromecast' })
+  for (const n of [3, 2]) {
+    await sheet.getByRole('button', { name: new RegExp(`${n}\\. Episódio ${n}`) }).click()
+    await expect(sheet).toContainText(`T1 E${n} · Episódio ${n}`)
+    // o que a TV antiga ainda manda não traz o anterior de volta
+    await page.evaluate(() => (window as any).castFire())
+    await expect(sheet).toContainText(`T1 E${n} · Episódio ${n}`)
+    await expect(sheet.getByRole('listitem').filter({ hasText: 'Na TV agora' })).toContainText(`${n}. Episódio ${n}`)
+  }
+  await sheet.getByRole('button', { name: 'Pausar' }).click()
+  expect(await page.evaluate(() => (window as any).castCalls)).toEqual(['load e3 0', 'load e2 0', 'pause e2'])
+  await axe(page, 'folha do Chromecast depois de trocar de episódio')
+  await page.screenshot({ path: test.info().outputPath('troca.png') })
+  await sheet.getByRole('button', { name: 'Minimizar' }).click()
+  await expect(bar).toContainText('T1 E2 · Episódio 2')
 })

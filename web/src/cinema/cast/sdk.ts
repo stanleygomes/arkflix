@@ -51,6 +51,9 @@ export function resetCastForTests() {
   lastIdle = ''
   if (timer !== undefined) clearInterval(timer)
   timer = undefined
+  clearInterval(ticker)
+  ticker = undefined
+  current = null
 }
 
 export const isCastReady = () => ready
@@ -202,35 +205,69 @@ export function attachFramework() {
   }
 }
 
-/** Receptor → máquina. Chamado a cada evento do RemotePlayerController. */
+type Media = chrome.cast.media.Media
+/** a mídia mais nova que a sessão já teve */
+let current: { session: string; ms: Media } | null = null
+let ticker: ReturnType<typeof setInterval> | undefined
+
+/**
+ * A mídia que a TV toca agora. O RemotePlayer só troca de mídia quando a
+ * anterior avisa que acabou, e no Android esse aviso pode não vir: ele fica
+ * preso no episódio antigo. A lista da sessão tem as duas, e vale a mais nova.
+ * Depois que ela acaba, continua valendo: a antiga nunca volta.
+ */
+function currentMedia(session: cast.framework.CastSession): { ms: Media | null; over: boolean } {
+  const obj = session.getSessionObj?.() as chrome.cast.Session | undefined
+  const alive = (obj?.media ?? []).filter((m) => !m.idleReason)
+  if (current && current.session !== obj?.sessionId) current = null
+  const newest = alive.reduce<Media | null>((a, m) => (!a || m.mediaSessionId > a.mediaSessionId ? m : a), null)
+  if (newest && (!current || newest.mediaSessionId >= current.ms.mediaSessionId)) {
+    if (current?.ms !== newest) {
+      current = { session: obj!.sessionId, ms: newest }
+      newest.addUpdateListener(snapshot)
+    }
+    return { ms: newest, over: false }
+  }
+  if (current) return { ms: current.ms, over: true }
+  return { ms: session.getMediaSession(), over: false }
+}
+
+const playId = (info: chrome.cast.media.MediaInfo | null | undefined) => (info?.customData as CustomData | null | undefined)?.playSessionId
+
+/** O RemotePlayer está cego ou preso na mídia anterior? Então quem manda é a mídia da sessão. */
+const playerLags = (ms: Media | null) => !!ms?.media && (!player?.isMediaLoaded || playId(player.mediaInfo) !== playId(ms.media))
+
+/** Receptor → máquina. Chamado a cada evento do RemotePlayerController e da mídia atual. */
 function snapshot() {
   const ctx = cast.framework.CastContext.getInstance()
   const session = ctx.getCurrentSession()
+  // sem o relógio do RemotePlayer, o tempo anda por aqui (só enquanto toca)
+  clearInterval(ticker)
+  ticker = undefined
   if (!player || !session) return
   if (!player.isConnected) {
     dispatch({ type: 'connection', connected: false })
     return
   }
   dispatch({ type: 'connection', connected: true })
-  const ms = session.getMediaSession()
-  // sessão aberta por outro aparelho: o RemotePlayer às vezes não vê a mídia
-  // nova, mas o status da mídia da sessão já tem; usa ele como reserva
-  const fromMs = !player.isMediaLoaded && !!ms?.media
-  const playerState = (fromMs ? ms?.playerState : player.playerState) ?? 'IDLE'
+  const { ms, over } = currentMedia(session)
+  const fromMs = !over && playerLags(ms)
+  const playerState = (over ? 'IDLE' : fromMs ? ms?.playerState : player.playerState) ?? 'IDLE'
+  if (fromMs && playerState === 'PLAYING') ticker = setInterval(snapshot, 1000)
   watchIdle(playerState, ms?.idleReason ?? null, session)
-  const duration = player.duration || (fromMs ? (ms?.media?.duration ?? 0) : 0)
+  const duration = (over || fromMs ? ms?.media?.duration : player.duration) || 0
   dispatch({
     type: 'player',
     p: {
       playerState: playerState as 'IDLE' | 'PLAYING' | 'PAUSED' | 'BUFFERING',
       idleReason: (ms?.idleReason as 'FINISHED' | 'CANCELLED' | 'INTERRUPTED' | 'ERROR' | null | undefined) ?? null,
-      mediaLoaded: player.isMediaLoaded || fromMs,
+      mediaLoaded: !over && (player.isMediaLoaded || fromMs),
       time: fromMs ? (ms?.getEstimatedTime?.() ?? ms?.currentTime ?? 0) : player.currentTime,
       duration,
       volume: player.volumeLevel,
       muted: player.isMuted,
       activeTrack: ms?.activeTrackIds?.[0] ?? null,
-      media: mediaFrom(fromMs ? ms?.media : player.mediaInfo, duration),
+      media: mediaFrom(over || fromMs ? ms?.media : player.mediaInfo, duration),
     },
   })
 }
@@ -242,7 +279,7 @@ export const LOAD_TIMEOUT_MS = 30_000
 function loadTimedOut(itemId: string, session: cast.framework.CastSession) {
   snapshot()
   if (state.phase !== 'loading' || state.media?.itemId !== itemId) return
-  const ms = session.getMediaSession()
+  const { ms } = currentMedia(session)
   castLog('load-timeout', itemId, {
     playerState: player?.playerState ?? '',
     mediaLoaded: player?.isMediaLoaded ?? false,
@@ -418,16 +455,35 @@ export async function castRetry() {
   await castItem(await getItem(m.itemId), Math.floor(state.time), true)
 }
 
+/** A mídia atual, quando o RemotePlayer mandaria os comandos pra anterior. */
+function laggingMedia(): Media | null {
+  const session = cast.framework.CastContext.getInstance().getCurrentSession()
+  if (!session) return null
+  const { ms, over } = currentMedia(session)
+  return !over && playerLags(ms) ? ms : null
+}
+
 export function castPlayPause() {
   if (!controller || !player) return
-  dispatch({ type: player.isPaused ? 'opt-play' : 'opt-pause' })
-  controller.playOrPause()
+  const ms = laggingMedia()
+  const paused = ms ? ms.playerState === 'PAUSED' : player.isPaused
+  dispatch({ type: paused ? 'opt-play' : 'opt-pause' })
+  if (!ms) return controller.playOrPause()
+  if (paused) ms.play(new chrome.cast.media.PlayRequest(), snapshot, snapshot)
+  else ms.pause(new chrome.cast.media.PauseRequest(), snapshot, snapshot)
 }
 
 /** Só ao soltar a barra: um seek só. */
 export function castSeek(seconds: number) {
   if (!controller || !player) return
   dispatch({ type: 'opt-seek', time: seconds })
+  const ms = laggingMedia()
+  if (ms) {
+    const req = new chrome.cast.media.SeekRequest()
+    req.currentTime = seconds
+    ms.seek(req, snapshot, snapshot)
+    return
+  }
   player.currentTime = seconds
   controller.seek()
 }
@@ -450,7 +506,8 @@ export function castMute() {
 }
 
 export function castTrack(id: number | null) {
-  const ms = cast.framework.CastContext.getInstance().getCurrentSession()?.getMediaSession()
+  const session = cast.framework.CastContext.getInstance().getCurrentSession()
+  const ms = session && currentMedia(session).ms
   if (!ms) return
   dispatch({ type: 'opt-track', id })
   ms.editTracksInfo(new chrome.cast.media.EditTracksInfoRequest(id === null ? [] : [id]), () => {}, () => {})
@@ -490,7 +547,9 @@ function progressFor(before: CastState, now: CastState) {
   }
   const advanced = before.media && now.media && before.media.playSessionId !== now.media.playSessionId && before.phase !== 'ended' && before.phase !== 'loading'
   if (advanced && before.media) {
-    void reportStopped(reportOf(before.media, before.duration || last?.time || 0, true)).catch(() => {})
+    // a TV emendou o próximo: o anterior foi até o fim. A pessoa trocou: parou onde estava
+    const at = now.phase === 'loading' ? before.time : before.duration || before.time
+    void reportStopped(reportOf(before.media, at, true)).catch(() => {})
   }
   if (now.media && playing && started !== now.media.playSessionId) {
     started = now.media.playSessionId

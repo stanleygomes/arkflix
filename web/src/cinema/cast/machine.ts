@@ -95,6 +95,8 @@ export function castReducer(s: CastState, e: CastEvent): CastState {
       if (s.phase === 'off') return s
       const p = e.p
       const base = { ...s, volume: p.volume, muted: p.muted }
+      // trocando de mídia: o que ainda chega da anterior não volta pra tela
+      if (s.phase === 'loading' && s.media && p.media && p.media.playSessionId !== s.media.playSessionId) return base
       // a TV recusou o vídeo: a barra fica, avisa e oferece tentar de novo
       if (p.playerState === 'IDLE' && p.idleReason === 'ERROR' && (p.media ?? s.media)) {
         return { ...base, phase: 'error', media: p.media ?? s.media, time: p.time || s.time, before: null }

@@ -295,6 +295,54 @@ describe('Cast com receptor falso', () => {
     expect(calls.start).toEqual(['e1', 'e2'])
   })
 
+  // o RemotePlayer do Android segue preso na mídia antiga; a nova só aparece na lista da sessão
+  it('trocar de episódio com o RemotePlayer preso: tela, comandos e próximo seguem a mídia nova', async () => {
+    const M = (globalThis as any).chrome.cast.media
+    M.PlayRequest = M.PauseRequest = M.SeekRequest = class {}
+    const media = (id: number, info: any) => ({ mediaSessionId: id, idleReason: null as string | null, playerState: 'PLAYING', media: { ...info, duration: 1200 }, activeTrackIds: [], at: 0, update: () => {}, addUpdateListener(fn: () => void) { this.update = fn }, getEstimatedTime() { return this.at }, play: vi.fn(), pause: vi.fn(), seek: vi.fn() })
+    await sdk.castItem(item('e1'), 0)
+    const s = fw.session as any
+    const old = media(1, fw.session!.media)
+    const obj = { sessionId: 'x', media: [old] }
+    s.getSessionObj = () => obj
+    Object.assign(fw.player, { isMediaLoaded: true, playerState: 'PLAYING', currentTime: 21, duration: 1200, mediaInfo: old.media })
+    fire()
+    expect(sdk.getCast()).toMatchObject({ phase: 'playing', media: { itemId: 'e1' } })
+
+    let answer = () => {}
+    s.loadMedia = vi.fn((req: any) => new Promise<void>((ok) => {
+      answer = () => {
+        obj.media.push(media(2, req.media))
+        ok()
+      }
+    }))
+    const sent = sdk.castEpisode('e2')
+    await vi.waitFor(() => expect(sdk.getCast().phase).toBe('loading'))
+    expect(calls.stopped).toEqual([21]) // parou onde estava, não "visto até o fim"
+    fire() // a antiga ainda fala: não volta pra tela
+    expect(sdk.getCast()).toMatchObject({ phase: 'loading', media: { itemId: 'e2' } })
+    answer()
+    await sent
+    fire()
+    expect(sdk.getCast()).toMatchObject({ phase: 'playing', media: { itemId: 'e2' } })
+
+    const now = obj.media[1]
+    now.at = 50
+    now.update()
+    expect(sdk.getCast().time).toBe(50)
+    sdk.castPlayPause()
+    expect(now.pause).toHaveBeenCalledOnce()
+    sdk.castSeek(80)
+    expect(now.seek.mock.calls[0][0]).toMatchObject({ currentTime: 80 })
+    expect(old.pause).not.toHaveBeenCalled()
+
+    // a nova acaba e sai da lista; a antiga continua lá e não pode voltar
+    now.idleReason = 'FINISHED'
+    obj.media.pop()
+    now.update()
+    expect(sdk.getCast()).toMatchObject({ phase: 'ended', media: { itemId: 'e2' } })
+  })
+
   it('TV não responde ao load: avisa o player local na hora e vira erro após o prazo', async () => {
     vi.useFakeTimers()
     try {
