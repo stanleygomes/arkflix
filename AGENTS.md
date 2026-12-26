@@ -100,6 +100,9 @@ Docs show `make` only in development sections.
   them (an expired session links there). The password is only sent at sign-in;
   tokens are stored (Subsonic: `md5(password+salt)` in `lib/md5.ts`). The home
   page reads the latest release (`lib/release.ts`) for the download link.
+- On phones the app menu is the bottom capsule (`components/Dock.tsx`): tabs, with the
+  mini player docked on top. `Shell` publishes the tabs (`app.tabs`); menu entries
+  that are not tabs show up as shortcuts on the app's home.
 - Visual: tokens in `src/styles/theme.css`, noemi-ui copied into
   `src/styles/noemi-ui/` (`base` layer; the web depends on no other repo).
 - `ARKFLIX_WEB_BASE` (`/` or `/app/`) sets the base path. Changed the web?

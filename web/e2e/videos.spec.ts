@@ -36,6 +36,11 @@ test('Vídeos: feed sem filtros, canais, busca do topo e conta no perfil', async
   await expect(main.getByRole('searchbox')).toHaveCount(0)
   await axe(page, 'feed de vídeos')
   await page.screenshot({ path: test.info().outputPath('videos.png') })
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(menu.getByRole('link')).toHaveText(['Feed', 'Canais', 'Playlists'])
+  await axe(page, 'feed no celular')
+  await page.screenshot({ path: test.info().outputPath('videos-m.png') })
+  await page.setViewportSize({ width: 1280, height: 900 })
 
   // canais: página própria, e cada um com os vídeos dele
   await menu.getByRole('link', { name: 'Canais' }).click()

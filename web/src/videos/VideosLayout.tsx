@@ -86,6 +86,7 @@ export function VideosLayout({ title, heading = title, open = false, quiet = fal
     )
   }
 
+  const nav = NAV.map(({ match, ...item }) => ({ ...item, active: match(pathname) }))
   return (
     <Shell
       wide
@@ -93,9 +94,9 @@ export function VideosLayout({ title, heading = title, open = false, quiet = fal
         title: 'Arkflix Vídeos',
         pageTitle: `${title} · Arkflix Vídeos`,
         homeTo: '/videos/',
-        inlineNav: true,
+        tabs: nav,
         icon: <MonitorPlay className="h-5 w-5" aria-hidden="true" />,
-        nav: NAV.map(({ match, ...item }) => ({ ...item, active: match(pathname) })),
+        nav,
       }}
     >
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 pt-6 sm:pt-8">

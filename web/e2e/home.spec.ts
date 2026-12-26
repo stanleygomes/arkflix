@@ -77,7 +77,7 @@ test('o login é sempre do Arkflix, mesmo se o último foi em outro servidor', a
   await page.screenshot({ path: test.info().outputPath('romm.png') })
 })
 
-test('Cinema: o menu fica na linha do logo e desce no celular', async ({ page, app }) => {
+test('Cinema: o menu fica na linha do logo e vira cápsula no celular', async ({ page, app }) => {
   await page.route('**/nada/**', (route) => route.abort())
   await page.addInitScript((server) => {
     const cinema = { server: `${server}/nada/cinema`, username: 'stanley', userId: 'u1', token: 'x' }
@@ -99,14 +99,41 @@ test('Cinema: o menu fica na linha do logo e desce no celular', async ({ page, a
   }
   await axe(page, 'menu do Cinema')
 
-  // no celular: segunda linha, com as abas inteiras na tela
-  for (const width of [390, 360]) {
+  // no celular: a cápsula do rodapé, com Início, e o marcador na aba atual
+  const mark = page.locator('.dock__mark')
+  const center = (b: { x: number; width: number }) => b.x + b.width / 2
+  for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 })
+    await expect(menu.getByRole('link')).toHaveText(['Início', 'Filmes', 'Séries', 'Minha lista'])
     const b = await boxes()
-    expect(b.first.y).toBeGreaterThanOrEqual(b.logo.y + b.logo.height)
+    expect(b.first.y).toBeGreaterThan(700)
     expect(b.last.x + b.last.width).toBeLessThanOrEqual(width)
-    await page.screenshot({ path: test.info().outputPath(`menu-${width}.png`), clip: { x: 0, y: 0, width, height: 300 } })
+    expect(center((await mark.boundingBox())!)).toBeCloseTo(center((await menu.getByRole('link', { name: 'Filmes' }).boundingBox())!), 0)
   }
+  // a cápsula é a mesma de uma página pra outra: é o que deixa o marcador deslizar
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await mark.evaluate((el) => {
+    const seen: number[][] = ((window as any).seen = [])
+    const t0 = performance.now()
+    const tick = () => {
+      const r = el.getBoundingClientRect()
+      seen.push([r.left, r.width])
+      if (performance.now() - t0 < 4000) requestAnimationFrame(tick)
+    }
+    tick()
+  })
+  await menu.getByRole('link', { name: 'Minha lista' }).click()
+  await expect(menu.getByRole('link', { name: 'Minha lista' })).toHaveAttribute('aria-current', 'page')
+  await expect.poll(async () => center((await mark.boundingBox())!)).toBeCloseTo(center((await menu.getByRole('link', { name: 'Minha lista' }).boundingBox())!), 0)
+  const seen = await page.evaluate(() => (window as any).seen as number[][])
+  const widths = seen.map((r) => r[1])
+  expect(Math.max(...widths)).toBeGreaterThan(widths[0] * 1.15) // estica no caminho
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  // o topo diz a página, não o nome do app
+  await expect(page.getByRole('banner').getByText('Minha lista').filter({ visible: true })).toHaveCount(1)
+  expect((await logo.boundingBox())!.width).toBeLessThan(60)
+  await page.screenshot({ path: test.info().outputPath('capsula.png') })
   await axe(page, 'menu do Cinema no celular')
 
   // o endereço antigo dos favoritos continua valendo

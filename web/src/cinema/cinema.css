@@ -1440,7 +1440,7 @@
 .cx-tap:disabled { opacity: 0.4; }
 .cx-tap.is-on { color: var(--accent, #e0a93b); }
 .cx-sheet[inert] { visibility: hidden; }
-.cx-cast-mini { touch-action: none; transition: transform 0.42s cubic-bezier(0.2, 1.25, 0.3, 1); }
+.cx-cast-mini { touch-action: none; -webkit-user-select: none; user-select: none; transition: transform 0.42s cubic-bezier(0.2, 1.25, 0.3, 1); }
 .cx-scrim { position: fixed; inset: 0; z-index: 69; background: rgba(0, 0, 0, 0.5); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
 .cx-scrim[data-open='true'] { opacity: 1; pointer-events: auto; }
 .cx-sheet {

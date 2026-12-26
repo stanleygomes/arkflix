@@ -2,6 +2,7 @@ import { Moon, Search, Sun } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { CommandPalette } from './CommandPalette'
+import { usePublishTabs } from './Dock'
 import { ProfileLink } from './ProfileLink'
 import { useProfiles } from '../lib/profileStore'
 import { DesktopLine } from './DesktopLine'
@@ -24,8 +25,9 @@ export interface ShellAppConfig {
   homeTo: string
   icon?: ReactNode
   nav: ShellNavItem[]
-  /** menu na linha do logo (que faz as vezes de "Início"); na tela estreita ele desce pra segunda linha */
-  inlineNav?: boolean
+  /** Com abas, o menu fica na linha do logo (que faz as vezes de "Início") e, no celular, vira a cápsula do rodapé
+   *  com estes itens. O que é do menu e não cabe nas abas aparece como atalho no início do app. */
+  tabs?: ShellNavItem[]
   actions?: ReactNode
 }
 
@@ -74,9 +76,13 @@ export function Shell({
 }) {
   const [theme, setTheme] = useState<'light' | 'dark'>(currentTheme)
   const [searching, setSearching] = useState(false)
-  const inline = !!app?.inlineNav
+  const inline = !!app?.tabs
+  usePublishTabs(app?.title ?? '', app?.tabs)
   const { pathname } = useLocation()
   const atHome = inline && pathname.replace(/\/$/, '') === app?.homeTo.replace(/\/$/, '')
+  const shortcuts = atHome ? app!.nav.filter((n) => !app!.tabs!.some((t) => t.to === n.to)) : []
+  // no celular o topo diz a página (a seção do menu ou, fora dele, o título), não o nome do app
+  const here = inline ? ([...app!.tabs!, ...app!.nav].find((n) => n.active)?.label ?? app!.pageTitle?.split(' · ')[0]) : undefined
   const hasProfile = !!useProfiles().profile
   // quem tinha o foco ao abrir a pesquisa: recebe de volta ao fechar (senão cai no <body>)
   const opener = useRef<HTMLElement | null>(null)
@@ -142,15 +148,21 @@ export function Shell({
       {!bare && (
         // no app instalado o fundo é sólido: é dele que o iOS tira a cor da barra de status (sem isso, borra o topo)
         <header className="sticky top-0 z-40 border-b border-outline/70 bg-bg/80 backdrop-blur-xl [@media(display-mode:standalone)]:bg-bg [@media(display-mode:standalone)]:backdrop-blur-none text-text pt-[env(safe-area-inset-top)]">
-          <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-x-4 ${inline ? 'flex-wrap pt-1.5 md:flex-nowrap md:gap-x-6 lg:gap-x-8 md:pb-1.5' : 'py-1.5'}`}>
+          <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-x-4 py-1.5 ${inline ? 'md:gap-x-6 lg:gap-x-8' : ''}`}>
             {app ? (
               <div className="flex items-center gap-2 min-w-0">
                 <Link to={app.homeTo} aria-current={atHome ? 'page' : undefined} className="inline-flex items-center gap-2.5 no-underline text-inherit min-h-[44px] min-w-0">
                   {app.icon}
-                  <span className="font-display text-[20px] sm:text-[22px] font-semibold leading-none tracking-tight truncate">
+                  <span className={`font-display text-[20px] sm:text-[22px] font-semibold leading-none tracking-tight truncate ${here ? 'max-md:sr-only' : ''}`}>
                     {app.title}
                   </span>
                 </Link>
+                {/* o leitor de tela já tem o h1 da página */}
+                {here && (
+                  <span className="truncate font-display text-[22px] font-semibold leading-tight tracking-tight md:hidden" aria-hidden="true">
+                    {here}
+                  </span>
+                )}
               </div>
             ) : (
               <Link to="/" className="inline-flex items-center gap-3 no-underline text-inherit min-h-[44px]" aria-label="Arkflix, início">
@@ -160,7 +172,7 @@ export function Shell({
 
             {app && inline && (
               // no desktop ocupa a altura toda, pro traço da aba encostar na borda do cabeçalho
-              <AppNav app={app} className="order-last mt-1 flex min-w-0 basis-full md:order-none md:-my-1.5 md:flex-1 md:self-stretch" />
+              <AppNav app={app} className="-my-1.5 hidden min-w-0 flex-1 self-stretch md:flex" />
             )}
 
             <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
@@ -192,6 +204,16 @@ export function Shell({
       {bare && <div aria-hidden="true" className="sticky top-0 z-40 -mb-3 h-[calc(env(safe-area-inset-top)+12px)] bg-bg" />}
 
       <main id="conteudo" className={`flex-1 mx-auto ${wide ? 'w-[min(980px,calc(100%-32px))]' : 'w-[min(var(--col),calc(100%-32px))]'} pb-16`}>
+        {shortcuts.length > 0 && (
+          <nav aria-label="Atalhos" className="flex gap-2 overflow-x-auto pt-4 [scrollbar-width:none] md:hidden">
+            {shortcuts.map(({ to, label, icon: Icon }) => (
+              <Link key={to} to={to} className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-outline bg-card px-4 text-[14px] font-medium text-text no-underline">
+                {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
+                {label}
+              </Link>
+            ))}
+          </nav>
+        )}
         {children}
       </main>
 

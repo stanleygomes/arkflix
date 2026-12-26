@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Dock } from './components/Dock'
 import { Shell } from './components/Shell'
 import { PlayerBar } from './music/PlayerBar'
 import { HomePage } from './pages/HomePage'
@@ -54,6 +55,7 @@ export function App() {
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
+        <Dock />
         <PlayerBar />
       </BrowserRouter>
     </QueryClientProvider>

@@ -1,9 +1,12 @@
 import { LoaderCircle, Pause, Play, Volume1, Volume2, VolumeX } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { useDockSlot } from './Dock'
 import { useEffect, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 
 // O player do rodapé, um só pro Music e pro Chromecast do Cinema. Aqui fica a
 // estrutura; o estado e os botões próprios de cada um vêm de quem usa. O
-// visual (am-bar, am-range…) está em music/music.css.
+// visual (am-bar, am-range…) está em music/music.css. No celular ele entra na
+// cápsula das abas (Dock).
 
 /** Abaixo desta largura a barra é compacta: sem barra de tempo, volume e extras. */
 export const COMPACT = '(max-width: 859px)'
@@ -43,16 +46,18 @@ interface MiniPlayerProps extends Omit<ComponentProps<'div'>, 'title'> {
 
 export function MiniPlayer({ label, cover, title, subtitle, onOpen, openLabel, aside, banner, controls, seek, extras, progress, className = '', ...rest }: MiniPlayerProps) {
   useReservedSpace()
-  return (
+  const slot = useDockSlot()
+  if (!slot) return null
+  return createPortal(
     <div {...rest} className={`am-bar ${className}`} role="region" aria-label={label}>
       {banner}
       <div className="flex min-w-0 items-center gap-3">
         {onOpen ? (
-          <button type="button" onClick={onOpen} className="relative shrink-0 cursor-pointer rounded-[8px] border-0 bg-transparent p-0" aria-label={openLabel}>
+          <button type="button" onClick={onOpen} className="am-bar__cover relative shrink-0 cursor-pointer rounded-[8px] border-0 bg-transparent p-0" aria-label={openLabel}>
             {cover}
           </button>
         ) : (
-          <span className="shrink-0">{cover}</span>
+          <span className="am-bar__cover shrink-0">{cover}</span>
         )}
         <div className="min-w-0">
           {onOpen ? (
@@ -72,7 +77,8 @@ export function MiniPlayer({ label, cover, title, subtitle, onOpen, openLabel, a
       </div>
       <div className="hidden items-center justify-end gap-1 min-[860px]:flex">{extras}</div>
       {progress}
-    </div>
+    </div>,
+    slot,
   )
 }
 

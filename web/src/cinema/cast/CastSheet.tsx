@@ -17,10 +17,13 @@ function useDrag(from: SheetState, el: React.RefObject<HTMLElement | null>, heig
     onPointerDown(e: RPointerEvent) {
       if ((e.target as HTMLElement).closest('input, select')) return
       const s = { y: e.clientY, lastY: e.clientY, lastT: e.timeStamp, vy: 0, on: false }
+      // na cápsula das abas, quem acompanha o dedo é ela inteira (o player não tem fundo próprio)
+      const dock = el.current?.closest<HTMLElement>('.dock')
+      const moving = dock && getComputedStyle(dock).display !== 'contents' ? dock : el.current
       const reset = () => {
-        if (el.current) {
-          el.current.style.transition = ''
-          el.current.style.transform = ''
+        if (moving) {
+          moving.style.transition = ''
+          moving.style.transform = ''
         }
       }
       const end = () => {
@@ -29,17 +32,17 @@ function useDrag(from: SheetState, el: React.RefObject<HTMLElement | null>, heig
         window.removeEventListener('pointercancel', cancel)
       }
       const move = (ev: PointerEvent) => {
-        if (!el.current) return
+        if (!moving) return
         if (!s.on) {
           if (Math.abs(ev.clientY - s.y) < 8) return
           s.on = true
-          el.current.style.transition = 'none'
+          moving.style.transition = 'none'
         }
         const dt = ev.timeStamp - s.lastT
         if (dt > 0) s.vy = (ev.clientY - s.lastY) / dt
         s.lastY = ev.clientY
         s.lastT = ev.timeStamp
-        el.current.style.transform = `translateY(${follow(live.current.from, ev.clientY - s.y, live.current.height())}px)`
+        moving.style.transform = `translateY(${follow(live.current.from, ev.clientY - s.y, live.current.height())}px)`
       }
       const up = (ev: PointerEvent) => {
         end()

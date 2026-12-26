@@ -128,8 +128,21 @@ test('Music e Chromecast usam a mesma barra, no mesmo lugar', async ({ page, app
   await axe(page, 'barra do Music')
   await page.screenshot({ path: test.info().outputPath('music.png') })
   await page.setViewportSize({ width: 390, height: 800 })
+  // uma cápsula só: o player em cima das abas; Músicas vira atalho no início
+  await expect(menu.getByRole('link')).toHaveText(['Início', 'Álbuns', 'Artistas', 'Playlists', 'Favoritas'])
+  await expect(page.getByRole('navigation', { name: 'Atalhos' }).getByRole('link', { name: 'Músicas' })).toBeVisible()
+  const capsule = (await page.locator('.dock').boundingBox())!
+  const inside = (await page.getByRole('region', { name: 'Player do Arkflix Music' }).boundingBox())!
+  const tabs = (await menu.boundingBox())!
+  expect(inside.y).toBeGreaterThanOrEqual(capsule.y)
+  expect(inside.y + inside.height).toBeLessThanOrEqual(tabs.y + 1)
+  expect(tabs.y + tabs.height).toBeLessThanOrEqual(capsule.y + capsule.height)
   await axe(page, 'Music no celular')
   await page.screenshot({ path: test.info().outputPath('music-m.png') })
+  await menu.getByRole('link', { name: 'Álbuns' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Álbuns' })).toBeAttached()
+  await axe(page, 'Álbuns no celular')
+  await page.screenshot({ path: test.info().outputPath('albuns-m.png') })
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(app.url + '/cinema/minha-lista')
   const cast = await shape('Transmitindo pro Chromecast', 'Progresso')

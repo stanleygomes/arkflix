@@ -1,4 +1,4 @@
-import { Clapperboard, Film, ListVideo, ShieldCheck, Tv, type LucideIcon } from 'lucide-react'
+import { Clapperboard, Film, House, ListVideo, ShieldCheck, Tv, type LucideIcon } from 'lucide-react'
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
@@ -38,6 +38,7 @@ export function CinemaLayout({ children, title, bleed, section }: { children: Re
   ]
   if (session.isAdmin && !isArk) nav.push({ to: '/cinema/admin', label: 'Administrar', icon: ShieldCheck, match: (p) => p.startsWith('/cinema/admin') })
 
+  const items = nav.map(({ match, ...item }) => ({ ...item, active: section ? item.to === section : match(pathname) }))
   return (
     <Shell
       wide
@@ -45,13 +46,13 @@ export function CinemaLayout({ children, title, bleed, section }: { children: Re
         title: 'Arkflix Cinema',
         pageTitle: `${title} · Arkflix Cinema`,
         homeTo: '/cinema/',
-        inlineNav: true,
+        tabs: [{ to: '/cinema/', label: 'Início', icon: House, active: /^\/cinema\/?$/.test(pathname) }, ...items.filter((i) => i.primary)],
         icon: (
           <span className="cx-logo h-8 w-8" aria-hidden="true">
             <Clapperboard className="h-4 w-4" />
           </span>
         ),
-        nav: nav.map(({ match, ...item }) => ({ ...item, active: section ? item.to === section : match(pathname) })),
+        nav: items,
       }}
     >
       <div className="cx pt-6 sm:pt-8 space-y-12">
