@@ -51,7 +51,7 @@ const PAGES: Page[] = [
   { title: 'Jogos favoritos', sub: 'Games', href: '/games/favoritos', app: 'games' },
   { title: 'Filmes', sub: 'Cinema', href: '/cinema/filmes', app: 'cinema' },
   { title: 'Séries', sub: 'Cinema', href: '/cinema/series', app: 'cinema' },
-  { title: 'Filmes favoritos', sub: 'Cinema', href: '/cinema/favoritos', app: 'cinema' },
+  { title: 'Minha lista', sub: 'Cinema', href: '/cinema/minha-lista', app: 'cinema' },
 ]
 
 /** Atalhos de telas que casam com a busca (vazia = os principais). Só dos apps abertos. */

@@ -164,7 +164,7 @@ export function CinemaHomePage() {
         </Row>
       )}
       {!!favs.data?.Items.length && (
-        <Row title="Seus favoritos" kicker="Lugar marcado" href="/cinema/favoritos">
+        <Row title="Minha lista" kicker="Lugar marcado" href="/cinema/minha-lista">
           {favs.data.Items.map((i) => (
             <PosterCard key={i.Id} item={i} />
           ))}
@@ -263,14 +263,14 @@ export function LibraryPage({ type }: { type: 'Movie' | 'Series' }) {
   )
 }
 
-// ---------- favoritos e coleções ----------
+// ---------- minha lista (os favoritos do servidor) e coleções ----------
 
-export function FavoritesPage() {
+export function MyListPage() {
   const q = useQuery({ queryKey: ['cinema', 'items', 'favs'], queryFn: () => getAllItems({ types: ['Movie', 'Series'], isFavorite: true }) })
   const list = q.data?.Items ?? []
   return (
-    <CinemaLayout title="Favoritos">
-      <h1 className="sr-only">Favoritos</h1>
+    <CinemaLayout title="Minha lista">
+      <h1 className="sr-only">Minha lista</h1>
       {q.isError && <ErrorBox error={q.error} />}
       {q.isLoading ? (
         <GridSkeleton />
@@ -283,7 +283,7 @@ export function FavoritesPage() {
           </Grid>
         </ItemSelection>
       ) : q.isError ? null : (
-        <Empty title="Nenhum favorito">Toque no coração de um filme ou série.</Empty>
+        <Empty title="Sua lista está vazia">Abra um filme ou série e toque em “Minha lista”.</Empty>
       )}
     </CinemaLayout>
   )

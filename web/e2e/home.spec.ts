@@ -88,7 +88,7 @@ test('Cinema: o menu fica na linha do logo e desce no celular', async ({ page, a
 
   const menu = page.getByRole('navigation', { name: 'Arkflix Cinema' })
   const logo = page.getByRole('link', { name: 'Arkflix Cinema' })
-  await expect(menu.getByRole('link')).toHaveText(['Filmes', 'Séries', 'Favoritos'])
+  await expect(menu.getByRole('link')).toHaveText(['Filmes', 'Séries', 'Minha lista'])
   const boxes = async () => ({ logo: (await logo.boundingBox())!, first: (await menu.getByRole('link').first().boundingBox())!, last: (await menu.getByRole('link').last().boundingBox())! })
   for (const width of [1280, 768]) {
     await page.setViewportSize({ width, height: 800 })
@@ -108,6 +108,10 @@ test('Cinema: o menu fica na linha do logo e desce no celular', async ({ page, a
     await page.screenshot({ path: test.info().outputPath(`menu-${width}.png`), clip: { x: 0, y: 0, width, height: 300 } })
   }
   await axe(page, 'menu do Cinema no celular')
+
+  // o endereço antigo dos favoritos continua valendo
+  await page.goto(app.url + '/cinema/favoritos')
+  await expect(page).toHaveURL(/\/cinema\/minha-lista$/, { timeout: 15_000 })
 
   // Coleções está escondida, não removida: o endereço direto ainda abre
   await page.goto(app.url + '/cinema/colecoes')

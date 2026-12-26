@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronDown, Clapperboard, Download, FolderPlus, Heart, LoaderCircle, Pencil, Play, RefreshCw, Trash, X } from 'lucide-react'
+import { Check, ChevronDown, Clapperboard, Download, FolderPlus, ListChecks, ListPlus, LoaderCircle, Pencil, Play, RefreshCw, Trash, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -136,9 +136,9 @@ function TitleHero({ item }: { item: Item }) {
                 <span>Assistido</span>
               </button>
             )}
-            <button type="button" className={`cx-act ${fav ? 'is-fav' : ''}`} aria-pressed={fav} title={fav ? 'Tirar dos favoritos' : 'Favoritar'} onClick={() => void markFavorite(qc, [item], !fav)}>
-              <Heart className={fav ? 'fill-current' : ''} aria-hidden="true" />
-              <span>Favorito</span>
+            <button type="button" className={`cx-act ${fav ? 'is-fav' : ''}`} aria-pressed={fav} title={fav ? 'Tirar da minha lista' : 'Pôr na minha lista'} onClick={() => void markFavorite(qc, [item], !fav)}>
+              {fav ? <ListChecks aria-hidden="true" /> : <ListPlus aria-hidden="true" />}
+              <span>Minha lista</span>
             </button>
             {!isBox && (
               <button type="button" className="cx-act" title="Pôr numa coleção" onClick={() => openCollection([item])}>

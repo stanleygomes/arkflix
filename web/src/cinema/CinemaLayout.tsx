@@ -1,4 +1,4 @@
-import { Clapperboard, Film, Heart, ShieldCheck, Tv, type LucideIcon } from 'lucide-react'
+import { Clapperboard, Film, ListVideo, ShieldCheck, Tv, type LucideIcon } from 'lucide-react'
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
@@ -34,7 +34,7 @@ export function CinemaLayout({ children, title, bleed, section }: { children: Re
   const nav: Array<{ to: string; label: string; icon: LucideIcon; primary?: boolean; match: (p: string) => boolean }> = [
     { to: '/cinema/filmes', label: 'Filmes', icon: Film, primary: true, match: (p) => p.startsWith('/cinema/filmes') },
     { to: '/cinema/series', label: 'Séries', icon: Tv, primary: true, match: (p) => p.startsWith('/cinema/series') },
-    { to: '/cinema/favoritos', label: 'Favoritos', icon: Heart, primary: true, match: (p) => p.startsWith('/cinema/favoritos') },
+    { to: '/cinema/minha-lista', label: 'Minha lista', icon: ListVideo, primary: true, match: (p) => p.startsWith('/cinema/minha-lista') },
   ]
   if (session.isAdmin && !isArk) nav.push({ to: '/cinema/admin', label: 'Administrar', icon: ShieldCheck, match: (p) => p.startsWith('/cinema/admin') })
 

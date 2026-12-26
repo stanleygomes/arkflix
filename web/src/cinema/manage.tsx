@@ -1,7 +1,7 @@
 // Ações que gravam no Jellyfin: assistido, favorito e coleções (em lote ou uma a uma).
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { Eye, EyeOff, FolderPlus, Heart, LoaderCircle, Plus, X } from 'lucide-react'
+import { Eye, EyeOff, FolderPlus, ListPlus, ListX, LoaderCircle, Plus, X } from 'lucide-react'
 import { useCallback, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { addToCollection, CinemaError, createCollection, getItems, plural, setFavorite, setPlayed, type Item } from './api'
 import { ErrorBox, Img, Modal, toast, Toaster } from './ui'
@@ -27,7 +27,7 @@ export async function markFavorite(qc: QueryClient, items: Item[], favorite: boo
   try {
     for (const i of items) await setFavorite(i.Id, favorite)
     refreshCinema(qc)
-    toast(favorite ? (items.length === 1 ? `♥ ${items[0].Name}` : `${plural(items.length, 'título', 'títulos')} nos favoritos.`) : 'Fora dos favoritos.')
+    toast(favorite ? (items.length === 1 ? `${items[0].Name} na sua lista.` : `${plural(items.length, 'título', 'títulos')} na sua lista.`) : 'Fora da sua lista.')
   } catch (err) {
     toast(msg(err, 'Não deu pra salvar.'), true)
   }
@@ -217,14 +217,14 @@ export function BatchBar({ items, total, onClear, onAll }: { items: Item[]; tota
       </div>
       <div className="am-actions__btns">
         <Action icon={allPlayed ? EyeOff : Eye} label={allPlayed ? 'Não visto' : 'Assistido'} onClick={run(() => markPlayed(qc, items, !allPlayed))} />
-        <Action icon={Heart} label={allFav ? 'Desfavoritar' : 'Favoritar'} onClick={run(() => markFavorite(qc, items, !allFav))} />
+        <Action icon={allFav ? ListX : ListPlus} label={allFav ? 'Tirar da lista' : 'Minha lista'} onClick={run(() => markFavorite(qc, items, !allFav))} />
         <Action icon={FolderPlus} label="Coleção" onClick={run(() => openCollection(items))} />
       </div>
     </div>
   )
 }
 
-function Action({ icon: Icon, label, onClick }: { icon: typeof Heart; label: string; onClick: () => void }) {
+function Action({ icon: Icon, label, onClick }: { icon: typeof ListPlus; label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="am-action" title={label}>
       <Icon className="h-[18px] w-[18px]" aria-hidden="true" />

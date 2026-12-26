@@ -297,7 +297,7 @@ function Users() {
                   title="Excluir"
                   aria-label={`Excluir ${u.Name}`}
                   onClick={() =>
-                    confirmAction('Excluir usuário?', `${u.Name} perde o acesso e o histórico (vistos, favoritos).`, 'Excluir', async () => {
+                    confirmAction('Excluir usuário?', `${u.Name} perde o acesso e o histórico (vistos, minha lista).`, 'Excluir', async () => {
                       await deleteUser(u.Id)
                       void qc.invalidateQueries({ queryKey: ['cinema', 'admin', 'users'] })
                       toast(`${u.Name} excluído.`)
