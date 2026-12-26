@@ -35,10 +35,6 @@ class FakeSession {
     calls.loads.push(req)
     this.media = req.media
   })
-  queueLoad = vi.fn(async (req: any) => {
-    calls.loads.push(req)
-    this.media = req.items[0].media
-  })
   getCastDevice = () => ({ friendlyName: 'Sala' })
   getMediaSession = () => ({ idleReason: fw.idle, activeTrackIds: [], editTracksInfo: vi.fn() })
 }
@@ -119,10 +115,8 @@ function install() {
           startTime = 0
           constructor(public media: any) {}
         },
-        QueueLoadRequest: class {
-          startIndex = 0
-          repeatMode = 'REPEAT_OFF'
-          constructor(public items: any[]) {}
+        QueueData: class {
+          constructor(_id: unknown, _name: unknown, _desc: unknown, public repeatMode: string, public items: any[], public startIndex: number, public startTime: number) {}
         },
         RepeatMode: { OFF: 'REPEAT_OFF' },
         MovieMediaMetadata: class {},
@@ -222,9 +216,37 @@ describe('Cast com receptor falso', () => {
     fw.idle = 'FINISHED'
     Object.assign(fw.player, { playerState: 'IDLE', isMediaLoaded: false, currentTime: 1200 })
     fire()
-    await vi.waitFor(() => expect(calls.loads).toHaveLength(2))
+    await vi.waitFor(() => expect(calls.loads).toHaveLength(2), { timeout: 5000 })
     expect(calls.stopped.at(-1)).toBe(1200)
     expect(calls.loads[1].media.customData.itemId).toBe('e2')
+  })
+
+  it('acabou e a TV some com a mídia sem dizer FINISHED: abre o próximo; parar no meio, não', async () => {
+    const play = (at: number) => {
+      Object.assign(fw.player, { isMediaLoaded: true, playerState: 'PLAYING', currentTime: at, duration: 1200, mediaInfo: fw.session!.media })
+      fire()
+    }
+    const vanish = () => {
+      Object.assign(fw.player, { playerState: 'IDLE', isMediaLoaded: false, mediaInfo: null })
+      fire()
+    }
+    vi.useFakeTimers()
+    try {
+      await sdk.castItem(item('e1'), 0)
+      play(400)
+      vanish()
+      await vi.advanceTimersByTimeAsync(sdk.NEXT_GRACE_MS + 100)
+      expect(calls.loads).toHaveLength(1)
+
+      await sdk.castItem(item('e1'), 0)
+      play(1195)
+      vanish()
+      await vi.advanceTimersByTimeAsync(sdk.NEXT_GRACE_MS + 100)
+      await vi.waitFor(() => expect(calls.loads).toHaveLength(3))
+      expect(calls.loads[2].media.customData.itemId).toBe('e2')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('sessão que acaba de fora (TV desligou) zera tudo', async () => {
@@ -255,7 +277,9 @@ describe('Cast com receptor falso', () => {
 
   it('episódio de série envia fila pro Chromecast avançar sozinho na TV', async () => {
     await sdk.castItem({ ...item('e1', 30), SeriesId: 's' }, 30)
-    const req = calls.loads[0]
+    expect(calls.loads[0]).toMatchObject({ autoplay: true, currentTime: 30 })
+    const req = calls.loads[0].queueData
+    expect(req).toMatchObject({ startIndex: 0, startTime: 30 })
     expect(req.items).toHaveLength(2)
     expect(req.items[0]).toMatchObject({ autoplay: true, startTime: 30 })
     expect(req.items[0].media.customData.itemId).toBe('e1')

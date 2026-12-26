@@ -47,6 +47,7 @@ export function resetCastForTests() {
   ready = false
   last = null
   started = ''
+  stopping = false
   lastIdle = ''
   if (timer !== undefined) clearInterval(timer)
   timer = undefined
@@ -366,12 +367,8 @@ export async function castItem(item: Item, startSeconds = 0, compatible = false,
   if (!base.startsWith('https://')) throw new Error('O Chromecast só alcança servidor com https público.')
 
   const first = await buildCastMedia(item, base, compatible)
-  const canQueue =
-    item.Type === 'Episode' &&
-    typeof (session as unknown as { queueLoad?: unknown }).queueLoad === 'function' &&
-    !!chrome.cast.media.QueueLoadRequest &&
-    !!chrome.cast.media.QueueItem
-  const nextEps = canQueue ? await upcomingEpisodes(item) : []
+  // os próximos episódios vão junto: a TV avança sozinha, mesmo com o celular bloqueado ou a página fechada
+  const nextEps = await upcomingEpisodes(item)
   const nextBuilt = nextEps.length
     ? (await Promise.all(nextEps.map((ep) => buildCastMedia(ep, base, false).catch(() => null)))).filter((x): x is NonNullable<typeof x> => x !== null)
     : []
@@ -383,7 +380,10 @@ export async function castItem(item: Item, startSeconds = 0, compatible = false,
   const t0 = Date.now()
   const watchdog = setTimeout(() => loadTimedOut(item.Id, session), LOAD_TIMEOUT_MS)
   try {
-    if (canQueue && nextBuilt.length > 0) {
+    const req = new chrome.cast.media.LoadRequest(first.info)
+    req.autoplay = true
+    req.currentTime = startSeconds
+    if (nextBuilt.length > 0) {
       const qItems = [first, ...nextBuilt].map((entry, idx) => {
         const qi = new chrome.cast.media.QueueItem(entry.info)
         qi.autoplay = true
@@ -391,18 +391,12 @@ export async function castItem(item: Item, startSeconds = 0, compatible = false,
         qi.startTime = idx === 0 ? startSeconds : 0
         return qi
       })
-      const qReq = new chrome.cast.media.QueueLoadRequest(qItems)
-      qReq.startIndex = 0
-      qReq.repeatMode = chrome.cast.media.RepeatMode?.OFF ?? ('REPEAT_OFF' as chrome.cast.media.RepeatMode)
-      await (session as unknown as { queueLoad: (r: chrome.cast.media.QueueLoadRequest) => Promise<void> }).queueLoad(qReq)
-      castLog('load-ok', item.Id, { mode: first.link.mode, queued: qItems.length, ms: Date.now() - t0, ...sessionInfo(session) })
-    } else {
-      const req = new chrome.cast.media.LoadRequest(first.info)
-      req.autoplay = true
-      req.currentTime = startSeconds
-      await session.loadMedia(req)
-      castLog('load-ok', item.Id, { mode: first.link.mode, ms: Date.now() - t0, ...sessionInfo(session) })
+      // a fila vai dentro do loadMedia (queueData): CastSession não tem queueLoad. Os tipos ainda não conhecem QueueData
+      const { QueueData } = chrome.cast.media as unknown as { QueueData: new (id?: string, name?: string, description?: string, repeatMode?: string, items?: unknown[], startIndex?: number, startTime?: number) => unknown }
+      ;(req as unknown as { queueData: unknown }).queueData = new QueueData(undefined, undefined, undefined, 'REPEAT_OFF', qItems, 0, startSeconds)
     }
+    await session.loadMedia(req)
+    castLog('load-ok', item.Id, { mode: first.link.mode, queued: nextBuilt.length, ms: Date.now() - t0, ...sessionInfo(session) })
   } catch (e) {
     const err = castErrorInfo(e)
     castLog('load-failed', item.Id, { ...err, mode: first.link.mode, contentType: first.link.contentType, startSeconds, ms: Date.now() - t0, ...sessionInfo(session) })
@@ -464,6 +458,7 @@ export function castTrack(id: number | null) {
 
 /** Parar: encerra a mídia e a sessão com o aparelho. */
 export function castStop() {
+  stopping = true
   controller?.stop()
   cast.framework.CastContext.getInstance().endCurrentSession(true)
 }
@@ -477,10 +472,13 @@ function reportOf(m: CastMedia, seconds: number, paused: boolean): PlaybackRepor
 let last: { media: CastMedia; time: number } | null = null
 let timer: ReturnType<typeof setInterval> | undefined
 let started = ''
+/** a pessoa mandou parar: o fim da mídia não chama o próximo */
+let stopping = false
 
 /** Quem observa as transições: salva o progresso e abre o próximo episódio. */
 function progressFor(before: CastState, now: CastState) {
   if (now.media) last = { media: now.media, time: now.time }
+  if (now.phase === 'loading' || now.phase === 'playing') stopping = false
   const playing = now.phase === 'playing'
   if (playing && timer === undefined) {
     timer = setInterval(() => {
@@ -503,9 +501,12 @@ function progressFor(before: CastState, now: CastState) {
   const gone = before.media && !now.media && last
   if (finished && now.media) {
     void reportStopped(reportOf(now.media, now.duration, true)).catch(() => {})
-    void playNext(now.media)
+    playNextIfStopped(now.media)
   } else if (gone && last) {
     void reportStopped(reportOf(last.media, last.time, true)).catch(() => {})
+    // no fim, a TV pode sumir com a mídia sem dizer FINISHED: vale como terminou
+    const length = before.duration || last.media.duration
+    if (now.phase === 'idle' && !stopping && length > 0 && last.time >= length - 15) playNextIfStopped(last.media)
     last = null
     started = ''
   }
@@ -531,6 +532,15 @@ export async function castSibling(delta: 1 | -1) {
 /** Toca esse episódio na TV (lista de episódios). */
 export async function castEpisode(id: string) {
   await castItem(await getItem(id), 0)
+}
+
+/** Fim do episódio: com fila, a TV já emenda o próximo. Só entra se, passado um instante, ela seguir parada. */
+export const NEXT_GRACE_MS = 3000
+function playNextIfStopped(m: CastMedia) {
+  setTimeout(() => {
+    const same = !state.media || state.media.playSessionId === m.playSessionId
+    if (same && !stopping && (state.phase === 'ended' || state.phase === 'idle')) void playNext(m)
+  }, NEXT_GRACE_MS)
 }
 
 async function playNext(m: CastMedia) {
