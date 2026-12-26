@@ -1,12 +1,12 @@
 import { setPageTitle } from '../lib/nowPlaying'
 import { useQuery } from '@tanstack/react-query'
-import { Clapperboard, Disc3, Download, Gamepad2, MonitorPlay, Pencil, Plus, Users } from 'lucide-react'
+import { Clapperboard, Disc3, Download, Gamepad2, LogIn, MonitorPlay, Pencil, Plus, Users } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { LoginScreen } from '../components/LoginScreen'
 import { Shell } from '../components/Shell'
 import { SketchArrow } from '../components/Sketch'
-import { APP_LABEL, APP_PATH, KINDS, landingPath, readLastApp, safeNext, type AppId, type SignInResult } from '../lib/accounts'
+import { APP_LABEL, APP_PATH, KINDS, landingPath, readLastApp, safeNext, type AppId, type ServerKind, type SignInResult } from '../lib/accounts'
 import { getResume } from '../cinema/api'
 import { getRoms } from '../games/api'
 import { getAlbumList } from '../music/api'
@@ -122,6 +122,25 @@ function SectionLink({ to, icon, title, children }: { to: string; icon: ReactNod
   )
 }
 
+/** O app cuja sessão venceu: mesmo lugar na grade, em tom de aviso, e leva pro login (que volta pro app). */
+function ExpiredCard({ app, kind }: { app: AppId; kind: ServerKind }) {
+  return (
+    <Link
+      to={`/entrar?tipo=${kind}&next=${encodeURIComponent(APP_PATH[app])}`}
+      className="flex h-full min-h-[132px] flex-col items-start gap-2 rounded-[14px] border border-dashed border-[var(--warn-border)] bg-[var(--warn-bg)] px-4 py-5 text-left text-[var(--warn-text)] no-underline transition-colors hover:border-[var(--warn-text)]"
+    >
+      <span className="flex w-full items-center justify-between">
+        {APP_ICON[app]}
+        <LogIn className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <span className="font-display text-[18px] font-semibold">{APP_LABEL[app]}</span>
+      <span className="text-sm">
+        Sua sessão expirou. <span className="font-semibold underline">Ir para o login</span>
+      </span>
+    </Link>
+  )
+}
+
 /** "Quem está usando?": grade de avatares e "Entrar com outra conta". */
 function WhoPage() {
   const { state } = useProfiles()
@@ -166,9 +185,9 @@ function Hub() {
   if (!profile) return null
   const apps = appsOf(profile)
   const stayOnHub = Boolean((location.state as { hub?: boolean } | null)?.hub)
-  const lastApp = !stayOnHub ? readLastApp(apps) : null
+  // app com a sessão vencida não vale: ele devolveria pra cá, em círculo
+  const lastApp = !stayOnHub ? readLastApp(apps.filter((app) => profile.sessions[app])) : null
   if (lastApp) return <Navigate to={APP_PATH[lastApp]} replace />
-  const expired = profile.expired
   const data = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
@@ -195,24 +214,13 @@ function Hub() {
 
         {editing && <ProfileEditor key={profile.id} profile={profile} onClose={() => setEditing(false)} />}
 
-        {expired.length > 0 && (
-          <p role="status" className="m-0 rounded-[10px] border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3.5 py-2.5 text-[14px] text-[var(--warn-text)]">
-            A sessão de {expired.map((a) => APP_LABEL[a]).join(', ')} expirou.{' '}
-            <Link to={`/entrar?tipo=${profile.kind}`} className="font-semibold text-inherit underline">
-              Entrar de novo
-            </Link>
-          </p>
-        )}
-
         <section aria-label="Seus apps">
           <ul className={`m-0 grid list-none gap-3 p-0 ${info?.features.includes('youtube') ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
-            {apps
-              .filter((app) => profile.sessions[app])
-              .map((app) => (
-                <li key={app}>
-                  <SectionCard app={app} profileId={profile.id} />
-                </li>
-              ))}
+            {apps.map((app) => (
+              <li key={app}>
+                {profile.sessions[app] ? <SectionCard app={app} profileId={profile.id} /> : <ExpiredCard app={app} kind={profile.kind} />}
+              </li>
+            ))}
             {info?.features.includes('youtube') && (
               <li>
                 <SectionLink to="/videos/" icon={<MonitorPlay className="h-5 w-5" aria-hidden="true" />} title="Vídeos">
