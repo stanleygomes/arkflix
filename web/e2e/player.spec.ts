@@ -143,3 +143,36 @@ test('Music e Chromecast usam a mesma barra, no mesmo lugar', async ({ page, app
   await expect(page.getByRole('region', { name: 'Player do Arkflix Music' })).toBeVisible()
   await expect(page.locator('html')).toHaveClass(/has-mini-player/)
 })
+
+test('Tocando agora: o fundo se move devagar, e para com movimento reduzido', async ({ page, app }) => {
+  await setup(page, app)
+  await page.route('**/rest/getCoverArt**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#c01515"/><circle cx="90" cy="80" r="70" fill="#f0c9a0"/><circle cx="240" cy="230" r="50" fill="#204a80"/></svg>',
+    }),
+  )
+  await page.addInitScript(() => {
+    const song = (n: number) => ({ id: `s${n}`, title: `Canção ${n}`, album: 'Disco', albumId: 'a1', artist: 'Banda', artistId: 'b1', coverArt: 'c1', duration: 200 })
+    localStorage.setItem('arkflix-music-player', JSON.stringify({ queue: [song(1), song(2), song(3)], index: 0, time: 50, volume: 0.9, muted: false, repeat: 'off' }))
+  })
+  await page.goto(app.url + '/music/')
+  await page.getByRole('button', { name: 'Abrir tocando agora' }).click({ timeout: 15_000 })
+  const now = page.getByRole('dialog', { name: /Tocando agora/ })
+  await expect(now).toBeVisible()
+  const layers = page.locator('.am-now__bg img')
+  await expect(layers).toHaveCount(2)
+  const transforms = () => layers.evaluateAll((els) => els.map((e) => getComputedStyle(e).transform))
+  expect(await transforms()).toEqual(['none', 'none']) // a suíte roda com movimento reduzido
+  await axe(page, 'tocando agora')
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const before = await transforms()
+  await page.screenshot({ path: test.info().outputPath('now-1.png') })
+  // adianta as animações pro fim do trajeto, em vez de esperar
+  await page.evaluate(() => document.getAnimations().forEach((a) => String((a as CSSAnimation).animationName).startsWith('am-drift') && (a.currentTime = 25_000)))
+  const after = await transforms()
+  expect(after[0]).not.toBe(before[0])
+  expect(after[1]).not.toBe(before[1])
+  await page.screenshot({ path: test.info().outputPath('now-2.png') })
+})

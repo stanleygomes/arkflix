@@ -318,7 +318,12 @@ function NowPlaying() {
   return (
     <div className="am-now" role="dialog" aria-modal="true" aria-label={`Tocando agora: ${song.title}`}>
       <div className="am-now__bg" aria-hidden="true">
-        {bg && <img src={bg} alt="" />}
+        {bg && (
+          <>
+            <img src={bg} alt="" />
+            <img src={bg} alt="" />
+          </>
+        )}
       </div>
       <div className="am-now__shade" aria-hidden="true" />
       <div className="am-now__body">
