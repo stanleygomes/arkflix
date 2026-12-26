@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   backdropUrl,
-  getCounts,
   getAllItems,
   getGenres,
   getItems,
@@ -18,8 +17,7 @@ import {
   type Item,
 } from './api'
 import { clampIndex } from './details'
-import { firstName } from '../lib/profiles'
-import { CinemaLayout, useCinemaSession } from './CinemaLayout'
+import { CinemaLayout } from './CinemaLayout'
 import { BatchBar } from './manage'
 import { Empty, ErrorBox, Grid, GridSkeleton, ItemSelection, PosterCard, Row, Ticket, WideCard } from './ui'
 
@@ -122,41 +120,19 @@ function Hero({ items }: { items: Item[] }) {
 }
 
 export function CinemaHomePage() {
-  const session = useCinemaSession()
   const movies = useQuery({ queryKey: ['cinema', 'latest', 'Movie'], queryFn: () => getLatest('Movie') })
   const series = useQuery({ queryKey: ['cinema', 'latest', 'Series'], queryFn: () => getLatest('Series') })
   const resume = useQuery({ queryKey: ['cinema', 'resume'], queryFn: getResume })
   const nextUp = useQuery({ queryKey: ['cinema', 'nextup'], queryFn: getNextUp })
   const favs = useQuery({ queryKey: ['cinema', 'items', 'fav-home'], queryFn: () => getItems({ types: ['Movie', 'Series'], isFavorite: true, limit: 18 }) })
-  const counts = useQuery({ queryKey: ['cinema', 'counts'], queryFn: getCounts })
   const featured = useMemo(
     () => [...(movies.data ?? []), ...(series.data ?? [])].filter((i) => i.BackdropImageTags?.length).slice(0, 6),
     [movies.data, series.data],
   )
-  const hour = new Date().getHours()
-  const hello = hour < 12 ? 'Matinê' : hour < 18 ? 'Sessão da tarde' : 'Sessão da noite'
 
   return (
     <CinemaLayout title="Início">
-      {/* no celular vai direto pro conteúdo: sem saudação nem contagens */}
-      <header className="flex flex-wrap items-end justify-between gap-4 max-sm:hidden">
-        <div className="space-y-2">
-          <p className="cx-marquee m-0">
-            <span>{hello}</span>
-          </p>
-          <h1 className="font-display text-[40px] sm:text-[52px] font-medium leading-[1.02] tracking-tight m-0">
-            Pipoca pronta, <span className="giz giz--sublinhado">{firstName(session?.username)}</span>?
-          </h1>
-        </div>
-        {counts.data && (
-          <div className="flex flex-wrap gap-2">
-            <Ticket tone="gold">{counts.data.MovieCount} filmes</Ticket>
-            <Ticket tone="gold">{counts.data.SeriesCount} séries</Ticket>
-            <Ticket tone="gold">{counts.data.EpisodeCount} episódios</Ticket>
-          </div>
-        )}
-      </header>
-
+      <h1 className="sr-only">Início</h1>
       {movies.isError && <ErrorBox error={movies.error} />}
       {movies.isLoading ? <span className="skel-shimmer block aspect-[21/9] w-full rounded-[20px]" /> : <Hero items={featured} />}
 

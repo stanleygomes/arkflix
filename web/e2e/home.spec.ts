@@ -24,3 +24,39 @@ test('sessão expirada vira um card que leva pro login', async ({ page, app }) =
   await expect(page).toHaveURL(/\/entrar\?tipo=arkflix&next=%2Fgames%2F$/)
   await expect(page.getByRole('radio', { name: 'Arkflix' })).toBeChecked()
 })
+
+test('a página do perfil mostra as estatísticas de cada conteúdo', async ({ page, app }) => {
+  const music = (body: object) => ({ json: { 'subsonic-response': { status: 'ok', version: '1.16.1', ...body } } })
+  await page.route('**/nada/**', (route) => {
+    const url = route.request().url()
+    if (/\/Items\/Counts/.test(url)) return route.fulfill({ json: { MovieCount: 68, SeriesCount: 15, EpisodeCount: 1823, BoxSetCount: 0 } })
+    if (/getArtists/.test(url)) return route.fulfill(music({ artists: { index: [{ artist: [{ id: 'a', name: 'A', albumCount: 3 }, { id: 'b', name: 'B', albumCount: 4 }] }] } }))
+    if (/getScanStatus/.test(url)) return route.fulfill(music({ scanStatus: { scanning: false, count: 90 } }))
+    return route.abort() // games fora do ar: só o card dele some
+  })
+  await page.addInitScript((server) => {
+    const base = `${server}/nada`
+    const profile = {
+      id: 'p1', name: 'Stanley', color: '#E8C9A0', kind: 'arkflix', server: base, username: 'stanley', expired: [],
+      sessions: {
+        music: { server: `${base}/music`, username: 'stanley', token: 'x', salt: 'y' },
+        cinema: { server: `${base}/cinema`, username: 'stanley', userId: 'u1', token: 'x' },
+        games: { server: `${base}/games`, username: 'stanley', access: 'x', refresh: 'y', expiresAt: Date.now() + 3.6e6 },
+      },
+    }
+    localStorage.setItem('arkflix-profiles', JSON.stringify({ v: 2, current: 'p1', profiles: [profile] }))
+  }, app.url)
+  await page.goto(app.url + '/')
+
+  const stats = page.getByRole('region', { name: 'Sua biblioteca' })
+  await expect(stats.getByRole('listitem').filter({ hasText: 'Cinema' })).toContainText(/68\s*Filmes|Filmes\s*68/)
+  await expect(stats).toContainText('1.823')
+  await expect(stats.getByRole('listitem').filter({ hasText: 'Music' })).toContainText(/Álbuns\s*7/)
+  await expect(stats.getByRole('listitem')).toHaveCount(2)
+  await axe(page, 'página do perfil com estatísticas')
+  await page.screenshot({ path: test.info().outputPath('perfil.png'), fullPage: true })
+
+  await page.goto(app.url + '/cinema/')
+  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeAttached()
+  await expect(page.getByText('Pipoca pronta')).toHaveCount(0)
+})

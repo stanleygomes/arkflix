@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Clapperboard, Disc3, Download, Gamepad2, LogIn, MonitorPlay, Pencil, Plus, Users } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { LibraryStats } from '../components/LibraryStats'
 import { LoginScreen } from '../components/LoginScreen'
 import { Shell } from '../components/Shell'
 import { SketchArrow } from '../components/Sketch'
@@ -188,6 +189,7 @@ function Hub() {
   // app com a sessão vencida não vale: ele devolveria pra cá, em círculo
   const lastApp = !stayOnHub ? readLastApp(apps.filter((app) => profile.sessions[app])) : null
   if (lastApp) return <Navigate to={APP_PATH[lastApp]} replace />
+  const sources = [...apps.filter((app) => profile.sessions[app]), ...(info?.features.includes('youtube') ? (['videos'] as const) : [])]
   const data = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
@@ -237,6 +239,8 @@ function Hub() {
             </p>
           )}
         </section>
+
+        <LibraryStats sources={sources} profileId={profile.id} />
       </div>
     </Shell>
   )
