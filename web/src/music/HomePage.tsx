@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { SketchArrow } from '../components/Sketch'
 import { albumTitle, coverUrl, getAlbum, getAlbumList, getPlaylist, getPlaylists, getStarred, type Album, type Playlist } from './api'
 import { MusicLayout } from './MusicLayout'
-import { useMusicSession } from './PlayerBar'
 import { currentSong, playList, setExpanded, toggle, usePlayer } from './store'
 import { AlbumCard, CardSkeletons, Cover, ErrorBox, PlaylistCard, Shelf, SongList } from './ui'
 
@@ -16,20 +15,6 @@ export async function playAlbum(album: Album) {
 export async function playPlaylist(playlist: Playlist) {
   const full = await getPlaylist(playlist.id)
   playList(full.entry ?? [], 0, { shuffle: false })
-}
-
-function greeting(): string {
-  const h = new Date().getHours()
-  if (h < 5) return 'Boa madrugada'
-  if (h < 12) return 'Bom dia'
-  if (h < 18) return 'Boa tarde'
-  return 'Boa noite'
-}
-
-/** Primeiro nome pra saudação: e-mail vira só a parte antes do @ ("music@x" → "Music"). */
-export function firstName(name = ''): string {
-  const first = name.split('@')[0].split(/[\s._-]+/)[0] ?? ''
-  return first.charAt(0).toUpperCase() + first.slice(1)
 }
 
 type ShelfType = 'recent' | 'newest' | 'frequent' | 'random'
@@ -77,7 +62,6 @@ function NowCard() {
 }
 
 export function MusicHomePage() {
-  const session = useMusicSession()
   const playlists = useQuery({ queryKey: ['music', 'playlists'], queryFn: getPlaylists })
   const starred = useQuery({ queryKey: ['music', 'starred'], queryFn: getStarred })
   const favorites = starred.data?.song ?? []
@@ -89,13 +73,7 @@ export function MusicHomePage() {
 
   return (
     <MusicLayout title="Ouvir agora">
-      <header className="space-y-1">
-        <p className="am-kicker m-0">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <h1 className="font-display text-[40px] sm:text-[52px] font-medium leading-[1.02] tracking-tight m-0">
-          {greeting()}, <span className="giz giz--sublinhado">{firstName(session?.name)}</span>
-        </h1>
-      </header>
-
+      <h1 className="sr-only">Ouvir agora</h1>
       <NowCard />
 
       {error && <ErrorBox error={error} />}

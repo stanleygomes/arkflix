@@ -13,7 +13,6 @@ import { PullToRefresh } from './PullToRefresh'
 export interface ShellNavItem {
   to: string
   label: string
-  short?: string
   icon?: LucideIcon
   primary?: boolean
   active?: boolean
@@ -143,7 +142,7 @@ export function Shell({
       {!bare && (
         // no app instalado o fundo é sólido: é dele que o iOS tira a cor da barra de status (sem isso, borra o topo)
         <header className="sticky top-0 z-40 border-b border-outline/70 bg-bg/80 backdrop-blur-xl [@media(display-mode:standalone)]:bg-bg [@media(display-mode:standalone)]:backdrop-blur-none text-text pt-[env(safe-area-inset-top)]">
-          <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-x-4 ${inline ? 'flex-wrap pt-1.5 md:flex-nowrap md:gap-x-8 md:pb-1.5' : 'py-1.5'}`}>
+          <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-x-4 ${inline ? 'flex-wrap pt-1.5 md:flex-nowrap md:gap-x-6 lg:gap-x-8 md:pb-1.5' : 'py-1.5'}`}>
             {app ? (
               <div className="flex items-center gap-2 min-w-0">
                 <Link to={app.homeTo} aria-current={atHome ? 'page' : undefined} className="inline-flex items-center gap-2.5 no-underline text-inherit min-h-[44px] min-w-0">

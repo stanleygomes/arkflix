@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Disc3, Disc, Heart, ListMusic, MicVocal, Music, Radio, Settings2, House, type LucideIcon } from 'lucide-react'
+import { Disc3, Disc, Heart, ListMusic, MicVocal, Music, Radio, Settings2, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
@@ -9,8 +9,7 @@ import { isAdmin } from './api'
 import { useMusicSession } from './PlayerBar'
 import { onStarChange } from './store'
 
-const NAV: Array<{ to: string; label: string; short?: string; icon: LucideIcon; primary?: boolean; match: (p: string) => boolean }> = [
-  { to: '/music/', label: 'Ouvir agora', short: 'Início', icon: House, primary: true, match: (p) => p === '/music/' || p === '/music' },
+const NAV: Array<{ to: string; label: string; icon: LucideIcon; primary?: boolean; match: (p: string) => boolean }> = [
   { to: '/music/albuns', label: 'Álbuns', icon: Disc, primary: true, match: (p) => p.startsWith('/music/albuns') || p.startsWith('/music/album/') },
   { to: '/music/artistas', label: 'Artistas', icon: MicVocal, primary: true, match: (p) => p.startsWith('/music/artista') },
   { to: '/music/playlists', label: 'Playlists', icon: ListMusic, primary: true, match: (p) => p.startsWith('/music/playlist') },
@@ -53,6 +52,7 @@ export function MusicLayout({ children, title }: { children: ReactNode; title: s
         title: 'Arkflix Music',
         pageTitle: `${title} · Arkflix Music`,
         homeTo: '/music/',
+        inlineNav: true,
         icon: (
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-ink text-on-ink" aria-hidden="true">
             <Disc3 className="h-4 w-4" />

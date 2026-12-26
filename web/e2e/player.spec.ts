@@ -116,8 +116,20 @@ test('Music e Chromecast usam a mesma barra, no mesmo lugar', async ({ page, app
   }
   await page.goto(app.url + '/music/')
   const music = await shape('Player do Arkflix Music', 'Posição da música')
+  // o início abre direto no conteúdo; o menu fica na linha do logo, que faz as vezes de "Ouvir agora"
+  const menu = page.getByRole('navigation', { name: 'Arkflix Music' })
+  const logo = page.getByRole('banner').getByRole('link', { name: 'Arkflix Music' })
+  await expect(menu.getByRole('link')).toHaveText(['Álbuns', 'Artistas', 'Playlists', 'Músicas', 'Favoritas'])
+  await expect(page.getByText(/^(Bom dia|Boa tarde|Boa noite|Boa madrugada),/)).toHaveCount(0)
+  await expect(logo).toHaveAttribute('aria-current', 'page')
+  expect((await menu.boundingBox())!.x).toBeGreaterThan((await logo.boundingBox())!.x)
+  expect((await menu.boundingBox())!.y).toBeLessThan((await logo.boundingBox())!.y + 44)
   await axe(page, 'barra do Music')
   await page.screenshot({ path: test.info().outputPath('music.png') })
+  await page.setViewportSize({ width: 390, height: 800 })
+  await axe(page, 'Music no celular')
+  await page.screenshot({ path: test.info().outputPath('music-m.png') })
+  await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(app.url + '/cinema/minha-lista')
   const cast = await shape('Transmitindo pro Chromecast', 'Progresso')
   expect(cast[0]).toEqual(music[0]) // moldura
