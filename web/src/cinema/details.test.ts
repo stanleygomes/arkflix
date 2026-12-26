@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Item } from './api'
-import { byNewest, canPlayBackground, clampIndex, criticBadges, episodeTitle, genreRows, languages, peopleOf, pickFeatured, ratingLabel, sectionOf, trailerEmbed, trailerKey, previewBox } from './details'
+import { byNewest, canPlayBackground, clampIndex, criticBadges, episodeTitle, genreRows, languages, peopleOf, pickFeatured, ratingLabel, sectionOf, trailerEmbed, trailerKey, previewBox, currentEpisode } from './details'
 
 describe('trailer', () => {
   it('lê a chave do YouTube', () => {
@@ -144,5 +144,18 @@ describe('previewBox', () => {
     expect(previewBox(poster(20), 1280).left).toBe(16)
     const right = previewBox(poster(1110), 1280)
     expect(right.left + right.width).toBeCloseTo(1264)
+  })
+})
+
+describe('currentEpisode', () => {
+  const ep = (Id: string, Played = false, LastPlayedDate?: string) => ({ Id, Name: Id, Type: 'Episode', UserData: { Played, LastPlayedDate } }) as Item
+  it('segue de onde a pessoa está, mesmo com a 1ª temporada por ver', () => {
+    expect(currentEpisode([ep('t1e1'), ep('t1e2'), ep('t2e1', true, '2026-12-25T10:00:00Z'), ep('t2e2'), ep('t2e3')])?.Id).toBe('t2e2')
+    expect(currentEpisode([ep('t1e1'), ep('t2e1', true, '2026-12-25T10:00:00Z'), ep('t2e2', false, '2026-12-26T10:00:00Z')])?.Id).toBe('t2e2')
+  })
+  it('sem nada visto, o primeiro; tudo visto, nenhum; no fim, volta pro que falta', () => {
+    expect(currentEpisode([ep('t1e1'), ep('t1e2')])?.Id).toBe('t1e1')
+    expect(currentEpisode([ep('t1e1', true, '2026-12-25T10:00:00Z')])).toBeNull()
+    expect(currentEpisode([ep('t1e1'), ep('t1e2', true, '2026-12-25T10:00:00Z')])?.Id).toBe('t1e1')
   })
 })

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, Clapperboard, Download, FolderPlus, ListChecks, ListPlus, LoaderCircle, Pencil, Play, RefreshCw, Trash, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   backdropUrl,
   CinemaError,
@@ -29,7 +29,7 @@ import {
 import { CastButton, useCastState } from './cast/CastButton'
 import { PlayLink } from './cast/PlayLink'
 import { HeroTrailer } from './HeroTrailer'
-import { canPlayBackground, criticBadges, episodeTitle, languages, peopleOf, ratingLabel, sectionOf, trailerEmbed, trailerKey } from './details'
+import { canPlayBackground, criticBadges, currentEpisode, episodeTitle, languages, peopleOf, ratingLabel, sectionOf, trailerEmbed, trailerKey } from './details'
 import { CinemaLayout, useCinemaSession } from './CinemaLayout'
 import { confirmAction, markFavorite, markPlayed, openCollection, refreshCinema, SHOW_COLLECTIONS } from './manage'
 import { Empty, ErrorBox, Grid, Img, Modal, PosterCard, ProgressLine, Row, toast } from './ui'
@@ -207,19 +207,13 @@ function TrailerButton({ item, open, setOpen }: { item: Item; open: boolean; set
   )
 }
 
+/** O episódio da vez: o botão "Continuar" e a temporada que abre primeiro. */
+function useCurrentEpisode(seriesId: string) {
+  return useQuery({ queryKey: ['cinema', 'series-next', seriesId], queryFn: async () => currentEpisode((await getEpisodes(seriesId)).Items) })
+}
+
 function NextEpisodeButton({ series }: { series: Item }) {
-  const q = useQuery({
-    queryKey: ['cinema', 'series-next', series.Id],
-    queryFn: async () => {
-      const seasons = await getSeasons(series.Id)
-      for (const s of seasons.Items) {
-        const eps = await getEpisodes(series.Id, s.Id)
-        const next = eps.Items.find((e) => !e.UserData?.Played)
-        if (next) return next
-      }
-      return null
-    },
-  })
+  const q = useCurrentEpisode(series.Id)
   const ep = q.data
   useEffect(() => {
     if (ep) void getItem(ep.Id).then(warmStream, () => {})
@@ -265,15 +259,24 @@ function Body({ item }: { item: Item }) {
 
 // ---------- série: abas ----------
 
+const seasonKey = (s: Item) => String(s.IndexNumber ?? s.Id)
+
 type SeriesTab = 'episodios' | 'relacionados' | 'detalhes'
 
 /** Episódios primeiro; o resto da informação fica a um toque, sem empurrar a lista pra baixo. */
 function SeriesTabs({ series, related, isAdmin }: { series: Item; related: Item[]; isAdmin: boolean }) {
   const [tab, setTab] = useState<SeriesTab>('episodios')
-  const [picked, setPicked] = useState<string | null>(null)
+  // a temporada mora no endereço (?temporada=2): voltar do player cai na mesma
+  const [params, setParams] = useSearchParams()
+  const now = useCurrentEpisode(series.Id)
   const seasons = useQuery({ queryKey: ['cinema', 'seasons', series.Id], queryFn: () => getSeasons(series.Id) })
   const list = seasons.data?.Items ?? []
-  const season = picked ?? list.find((s) => (s.UserData?.UnplayedItemCount ?? 0) > 0)?.Id ?? list[0]?.Id ?? null
+  const wanted = params.get('temporada')
+  const season = (list.find((s) => seasonKey(s) === wanted) ?? list.find((s) => s.Id === now.data?.SeasonId) ?? list[0])?.Id ?? null
+  const keepSeason = (id: string | null) => {
+    const s = list.find((x) => x.Id === id)
+    if (s && seasonKey(s) !== wanted) setParams((p) => (p.set('temporada', seasonKey(s)), p), { replace: true })
+  }
 
   const tabs: Array<[SeriesTab, string]> = [['episodios', 'Episódios']]
   if (related.length) tabs.push(['relacionados', 'Relacionados'])
@@ -309,7 +312,7 @@ function SeriesTabs({ series, related, isAdmin }: { series: Item; related: Item[
         </div>
         {tab === 'episodios' && list.length > 1 && (
           <span className="cx-season">
-            <select className="input w-full min-h-[44px] !appearance-none !bg-none !pr-10 !font-semibold" aria-label="Temporada" value={season ?? ''} onChange={(e) => setPicked(e.target.value)}>
+            <select className="input w-full min-h-[44px] !appearance-none !bg-none !pr-10 !font-semibold" aria-label="Temporada" value={season ?? ''} onChange={(e) => keepSeason(e.target.value)}>
               {list.map((s) => (
                 <option key={s.Id} value={s.Id}>
                   {s.Name}
@@ -322,7 +325,7 @@ function SeriesTabs({ series, related, isAdmin }: { series: Item; related: Item[
         )}
       </div>
       <div role="tabpanel" id={`painel-${tab}`} aria-labelledby={`aba-${tab}`}>
-        {tab === 'episodios' && (seasons.isError ? <ErrorBox error={seasons.error} /> : <Episodes seriesId={series.Id} seasonId={season} loading={seasons.isLoading} />)}
+        {tab === 'episodios' && (seasons.isError ? <ErrorBox error={seasons.error} /> : <Episodes seriesId={series.Id} seasonId={season} loading={seasons.isLoading || (!wanted && now.isLoading)} onPlay={() => keepSeason(season)} />)}
         {tab === 'relacionados' && (
           <Grid>
             {related.map((i) => (
@@ -456,13 +459,13 @@ function DownloadLink({ id, name }: { id: string; name?: string }) {
 
 // ---------- episódios ----------
 
-function Episodes({ seriesId, seasonId, loading }: { seriesId: string; seasonId: string | null; loading: boolean }) {
+function Episodes({ seriesId, seasonId, loading, onPlay }: { seriesId: string; seasonId: string | null; loading: boolean; onPlay: () => void }) {
   const eps = useQuery({ queryKey: ['cinema', 'episodes', seriesId, seasonId], queryFn: () => getEpisodes(seriesId, seasonId!), enabled: !!seasonId })
   if (loading || eps.isLoading) return <span className="skel-shimmer block h-40 w-full rounded-[12px]" />
   if (eps.isError) return <ErrorBox error={eps.error} />
   if (!eps.data?.Items.length) return <p className="m-0 text-soft">Nenhum episódio por aqui ainda.</p>
   return (
-    <ol className="cx-episodes">
+    <ol className="cx-episodes" onClickCapture={onPlay}>
       {eps.data.Items.map((e) => (
         <li key={e.Id}>
           <PlayLink id={e.Id} className={`cx-ep ${e.UserData?.Played ? 'is-seen' : ''}`}>

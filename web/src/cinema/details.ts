@@ -148,3 +148,15 @@ export function previewBox(from: Box, viewport: number, margin = 16): Box {
   const left = Math.min(Math.max(from.left + from.width / 2 - width / 2, margin), viewport - margin - width)
   return { left, top: from.top + (from.height - height) / 2, width, height }
 }
+
+/** Onde a pessoa está na série: o episódio mexido por último, se ficou no meio, ou o seguinte a ele.
+ *  Vale a ordem de quem assiste: começar pela 2ª temporada não manda de volta pra 1ª. `eps` na ordem da série. */
+export function currentEpisode(eps: Item[]): Item | null {
+  let last = -1
+  eps.forEach((e, i) => {
+    const at = e.UserData?.LastPlayedDate ?? ''
+    if (at && at >= (eps[last]?.UserData?.LastPlayedDate ?? '')) last = i
+  })
+  if (last >= 0 && !eps[last].UserData?.Played) return eps[last]
+  return eps.slice(last + 1).find((e) => !e.UserData?.Played) ?? eps.find((e) => !e.UserData?.Played) ?? null
+}

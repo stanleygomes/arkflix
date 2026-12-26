@@ -215,3 +215,39 @@ for (const [path, type, all] of [['filmes', 'Movie', 'Todos os filmes'], ['serie
     await expect(page.getByRole('region', { name: 'Em destaque' })).toBeVisible()
   })
 }
+
+test('Cinema: a série abre na temporada em que se está e volta nela depois do episódio', async ({ page, app }) => {
+  const ep = (season: number, n: number, UserData = {}) => ({ Id: `t${season}e${n}`, Name: `Capítulo ${season}.${n}`, Type: 'Episode', SeriesId: 's1', SeasonId: `t${season}`, ParentIndexNumber: season, IndexNumber: n, UserData, MediaSources: [{ Id: `t${season}e${n}`, Container: 'mp4', MediaStreams: [] }] })
+  const eps = [ep(1, 1), ep(1, 2), ep(2, 1, { Played: true, LastPlayedDate: '2026-12-25T10:00:00Z' }), ep(2, 2), ep(3, 1)]
+  await page.route('**/nada/**', (route) => {
+    const url = new URL(route.request().url())
+    const list = (Items: object[]) => route.fulfill({ json: { Items, TotalRecordCount: Items.length } })
+    if (url.pathname.endsWith('/Shows/s1/Seasons')) return list([1, 2, 3].map((n) => ({ Id: `t${n}`, Name: `Temporada ${n}`, Type: 'Season', IndexNumber: n })))
+    if (url.pathname.endsWith('/Shows/s1/Episodes')) return list(eps.filter((e) => [null, e.SeasonId].includes(url.searchParams.get('seasonId'))))
+    if (url.pathname.endsWith('/Items/s1')) return route.fulfill({ json: { Id: 's1', Name: 'Série de Teste', Type: 'Series', ChildCount: 3 } })
+    const one = eps.find((e) => url.pathname.endsWith(`/Items/${e.Id}`))
+    if (one) return route.fulfill({ json: one })
+    if (url.pathname.endsWith('/Similar')) return list([])
+    return route.abort()
+  })
+  await page.addInitScript((server) => {
+    const cinema = { server: `${server}/nada/cinema`, username: 'stanley', userId: 'u1', token: 'x' }
+    const profile = { id: 'p1', name: 'Stanley', color: '#E8C9A0', kind: 'arkflix', server: `${server}/nada`, username: 'stanley', expired: [], sessions: { cinema } }
+    localStorage.setItem('arkflix-profiles', JSON.stringify({ v: 2, current: 'p1', profiles: [profile] }))
+  }, app.url)
+  await page.goto(app.url + '/cinema/titulo/s1')
+  const season = page.getByRole('combobox', { name: 'Temporada' })
+  const main = page.getByRole('main')
+  // a 1ª está por ver, mas a pessoa está na 2ª
+  await expect(season).toHaveValue('t2', { timeout: 15_000 })
+  await expect(main.getByRole('link', { name: 'Assistir T2 · E2' })).toBeVisible()
+
+  await season.selectOption('t3')
+  await expect(page).toHaveURL(/\?temporada=3$/)
+  await axe(page, 'série com temporadas')
+  await main.getByRole('link', { name: /Capítulo 3\.1/ }).click()
+  await expect(page).toHaveURL(/\/cinema\/assistir\/t3e1$/)
+  await page.goBack()
+  await expect(season).toHaveValue('t3')
+  await expect(main.getByRole('link', { name: /Capítulo 3\.1/ })).toBeVisible()
+})

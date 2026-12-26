@@ -207,9 +207,9 @@ function Player({ item }: { item: Item }) {
   // aberto direto (link, aba nova): não há página anterior no app, volta pro título
   const firstPage = useLocation().key === 'default'
   const goBack = useCallback(() => {
-    if (firstPage) navigate(`/cinema/titulo/${item.SeriesId ?? item.Id}`, { replace: true })
+    if (firstPage) navigate(`/cinema/titulo/${item.SeriesId ?? item.Id}${item.ParentIndexNumber !== undefined ? `?temporada=${item.ParentIndexNumber}` : ''}`, { replace: true })
     else navigate(-1)
-  }, [firstPage, navigate, item.SeriesId, item.Id])
+  }, [firstPage, navigate, item.SeriesId, item.Id, item.ParentIndexNumber])
 
   const goNext = useCallback(() => {
     if (next) navigate(`/cinema/assistir/${next.Id}?inicio=0`, { replace: true })
