@@ -1,4 +1,4 @@
-import { Clapperboard, Film, Heart, House, Library, ShieldCheck, Tv, type LucideIcon } from 'lucide-react'
+import { Clapperboard, Film, Heart, Library, ShieldCheck, Tv, type LucideIcon } from 'lucide-react'
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Shell } from '../components/Shell'
@@ -31,7 +31,6 @@ export function CinemaLayout({ children, title, bleed, section }: { children: Re
   if (!session) return <Navigate to={`/?next=${encodeURIComponent(pathname + search)}`} replace />
 
   const nav: Array<{ to: string; label: string; icon: LucideIcon; primary?: boolean; match: (p: string) => boolean }> = [
-    { to: '/cinema/', label: 'Início', icon: House, primary: true, match: (p) => p === '/cinema/' || p === '/cinema' },
     { to: '/cinema/filmes', label: 'Filmes', icon: Film, primary: true, match: (p) => p.startsWith('/cinema/filmes') },
     { to: '/cinema/series', label: 'Séries', icon: Tv, primary: true, match: (p) => p.startsWith('/cinema/series') },
     { to: '/cinema/colecoes', label: 'Coleções', icon: Library, match: (p) => p.startsWith('/cinema/colec') },
@@ -46,6 +45,7 @@ export function CinemaLayout({ children, title, bleed, section }: { children: Re
         title: 'Arkflix Cinema',
         pageTitle: `${title} · Arkflix Cinema`,
         homeTo: '/cinema/',
+        inlineNav: true,
         icon: (
           <span className="cx-logo h-8 w-8" aria-hidden="true">
             <Clapperboard className="h-4 w-4" />

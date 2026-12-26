@@ -1,6 +1,6 @@
 import { Moon, Search, Sun } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { CommandPalette } from './CommandPalette'
 import { ProfileLink } from './ProfileLink'
 import { useProfiles } from '../lib/profileStore'
@@ -25,6 +25,8 @@ export interface ShellAppConfig {
   homeTo: string
   icon?: ReactNode
   nav: ShellNavItem[]
+  /** menu na linha do logo (que faz as vezes de "Início"); na tela estreita ele desce pra segunda linha */
+  inlineNav?: boolean
   actions?: ReactNode
 }
 
@@ -42,6 +44,22 @@ const navCls = (active?: boolean) =>
       : 'font-medium text-soft hover:text-text hover:shadow-[inset_0_-2px_var(--outline)]'
   }`
 
+function AppNav({ app, className }: { app: ShellAppConfig; className: string }) {
+  return (
+    <nav aria-label={app.title} className={className}>
+      <ul className="flex min-w-0 gap-4 sm:gap-5 overflow-x-auto list-none m-0 p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {app.nav.map((item) => (
+          <li key={item.to} className="flex">
+            <Link to={item.to} aria-current={item.active ? 'page' : undefined} className={navCls(item.active)}>
+              {item.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
 /** Moldura do web: cabeçalho (nome ou app), navegação do app, tema e rodapé. */
 export function Shell({
   children,
@@ -57,6 +75,9 @@ export function Shell({
 }) {
   const [theme, setTheme] = useState<'light' | 'dark'>(currentTheme)
   const [searching, setSearching] = useState(false)
+  const inline = !!app?.inlineNav
+  const { pathname } = useLocation()
+  const atHome = inline && pathname.replace(/\/$/, '') === app?.homeTo.replace(/\/$/, '')
   const hasProfile = !!useProfiles().profile
   // quem tinha o foco ao abrir a pesquisa: recebe de volta ao fechar (senão cai no <body>)
   const opener = useRef<HTMLElement | null>(null)
@@ -122,10 +143,10 @@ export function Shell({
       {!bare && (
         // no app instalado o fundo é sólido: é dele que o iOS tira a cor da barra de status (sem isso, borra o topo)
         <header className="sticky top-0 z-40 border-b border-outline/70 bg-bg/80 backdrop-blur-xl [@media(display-mode:standalone)]:bg-bg [@media(display-mode:standalone)]:backdrop-blur-none text-text pt-[env(safe-area-inset-top)]">
-          <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-4 py-1.5`}>
+          <div className={`mx-auto flex min-h-[60px] sm:min-h-[68px] ${col} items-center justify-between gap-x-4 ${inline ? 'flex-wrap pt-1.5 md:flex-nowrap md:gap-x-8 md:pb-1.5' : 'py-1.5'}`}>
             {app ? (
               <div className="flex items-center gap-2 min-w-0">
-                <Link to={app.homeTo} className="inline-flex items-center gap-2.5 no-underline text-inherit min-h-[44px] min-w-0">
+                <Link to={app.homeTo} aria-current={atHome ? 'page' : undefined} className="inline-flex items-center gap-2.5 no-underline text-inherit min-h-[44px] min-w-0">
                   {app.icon}
                   <span className="font-display text-[20px] sm:text-[22px] font-semibold leading-none tracking-tight truncate">
                     {app.title}
@@ -136,6 +157,11 @@ export function Shell({
               <Link to="/" className="inline-flex items-center gap-3 no-underline text-inherit min-h-[44px]" aria-label="Arkflix, início">
                 <span className="font-display text-[24px] sm:text-[28px] font-semibold leading-none tracking-tight">Arkflix</span>
               </Link>
+            )}
+
+            {app && inline && (
+              // no desktop ocupa a altura toda, pro traço da aba encostar na borda do cabeçalho
+              <AppNav app={app} className="order-last mt-1 flex min-w-0 basis-full md:order-none md:-my-1.5 md:flex-1 md:self-stretch" />
             )}
 
             <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
@@ -158,19 +184,7 @@ export function Shell({
             </div>
           </div>
 
-          {app && (
-            <nav aria-label={app.title} className={`mx-auto ${col}`}>
-              <ul className="flex gap-4 sm:gap-5 overflow-x-auto list-none m-0 p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {app.nav.map((item) => (
-                  <li key={item.to}>
-                    <Link to={item.to} aria-current={item.active ? 'page' : undefined} className={navCls(item.active)}>
-                      {item.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )}
+          {app && !inline && <AppNav app={app} className={`mx-auto ${col}`} />}
         </header>
       )}
 

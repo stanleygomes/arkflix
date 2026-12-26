@@ -76,3 +76,40 @@ test('o login é sempre do Arkflix, mesmo se o último foi em outro servidor', a
   await axe(page, 'login do RomM')
   await page.screenshot({ path: test.info().outputPath('romm.png') })
 })
+
+test('Cinema: o menu fica na linha do logo e desce no celular', async ({ page, app }) => {
+  await page.route('**/nada/**', (route) => route.abort())
+  await page.addInitScript((server) => {
+    const cinema = { server: `${server}/nada/cinema`, username: 'stanley', userId: 'u1', token: 'x' }
+    const profile = { id: 'p1', name: 'Stanley', color: '#E8C9A0', kind: 'arkflix', server: `${server}/nada`, username: 'stanley', expired: [], sessions: { cinema } }
+    localStorage.setItem('arkflix-profiles', JSON.stringify({ v: 2, current: 'p1', profiles: [profile] }))
+  }, app.url)
+  await page.goto(app.url + '/cinema/filmes')
+
+  const menu = page.getByRole('navigation', { name: 'Arkflix Cinema' })
+  const logo = page.getByRole('link', { name: 'Arkflix Cinema' })
+  await expect(menu.getByRole('link')).toHaveText(['Filmes', 'Séries', 'Coleções', 'Favoritos'])
+  const boxes = async () => ({ logo: (await logo.boundingBox())!, first: (await menu.getByRole('link').first().boundingBox())!, last: (await menu.getByRole('link').last().boundingBox())! })
+  for (const width of [1280, 768]) {
+    await page.setViewportSize({ width, height: 800 })
+    const b = await boxes()
+    expect(b.first.x).toBeGreaterThan(b.logo.x + b.logo.width)
+    expect(b.first.y).toBeLessThan(b.logo.y + b.logo.height)
+    await page.screenshot({ path: test.info().outputPath(`menu-${width}.png`), clip: { x: 0, y: 0, width, height: 300 } })
+  }
+  await axe(page, 'menu do Cinema')
+
+  // no celular: segunda linha, com as quatro abas inteiras na tela
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    const b = await boxes()
+    expect(b.first.y).toBeGreaterThanOrEqual(b.logo.y + b.logo.height)
+    expect(b.last.x + b.last.width).toBeLessThanOrEqual(width)
+    await page.screenshot({ path: test.info().outputPath(`menu-${width}.png`), clip: { x: 0, y: 0, width, height: 300 } })
+  }
+  await axe(page, 'menu do Cinema no celular')
+
+  await logo.click()
+  await expect(page).toHaveURL(/\/cinema\/$/)
+  await expect(logo).toHaveAttribute('aria-current', 'page')
+})
