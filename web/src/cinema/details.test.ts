@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Item } from './api'
-import { byNewest, canPlayBackground, clampIndex, criticBadges, episodeTitle, genreRows, languages, peopleOf, pickFeatured, ratingLabel, sectionOf, trailerEmbed, trailerKey } from './details'
+import { byNewest, canPlayBackground, clampIndex, criticBadges, episodeTitle, genreRows, languages, peopleOf, pickFeatured, ratingLabel, sectionOf, trailerEmbed, trailerKey, previewBox } from './details'
 
 describe('trailer', () => {
   it('lê a chave do YouTube', () => {
@@ -129,5 +129,20 @@ describe('vitrine de filmes e séries', () => {
     const list = [mk(1, { DateCreated: '2026-01-01' }), mk(2, { DateCreated: '2026-03-01' }), mk(3)]
     expect(byNewest(list).map((i) => i.Id)).toEqual(['i2', 'i1', 'i3'])
     expect(list[0].Id).toBe('i1')
+  })
+})
+
+describe('previewBox', () => {
+  const poster = (left: number) => ({ left, top: 300, width: 150, height: 225 })
+  it('cresce centrada na capa, em 16:9', () => {
+    const b = previewBox(poster(500), 1280)
+    expect(b.left + b.width / 2).toBeCloseTo(575)
+    expect(b.top + b.height / 2).toBeCloseTo(412.5)
+    expect(b.width / b.height).toBeCloseTo(16 / 9)
+  })
+  it('nas pontas, não sai da tela', () => {
+    expect(previewBox(poster(20), 1280).left).toBe(16)
+    const right = previewBox(poster(1110), 1280)
+    expect(right.left + right.width).toBeCloseTo(1264)
   })
 })

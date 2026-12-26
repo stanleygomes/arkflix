@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Link } from 'react-router-dom'
 import { SketchArrow } from '../components/Sketch'
 import { PlayLink } from './cast/PlayLink'
+import { PosterPreview, usePosterPreview } from './PosterPreview'
 import { episodeLabel, personUrl, posterUrl, progressOf, thumbUrl, type Item, type Person } from './api'
 
 // ---------- imagem com fade ----------
@@ -57,11 +58,13 @@ export function ProgressLine({ pct, done = false }: { pct: number; done?: boolea
 // ---------- cards ----------
 
 export function PosterCard({ item }: { item: Item }) {
+  const card = useRef<HTMLDivElement>(null)
+  const { phase, close, ...hover } = usePosterPreview(item)
   const played = item.UserData?.Played
   const unplayed = item.UserData?.UnplayedItemCount
   const href = item.Type === 'Episode' ? `/cinema/titulo/${item.SeriesId}` : `/cinema/titulo/${item.Id}`
   return (
-    <div className={`cx-card ${played ? 'cx-card--seen' : ''}`}>
+    <div ref={card} className={`cx-card ${played ? 'cx-card--seen' : ''}`} {...hover}>
       <Link
         to={href}
         className="cx-card__link"
@@ -88,6 +91,7 @@ export function PosterCard({ item }: { item: Item }) {
           {item.ProductionYear ? `, ${item.ProductionYear}` : ''}
         </span>
       </Link>
+      {phase !== 'off' && <PosterPreview item={item} anchor={card} closing={phase === 'closing'} onClose={close} />}
     </div>
   )
 }

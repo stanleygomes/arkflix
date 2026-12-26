@@ -133,3 +133,18 @@ export function genreRows(items: Item[], min = 4, max = 8): Array<{ genre: strin
     .slice(0, max)
     .map(([genre, list]) => ({ genre, items: list }))
 }
+
+export interface Box {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+/** Onde a prévia da capa termina: 16:9, um pouco mais alta que a capa, centrada nela e sempre dentro da tela. */
+export function previewBox(from: Box, viewport: number, margin = 16): Box {
+  const height = Math.max(from.height * 1.08, 230)
+  const width = Math.min((height * 16) / 9, viewport - margin * 2)
+  const left = Math.min(Math.max(from.left + from.width / 2 - width / 2, margin), viewport - margin - width)
+  return { left, top: from.top + (from.height - height) / 2, width, height }
+}
