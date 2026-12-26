@@ -104,6 +104,7 @@ test('Chromecast no celular: a barra compacta abre a folha', async ({ page, app 
 })
 
 test('Music e Chromecast usam a mesma barra, no mesmo lugar', async ({ page, app }) => {
+  test.slow() // passa por todas as páginas do Music
   await setup(page, app)
   await page.addInitScript(() => {
     const song = { id: 's1', title: 'Canção', album: 'Disco', albumId: 'a1', artist: 'Banda', artistId: 'b1', duration: 200 }
@@ -140,9 +141,22 @@ test('Music e Chromecast usam a mesma barra, no mesmo lugar', async ({ page, app
   await axe(page, 'Music no celular')
   await page.screenshot({ path: test.info().outputPath('music-m.png') })
   await menu.getByRole('link', { name: 'Álbuns' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Álbuns' })).toBeAttached()
-  await axe(page, 'Álbuns no celular')
-  await page.screenshot({ path: test.info().outputPath('albuns-m.png') })
+  // o nome da página está no topo: sem título repetido, e nada rola de lado
+  await page.setViewportSize({ width: 375, height: 667 })
+  for (const name of ['Álbuns', 'Artistas', 'Playlists', 'Favoritas', 'Músicas']) {
+    if (name === 'Músicas') {
+      await menu.getByRole('link', { name: 'Início' }).click()
+      await page.getByRole('navigation', { name: 'Atalhos' }).getByRole('link', { name }).click()
+    } else await menu.getByRole('link', { name }).click()
+    const h1 = page.getByRole('heading', { level: 1, name })
+    await expect(h1).toBeAttached()
+    expect((await h1.boundingBox())!.width).toBeLessThanOrEqual(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), name).toBe(0)
+    if (name === 'Álbuns') await expect(page.getByRole('group', { name: 'Ordenar' }).getByRole('link')).toHaveText(['A–Z', 'Adicionados', 'Mais tocados'])
+    if (name === 'Álbuns') await expect(page.getByRole('group', { name: 'Ordenar' }).getByText('Tocados', { exact: true })).toBeHidden()
+    await axe(page, `${name} no celular`)
+    await page.screenshot({ path: test.info().outputPath(`m-${name}.png`) })
+  }
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(app.url + '/cinema/minha-lista')
   const cast = await shape('Transmitindo pro Chromecast', 'Progresso')

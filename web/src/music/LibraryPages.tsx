@@ -77,11 +77,13 @@ export function AlbumsPage() {
   return (
     <MusicLayout title="Álbuns">
       <PageTitle kicker="Biblioteca" title="Álbuns" />
-      <div className="am-nav w-fit" role="group" aria-label="Ordenar">
+      <div className="am-nav w-fit max-md:w-full" role="group" aria-label="Ordenar">
         {ORDERS.map(([k, label]) => (
           <a
             key={k}
             href={`?ordem=${k}`}
+            // no celular só cabem três sem rolar de lado
+            className={k === 'recent' ? 'max-md:!hidden' : ''}
             aria-current={order === k ? 'page' : undefined}
             onClick={(e) => {
               e.preventDefault()
@@ -194,7 +196,7 @@ export function SongsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PlayActions songs={songs} label="todas as músicas" />
         <div className="flex flex-wrap items-center gap-3">
-          <div className="am-nav w-fit" role="group" aria-label="Ordenar">
+          <div className="am-nav w-fit max-md:w-full" role="group" aria-label="Ordenar">
             {(
               [
                 ['title', 'Título'],

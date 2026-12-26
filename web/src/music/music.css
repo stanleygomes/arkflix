@@ -141,6 +141,10 @@
   text-decoration: none;
   transition: background 150ms, color 150ms, box-shadow 150ms;
 }
+/* no celular ocupa a largura toda, com as opções divididas por igual */
+@media (max-width: 767px) {
+  .am-nav.max-md\:w-full a { flex: 1 1 auto; justify-content: center; padding: 0 8px; }
+}
 .am-nav a:hover {
   color: var(--text);
 }
