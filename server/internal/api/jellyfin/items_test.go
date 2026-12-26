@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/stanleygomes/arkflix/server/internal/store"
 )
 
 func TestViews(t *testing.T) {
@@ -185,6 +187,33 @@ func TestResumeNextUpLatest(t *testing.T) {
 	e.get("/Items/Latest?ParentId="+viewID("music"), &latest)
 	eq(t, "latest música", len(latest), 2)
 	eq(t, "latest música tipo", latest[0].Type, "MusicAlbum")
+}
+
+// Quem está no meio de um episódio não vê a mesma série em "próximos"; quem viu
+// outro depois não vê o abandonado em "continuar".
+func TestResumeNextUpSameSeries(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	at := func(id string, played bool, pos float64, day int) {
+		t.Helper()
+		if _, err := e.k.Store.UpdateUserData(ctx, e.userID, id, func(d *store.UserData) {
+			d.Played, d.Position, d.LastPlayed = played, pos, time.Date(2026, 12, day, 10, 0, 0, 0, time.UTC)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	resume := func() string { return joined(names(e.list("/UserItems/Resume?MediaTypes=Video").Items)) }
+	next := func(q string) string { return joined(names(e.list("/Shows/NextUp" + q).Items)) }
+
+	at(e.ids.Ep1, true, 0, 1)
+	at(e.ids.Ep2, false, 1, 2)
+	eq(t, "no meio: continuar", resume(), "O Segundo")
+	eq(t, "no meio: próximos", next(""), "")
+	eq(t, "no meio: botão da série", next("?SeriesId="+e.ids.Series), "O Segundo")
+
+	at(e.ids.Ep1, true, 0, 3) // reviu o 1º depois de largar o 2º
+	eq(t, "viu outro depois: continuar", resume(), "")
+	eq(t, "viu outro depois: próximos", next(""), "O Segundo")
 }
 
 func TestSeasonsEpisodes(t *testing.T) {

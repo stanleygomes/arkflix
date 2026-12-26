@@ -128,7 +128,9 @@ func (s *Server) getItem(c *rc) {
 // GET /Users/{userId}/Items/Root
 func (s *Server) rootItem(c *rc) { c.json(c.rootDto()) }
 
-// GET /Items/Resume: o que parou no meio, mais recente primeiro.
+// GET /Items/Resume: o que parou no meio, mais recente primeiro. De cada
+// série, só o episódio mexido por último: se depois dele a pessoa viu outro,
+// ela já não está ali.
 func (s *Server) resume(c *rc) {
 	q := query{start: max(c.qi("StartIndex", 0), 0), limit: c.qi("Limit", 0)}
 	kinds, ok := c.kinds()
@@ -141,6 +143,8 @@ func (s *Server) resume(c *rc) {
 	}
 	q.in("i.kind", kinds)
 	q.and("COALESCE(u.position,0) > 0 AND COALESCE(u.played,0) = 0")
+	q.and(`i.kind != 'episode' OR NOT EXISTS (SELECT 1 FROM items e2 JOIN userdata u2 ON u2.item_id = e2.id AND u2.user_id = ?
+WHERE e2.kind = 'episode' AND e2.series_id = i.series_id AND e2.id != i.id AND (u2.played = 1 OR u2.position > 0) AND u2.last_played > u.last_played)`, c.uid())
 	if parent := store.NormalizeID(c.qs("ParentId")); parent != "" {
 		if v, ok := c.s.viewByID(parent); ok {
 			q.and("i.library = ?", v.Lib)
@@ -211,7 +215,9 @@ END, i.added_at) DESC`}
 	c.json(c.dtos(rows))
 }
 
-// GET /Shows/NextUp: o episódio seguinte ao último visto de cada série.
+// GET /Shows/NextUp: o episódio seguinte ao último assistido de cada série.
+// Série com o último episódio no meio fica só em "continuar assistindo"; pedida
+// por SeriesId, devolve esse episódio.
 func (s *Server) nextUp(c *rc) {
 	start, limit := max(c.qi("StartIndex", 0), 0), c.qi("Limit", 0)
 	only := store.NormalizeID(c.qs("SeriesId"))
@@ -247,9 +253,15 @@ GROUP BY e.series_id ORDER BY m DESC`, c.uid())
 		}
 		last := -1
 		for i, e := range eps {
-			if e.ud.Played {
+			if (e.ud.Played || e.ud.Position > 0) && (last < 0 || !e.ud.LastPlayed.Before(eps[last].ud.LastPlayed)) {
 				last = i
 			}
+		}
+		if last >= 0 && !eps[last].ud.Played {
+			if only != "" {
+				next = append(next, eps[last])
+			}
+			continue
 		}
 		for _, e := range eps[last+1:] {
 			if !e.ud.Played {
